@@ -244,12 +244,16 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** enviados payloads inválidos (campos obrigatórios ausentes: `coddis`, `nomdis`, `tiptur`; `codtur` não numérico; `dtainitur`/`dtafimtur` fora de `d/m/Y` ou com início após fim; `horarios.*.diasmnocp` fora de `seg,ter,qua,qui,sex,sab,dom`; `horent`/`horsai` fora de `H:i` ou invertidos; `instrutores.*.codpes` não numérico)
 - **Então** cada caso retorna erros de validação correspondentes
 
-### CEN-SCHOOLCLASS-005 — Update desanexa e reanexa instrutores e horários
+### CEN-SCHOOLCLASS-005 — Update desanexa e reanexa instrutores e horários (Secretaria/Admin)
 - **Dado** uma turma com instrutores e horários existentes
-- **Quando** o usuário com `editar turma` atualiza a turma com um novo conjunto de instrutores (resolvidos via `Pessoa::obterNome`) e horários
+- **Quando** um usuário `Secretaria`/`Admin` com `editar turma` atualiza a turma com um novo conjunto de instrutores (resolvidos via `Pessoa::obterNome`) e horários
 - **Então** os pivôs anteriores são desanexados
 - **E** os novos instrutores e horários são anexados
 - **E** os campos da turma são atualizados
+- **Dado** um `Docente`
+- **Quando** ele tenta alterar a lista de professores da turma
+- **Então** a operação é negada; a alteração é exclusiva da Secretaria/Admin ou da sincronização do Replicado (`DEC-11`)
+- **[Alvo Fase 2 — DEC-11]:** hoje o `update` ainda desanexa/reanexa instrutores para qualquer usuário com `editar turma`; a restrição ao Docente entra na Fase 2.
 
 ### CEN-SCHOOLCLASS-006 — Update omite campos imutáveis na validação
 - **Dado** a atualização de uma turma existente
@@ -442,15 +446,23 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o docente envia `requisitions.update` com apenas B1
 - **Então** B2 é desanexada e B1 permanece anexada
 
-### CEN-REQUISITION-016 — Edit exige turma própria e período de solicitação
+### CEN-REQUISITION-016 — Edit exige turma própria (Docente) e permite autonomia da Secretaria
 - **Dado** uma solicitação cuja turma não pertence ao docente autenticado (ou fora da janela de solicitação)
 - **Quando** o docente tenta acessar `requisitions.edit`
 - **Então** o acesso é negado
+- **Dado** um usuário `Secretaria`/`Admin`
+- **Quando** ele edita ou transfere o docente responsável pela solicitação
+- **Então** a operação é permitida nas turmas do período, com confirmação e registro em auditoria (`DEC-12B`)
+- **[Alvo Fase 2 — DEC-12B]:** hoje o `edit` ainda exige vínculo de turma própria; a autonomia da Secretaria/Admin entra na Fase 2.
 
-### CEN-REQUISITION-017 — Destroy é stub vazio
-- **Dado** uma solicitação existente
-- **Quando** `requisitions.destroy` é invocado
-- **Então** nenhuma alteração é feita (stub vazio)
+### CEN-REQUISITION-017 — Exclusão de solicitação pela Secretaria/Admin (`DEC-12B`)
+- **Dado** uma solicitação sem monitorias, frequências, avaliações ou atestados vinculados
+- **Quando** um usuário `Secretaria`/`Admin` confirma a exclusão
+- **Então** a solicitação é excluída e a ação é registrada na trilha de auditoria
+- **Dado** uma solicitação com histórico vinculado
+- **Quando** a exclusão é tentada
+- **Então** a operação é bloqueada (`DEC-05`)
+- **[Alvo Fase 2 — DEC-12B]:** o `destroy` atual é stub vazio; a autonomia de edição, transferência do docente e exclusão será implementada na Fase 2.
 
 ### CEN-REQUISITION-018 — Assinatura de instrutor correta na criação
 - **Dado** um usuário `Docente` cujo registro de `Instructor` existe
@@ -630,9 +642,9 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele acessa `selections.index` com período vigente
 - **Então** o acesso é negado
 
-### CEN-SELECTION-002 — Index da Secretaria/Admin/Presidente lista solicitações de todas as turmas do período vigente
+### CEN-SELECTION-002 — Index da Secretaria/Admin/Presidente/Vice lista solicitações de todas as turmas do período vigente
 - **Dado** solicitações de turmas em múltiplos departamentos no período vigente
-- **Quando** `Secretaria`, `Administrador` ou `Presidente` acessa `selections.index`
+- **Quando** `Secretaria`, `Administrador`, `Presidente` ou `Vice-Presidente` acessa `selections.index`
 - **Então** todas as solicitações das turmas do período vigente são listadas
 - **E** a listagem é ordenada por departamento
 
@@ -744,16 +756,19 @@ Para todos os cenários, assumir disponíveis:
 
 ## 9. Cenários — Frequência (`Frequency`)
 
-### CEN-FREQUENCY-001 — Index lista seleções Ativo das turmas do docente autenticado
+### CEN-FREQUENCY-001 — Index lista seleções Ativo das turmas do docente, ou todas para Secretaria/Admin
 - **Dado** seleções `Ativo` de turmas em que o docente autenticado é docente atual e seleções de turmas de outros docentes no período Em Andamento/mais recente
 - **Quando** o `Docente` acessa `frequencies.index`
 - **Então** apenas as seleções `Ativo` das turmas em que ele é **docente atual** são listadas
 - **E** a listagem é ordenada por nome do aluno
+- **Quando** a `Secretaria` ou o `Admin` acessa `frequencies.index`
+- **Então** todas as seleções `Ativo` do período são listadas, com auditoria no acesso/retificação (`DEC-11`)
 
-### CEN-FREQUENCY-002 — Index exige papel Docente
-- **Dado** um usuário sem o papel `Docente`
+### CEN-FREQUENCY-002 — Index exige papel Docente, Secretaria ou Admin
+- **Dado** um usuário sem nenhum dos papéis `Docente`, `Secretaria` ou `Admin`
 - **Quando** ele acessa `frequencies.index`
 - **Então** o acesso é negado
+- **[Alvo Fase 2 — DEC-11]:** hoje o `index` ainda exige apenas `Docente`; a Secretaria/Admin passarão a acessar a tela de frequências com auditoria.
 
 ### CEN-FREQUENCY-003 — Show via URL assinada válida
 - **Dado** uma frequência de um tutor numa turma e uma URL assinada válida para `frequencies.show`
@@ -811,9 +826,9 @@ Para todos os cenários, assumir disponíveis:
 
 ## 10. Cenários — Monitores (`Tutor`)
 
-### CEN-TUTOR-001 — Index por papel: Admin/Secretaria/Presidente veem todas as seleções
+### CEN-TUTOR-001 — Index por papel: Admin/Secretaria/Presidente/Vice veem todas as seleções
 - **Dado** seleções em múltiplos departamentos e períodos
-- **Quando** `Admin`, `Secretaria` ou `Presidente` acessa `tutors.index`
+- **Quando** `Admin`, `Secretaria`, `Presidente` ou `Vice-Presidente` acessa `tutors.index`
 - **Então** todas as seleções do período são listadas
 
 ### CEN-TUTOR-002 — Index por papel: Membro Comissão vê apenas o departamento

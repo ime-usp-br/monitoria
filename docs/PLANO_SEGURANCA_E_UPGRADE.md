@@ -87,9 +87,13 @@ Limitações:
 
 ## 3. Inventário da stack
 
+> **Nota de leitura:** esta seção registra o **inventário inicial de 2026-11-23**,
+> mantido como linha de base histórica. O estado atual após as fases de upgrade
+> está na seção 1.1 e no status de suporte da seção 6.
+
 ### 3.1 Runtime e framework
 
-| Componente | Versão atual | Situação | EOL / suporte |
+| Componente | Versão na análise inicial (2026-11-23) | Situação | EOL / suporte |
 |---|---|---|---|
 | PHP | 7.4.33 | **EOL** | 2022-11-28 |
 | Laravel Framework | 8.83.23 | **EOL** | 2023-01-24 |
@@ -108,7 +112,7 @@ Limitações:
 
 ### 3.2 Bibliotecas PHP relevantes
 
-| Pacote | Versão instalada | Observação |
+| Pacote | Versão na análise inicial (2026-11-23) | Observação |
 |---|---|---|
 | `laravel/framework` | v8.83.23 | EOL; 7 avisos, incluindo 1 critical |
 | `laravel/sanctum` | v2.15.1 | Sem aviso no OSV na versão atual; precisa subir junto com o framework |
@@ -136,7 +140,7 @@ Limitações:
 
 ### 3.3 Dependências de frontend/build
 
-| Pacote | Versão instalada | Observação |
+| Pacote | Versão na análise inicial (2026-11-23) | Observação |
 |---|---|---|
 | `vite` | 8.3.8 | Build atual; substitui Laravel Mix/webpack |
 | `laravel-vite-plugin` | 3.2.1 | Integração com Laravel; `@vite` no Blade |
@@ -154,7 +158,7 @@ Observação: `package-lock.json` foi versionado e o build usa `npm ci`. O `npm 
 | Arquivos PHP em `app/` | 138 |
 | Controllers | 24 |
 | Models | 19 |
-| Migrations | 37 |
+| Migrations | 42 |
 | Views Blade | 83 |
 | Rotas web | 111 linhas |
 | Dependências Composer (produção) | 103 |
@@ -214,9 +218,9 @@ A suíte E2E cobre 12 arquivos/módulos: autenticação, atestados, inscrições
 
 ### 5.1 Composer (`composer audit`)
 
-Foram encontrados **49 avisos de segurança em 13 pacotes**:
+Foram encontrados **49 avisos de segurança em 13 pacotes** na linha de base inicial (2026-11-23); o estado atual é **0 avisos** (seção 1.1):
 
-| Pacote | Versão atual | Avisos | Severidades | Versão mínima corrigida no major atual | Versão alvo recomendada |
+| Pacote | Versão na análise inicial (2026-11-23) | Avisos | Severidades | Versão mínima corrigida no major atual | Versão alvo recomendada |
 |---|---:|---:|---|---:|---:|
 | `laravel/framework` | 8.83.23 | 7 | 1 critical, 2 high, 2 medium, 2 low | 8.83.28 corrige só 1; **não há correção para a critical na série 8** | 13.43.0 |
 | `guzzlehttp/guzzle` | 7.5.0 | 9 | 1 high, 8 medium | 7.15.2 | 7.15.2 |
@@ -387,7 +391,7 @@ A configuração interna usa apenas HTTP/1.1 na porta 80, sem TLS, HTTP/3 ou mai
 | nginx | 1.30.7 | — | Suportado; residual `CVE-2026-132779` não aplicável |
 | Redis | 8.2 | 2030-09-01 | Suportado; não usado pela aplicação |
 | Python (E2E) | 3.12 | 2028-10-31 | Suportado |
-| pytest | 8.4.2 | — | Atualizar para **9.0.3+** |
+| pytest | 9.2.0 | — | Atualizado; corrige `CVE-2025-71176`/`PYSEC-2026-1845` |
 
 Notas:
 
@@ -458,7 +462,9 @@ Os comentários de avaliação de docente e de requisição são renderizados co
 
 ### 8.1 O que está bem coberto
 
-A suíte PHPUnit é relevante e cobre os principais domínios:
+A suíte PHPUnit é relevante e cobre os principais domínios. A tabela abaixo
+registra a **linha de base de 2026-11-23 (247 testes)**; o estado atual tem
+**295 testes PHPUnit** (269 de cenário) e **211 E2E**, conforme a seção 1.1.
 
 | Área | Testes |
 |---|---:|
@@ -511,7 +517,7 @@ Pontos fortes:
 
 ### 8.3 Resposta direta: os testes garantem ausência de regressões?
 
-**Não, ainda não.** Eles são uma boa base funcional (247 testes + 31 E2E, todos verdes), mas não são suficientes para um upgrade de Laravel 8 para 13 com segurança. Antes de cada fase, é necessário:
+**Não, ainda não.** Eles são uma boa base funcional (295 testes PHPUnit + 211 E2E, todos verdes), mas não são suficientes para um upgrade de Laravel 8 para 13 com segurança. Antes de cada fase, é necessário:
 
 1. Adicionar cobertura PHP com Xdebug/PCOV e meta mínima (ex.: 70% global, 90% nos módulos críticos).
 2. Congelar o tempo nos testes de frequência (`Carbon::setTestNow`) e remover skips por data.

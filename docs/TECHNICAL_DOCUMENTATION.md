@@ -63,7 +63,7 @@ A autorização é implementada com **Spatie Permission** e verificada nos contr
 | `Docente` | Professor; cria/edita solicitações, registra frequência e avalia monitores **apenas das turmas que ministra**. Não pode alterar a lista de professores da turma nem criar turma fora do departamento. |
 | `Aluno` | Estudante; envia histórico escolar, gerencia inscrições dentro da janela, confirma/recusa seleção, preenche autoavaliação e solicita **Atestado de Monitoria**. |
 | ~~`Monitor`~~ | Papel legado sem uso, **removido pela `DEC-11`** (remoção física do seeder/policies na Fase 2). |
-| `Presidente de Comissão` | Visualiza inscritos, históricos, monitores, relatórios e avaliações de **todos os departamentos**; tem permissão efetiva para selecionar e preterir monitores em qualquer departamento (`DEC-16`). |
+| `Presidente de Comissão` | Visualiza inscritos, históricos, monitores, relatórios e avaliações de **todos os departamentos**; tem permissão efetiva para selecionar e preterir monitores em qualquer departamento (`DEC-11`, `DEC-16`). |
 | `Vice Presidente de Comissão` | Visualiza inscritos, históricos, monitores, relatórios e avaliações de **todos os departamentos**. |
 | `Membro Comissão` | Membro da comissão de monitoria; seleciona e pretere monitores **estritamente dentro do próprio departamento**. Pode acumular docência, com registro em auditoria. |
 
@@ -401,7 +401,9 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 > caso de falha. A política de docentes passa a ser **aditiva**: o Replicado
 > adiciona professores sem apagar os vínculos manuais feitos pela Secretaria. A
 > flag deixa de ser lida por `env()` em runtime e passa por `config/*.php` com
-> validação no boot.
+> validação no boot. O perfil **Docente** não altera a lista de professores da
+> turma; essa alteração é exclusiva da Secretaria/Admin ou da sincronização do
+> Replicado (`DEC-11`).
 
 ### 6.3 Docentes — `InstructorController`
 
@@ -422,6 +424,12 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `edit` | `editar solicitação de monitor`; turma própria + período de solicitação | Formulário de edição. |
 | `update` | `editar solicitação de monitor` | Desanexa/reanexa atividades; exclui e recria recomendações; desanexa/reanexa bolsas; atualiza a solicitação. |
 | `destroy` | — | Stub vazio. |
+
+> **[Alvo Fase 2 — DEC-12B / DEC-05]:** a Secretaria (e o Admin) poderá
+> **editar, trocar o docente responsável ou excluir** solicitações pela
+> interface, com confirmação e registro em auditoria. A exclusão física só é
+> permitida para solicitação sem monitorias/frequências/avaliações vinculadas;
+> hoje `destroy` é stub vazio.
 
 ### 6.5 Alunos — `StudentController`
 
@@ -454,7 +462,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 
 | Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
-| `index` | `Selecionar monitor` | Exige período vigente. `Secretaria/Admin/Presidente`: todas as solicitações de turmas do período vigente, ordenadas por departamento. `Membro Comissão`: solicitações apenas do próprio departamento. |
+| `index` | `Selecionar monitor` | Exige período vigente. `Secretaria/Admin/Presidente/Vice`: todas as solicitações de turmas do período vigente, ordenadas por departamento. `Membro Comissão`: solicitações apenas do próprio departamento. |
 | `store` | `Selecionar monitor` | Dado `enrollment_id`: cria a seleção com `sitatl=Selecionado` (Aguardando Confirmação) e `codpescad`=usuário, **sem frequências**. Repopula `Course` do Replicado para o aluno+período. **Bloqueio:** aluno já com monitoria vigente (`Selecionado`/`Ativo`) em outra turma → aviso; **proibida** qualquer limpeza destrutiva da seleção anterior (`DEC-03`). Guarda de papel por departamento (`Membro` apenas no próprio). |
 | `destroy` | `Preterir monitor` | Permitido **apenas** para seleção `Selecionado` (Aguardando Confirmação), com **modal de confirmação** e guarda de departamento. A seleção é removida sem histórico (não existem frequências/avaliações). Para monitoria `Ativo`, a operação é bloqueada e a saída é **Desligar** no menu Monitores (`DEC-03`). |
 | `enrollments` | `Selecionar monitor` | Lista inscrições de uma turma: já selecionados por último, alunos com seleção no período primeiro, recomendados primeiro. |
@@ -504,15 +512,15 @@ Regras normativas:
 > **idempotente**, recebendo o **estado desejado** (`registered = true/false`) em
 > vez de inverter o booleano. A permissão passa a considerar **todos os docentes
 > atuais da turma** (fim do erro *"Você não ministra esta disciplina"* após troca
-> de carga didática) e a Secretaria pode registrar/retificar com auditoria. A
-> frequência valida ano/semestre e permite retificação retroativa enquanto o
-> semestre estiver **Em Andamento**.
+> de carga didática) e a Secretaria pode acessar o `index` e registrar/retificar
+> em nome dos docentes, com auditoria. A frequência valida ano/semestre e permite
+> retificação retroativa enquanto o semestre estiver **Em Andamento**.
 
 ### 6.10 Monitores — `TutorController`
 
 | Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
-| `index` | Logado; baseado em papel | `Admin/Secretaria/Presidente`: todas as seleções do período. `Membro Comissão`: seleções do próprio departamento. `Docente`: seleções das turmas em que é **docente atual**. Outros → 403. |
+| `index` | Logado; baseado em papel | `Admin/Secretaria/Presidente/Vice`: todas as seleções do período. `Membro Comissão`: seleções do próprio departamento. `Docente`: seleções das turmas em que é **docente atual**. Outros → 403. |
 | `revoke` | `Secretaria/Admin` | Bloqueia se a seleção não for `Ativo`. Exclui frequências **futuras não registradas** (não registradas e mês >= mês atual). Define `sitatl=Desligado`, `motdes` (do request validado), `dtafimvin=hoje`. |
 | `turnIntoVolunteer` / `turnIntoNonVolunteer` | `Secretaria/Admin` | Bloqueia se não `Ativo`. Altera o flag `voluntario` da inscrição vinculada. |
 
@@ -902,7 +910,7 @@ Esta matriz é a **fonte única** para menu lateral, Policies e controllers. O p
 
 | Permissão / ação | Secretaria | Docente | Aluno | Presidente | Vice Pres. | Membro Comissão |
 |---|---|---|---|---|---|---|
-| visualizar todos inscritos / históricos | ✔ (todos os deptos) | | ✔ (próprios) | ✔ (todos os deptos) | ✔ (todos os deptos) | ✔ (somente próprio depto) |
+| visualizar todos inscritos / históricos | ✔ (todos os deptos) | | | ✔ (todos os deptos) | ✔ (todos os deptos) | ✔ (somente próprio depto) |
 | visualizar menu de configuração | ✔ | ✔ | | | | |
 | editar usuario | ✔ (exceto Admin, com auditoria) | | | | | |
 | visualizar periodo letivo | ✔ | ✔ | ✔ | | | |
@@ -937,6 +945,7 @@ Regras de acesso complementares:
 - **Vice-Presidente, Secretaria e Admin:** visão de inscritos/históricos de **todos os departamentos**.
 - **Membro de Comissão:** restrito ao próprio departamento; pode acumular docência, com registro em auditoria.
 - **Docente:** restrito às próprias turmas; **proibido** alterar a lista de professores da turma ou criar turma fora do departamento. A frequência é permitida a **todos os docentes atuais da turma**.
+- **Aluno:** vê apenas as próprias inscrições e o próprio histórico pelas telas de inscrição; não possui a permissão `visualizar todos inscritos`.
 - **Edição de modelos de e-mail:** restrita ao **Administrador**.
 - **`LOG_AS_ADMINISTRATOR`:** revoga o papel quando o `codpes` é removido da lista.
 - **`/monitor/*`:** restrito a Admin/Secretaria, com DTO mínimo e sem stack trace/dados brutos.

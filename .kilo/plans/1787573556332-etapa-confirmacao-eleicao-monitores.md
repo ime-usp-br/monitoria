@@ -111,7 +111,7 @@ Adicionar no `FictitiousMonitorSeeder` (padrão do `NotifyCertificateRequest`) u
   - confirmação/recusa por aluno errado → bloqueada;
   - recusa → `Recusado` e aluno liberado (`hasSelectionInOpenSchoolTerm` falso);
   - link assinado inválido → 403;
-  - pendente aparece na listagem de disparo e é excluído das listas de avaliação/certificado.
+  - pendente aparece na listagem de disparo e é excluído das listas de avaliação/atestado.
 
 ### 16. Documentação
 Atualizar `docs/TECHNICAL_DOCUMENTATION.md`: novo status (`Selecionado`/`Recusado`), novos endpoints, novo e-mail (`NotifyStudentAboutSelectionConfirmation`) e o novo fluxo no item 7.1/6.8/6.15.
