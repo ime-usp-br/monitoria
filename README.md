@@ -12,7 +12,14 @@
 
 ## Sobre o Projeto
 
-Sistema para gerenciar a distribuição das bolsas de monitoria do IME. 
+O Sistema de Monitoria faz a **gestão acadêmica e administrativa do Programa de Monitoria do IME-USP**: oferta de turmas, solicitação docente, inscrição discente, seleção pela Comissão, confirmação do aluno, registro de frequência, avaliações, relatórios e emissão do **Atestado de Monitoria**.
+
+Sobre bolsas, o sistema registra apenas:
+
+- se a monitoria é **bolsista (remunerada)** ou **voluntária**;
+- a **declaração informativa de outras bolsas externas** (PAE, PEEG, PAPI, Pós do IME, Outras) feita na inscrição/solicitação.
+
+Controle financeiro, valores em reais, cotas orçamentárias, folha de pagamento e fonte pagadora **ocorrem fora do sistema**, nos processos e sistemas próprios da USP. O Sistema de Monitoria não gerencia a distribuição financeira das bolsas (`DEC-01`).
 
 <br />
 
@@ -24,6 +31,18 @@ três ambientes; as diferenças ficam apenas nas variáveis configuradas no
 Portainer. Não há `.env` no servidor, banco ou Redis dentro da stack, portas
 publicadas ou bind mount de código.
 
+A operação é oficialmente em **servidor único** (`DEC-10`). A stack inclui um
+serviço `web` (nginx), um serviço `app` (php-fpm), um `worker` de fila e, a
+partir da Fase 2, um serviço **`scheduler` dedicado** (`DEC-07`) responsável por
+executar o agendador do Laravel com trava contra execução duplicada e
+recuperação automática de atrasos (catch-up). O fechamento de semestre não pode
+depender de um `cron` externo nem de um único container acumulando papéis.
+
+> **[Alvo Fase 2 — DEC-07]:** o `docker-compose.yml` atual ainda não declara o
+> serviço `scheduler`; hoje o agendamento depende de `schedule:work`/`cron` fora
+> do compose. A Fase 2 adiciona o serviço dedicado com `restart: unless-stopped`,
+> healthcheck e trava de execução única.
+
 - Contrato operacional: [`docs/deploy/README.md`](docs/deploy/README.md)
 - Variáveis (copiável para o Portainer): [`.env.example`](.env.example)
 - Stack de testes isolada: `docker-compose.test.yml`
@@ -34,11 +53,23 @@ Comandos locais:
 ```bash
 cp .env.example .env      # opcional, apenas para uso local
 make config               # valida o compose com .env.example
-make up                   # sobe app + worker + web
+make up                   # sobe app + worker + web (scheduler entra na Fase 2)
 make health               # valida /up através do nginx
 make test                 # suíte PHPUnit com banco efêmero isolado
 make backup-db            # backup do banco externo do ambiente atual
 ```
+
+**Backup e continuidade (`DEC-10`):** o backup diário automatizado deve cobrir
+**banco de dados + `storage/app` (históricos escolares em PDF e editais) + uma
+cópia segura do `.env`**, com proteção de acesso/criptografia e depósito **fora
+do servidor principal**. A meta operacional é **RTO de 4 a 8 horas** e **RPO de
+até 24 horas**, com **um ensaio de restauração por semestre** em homologação,
+validando a volta do banco e a abertura dos PDFs.
+
+**Migrations em produção (`DEC-08`):** deploys apenas de código são diretos.
+Alterações de esquema usam o rito de 3 passos (backup verificado → ensaio em
+homologação → execução explícita com trava), com `RUN_MIGRATIONS=false` no boot
+de produção. O detalhamento está em [`docs/deploy/README.md`](docs/deploy/README.md).
 
 O `DB_HOST` deve ser sempre o domínio do banco externo daquele ambiente
 (`db-dev.<dominio>`, `db-homolog.<dominio>` ou `db.<dominio>`), nunca `db`,
@@ -244,9 +275,44 @@ php artisan sync:class-instructors --class=123
 
 **⚠️ Importante:** O comando de sincronização é **aditivo apenas** - ele adiciona novos professores encontrados no Replicado, mas nunca remove professores existentes no banco local, mesmo que não estejam mais listados no Replicado.
 
+### Importação de turmas pela tela
+
+O comportamento **atual** da tela de importação depende da flag
+`IS_SUPERVISOR_CONFIG`:
+
+- `IS_SUPERVISOR_CONFIG=true`: o controller `SchoolClassController@import`
+  despacha o job `ProcessGetSchoolClassesFromReplicado` (fila) e o progresso é
+  consultado pelo monitor de filas;
+- `IS_SUPERVISOR_CONFIG=false`: a importação roda de forma **síncrona** no
+  próprio request, via `SchoolClass::getFromReplicadoBySchoolTerm`.
+
+Essa flag é lida diretamente de `env()` dentro do controller. Com cache de
+configuração ativo, alterá-la no `.env`/Portainer sem limpar o cache pode não
+surtir efeito (`TEC-09` / `DIV-CTR-007`). O padrão aprovado é que essa decisão
+passe a vir de `config/*.php` (com validação no boot), nunca de `env()` em
+runtime.
+
+> **[Alvo Fase 2 — DEC-18 / TEC-09]:** a importação de turmas passará a rodar
+> **sempre em segundo plano (fila)**, com timeout compatível e **exibição
+> explícita do erro na tela** quando falhar (fim do travamento silencioso em
+> 0%). A política para docentes passa a ser **aditiva**: o Replicado adiciona
+> docentes sem apagar os que a Secretaria tenha vinculado manualmente à turma.
+> O job atual ainda desanexa e reanexa instrutores, podendo remover vínculos
+> manuais; isso será corrigido na Fase 2.
+
+### Importação do banco antigo (CSV)
+
+A tela web de importação do banco antigo (`/olddb`, `OldDBController` e job
+`ProcessImportOldDB`) será **descontinuada** (`DEC-09`).
+
+> **[Alvo Fase 2 — DEC-09]:** remover a tela, a rota e o job web de upload CSV.
+> Eventual lote histórico pontual será importado **uma única vez por script de
+> linha de comando**, com backup prévio e validação, sem fluxo contínuo na
+> interface.
+
 ## Testes E2E (Playwright)
 
-A suíte E2E usa Playwright + pytest em um stack Docker descartável, com banco MariaDB 10.5 dedicado (compatível com o dump de produção), `senhaunica-faker` e Mailpit.
+A suíte E2E usa Playwright + pytest em um stack Docker descartável, com banco MariaDB 10.5 dedicado (compatível com o dump de produção), `senhaunica-faker` e Mailpit. A execução oficial é **somente em Chromium** (`DEC-25`).
 
 ```bash
 ./scripts/run_e2e.sh          # suíte completa

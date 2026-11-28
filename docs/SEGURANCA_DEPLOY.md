@@ -44,7 +44,7 @@ No Portainer, para `DEPLOY_ENV=prod`:
 - `TRUSTED_PROXIES` restrito ao NPM
 - `FORCE_HTTPS=true`
 - `SESSION_ENCRYPT=true`
-- `RUN_MIGRATIONS=true`, `RUN_SEEDERS=false`, `WARM_CACHE=true`
+- `RUN_MIGRATIONS=false` (`DEC-08`), `RUN_SEEDERS=false`, `WARM_CACHE=true`
 - `EXTERNAL_REPORT_TOKEN` forte
 - `SENHAUNICA_KEY`/`SENHAUNICA_SECRET` válidos
 
@@ -59,19 +59,44 @@ externas. A aplicação confia nos proxies configurados em `TRUSTED_PROXIES`
 
 ## Migrações
 
-As migrações rodam no entrypoint do serviço `app` quando
-`RUN_MIGRATIONS=true` e `CONTAINER_ROLE=web`. O worker nunca migra nem semeia.
-Faça backup e teste o rollback antes de aplicar. Não use
-`migrate --force || true`.
+Em **produção**, `RUN_MIGRATIONS=false` no boot (`DEC-08`). Deploys de código são
+diretos; alterações de esquema/índices seguem o rito de 3 passos: backup
+verificado → ensaio em homologação → execução explícita com trava de execução
+única. O worker nunca migra nem semeia. Faça backup e teste o rollback antes de
+aplicar. Não use `migrate --force || true`.
+
+## Backup e continuidade
+
+A operação é em **servidor único** (`DEC-10`), com RTO de **4 a 8 horas** e RPO
+de até **24 horas**. O backup diário cobre **banco + `storage/app` + cópia segura
+do `.env`**, é depositado **fora do servidor principal** e tem **ensaio semestral
+de restauração** em homologação. Detalhes em `docs/deploy/README.md`.
+
+## Monitoramento e resposta
+
+Alertas automáticos leves (`DEC-20`) para erros 500, `failed_jobs` e ausência de
+execução do agendador, via Sentry/GlitchTip com `send_default_pii = false` (sem
+PII e sem valores de SQL) ou e-mail técnico. `/up` permanece como probe de
+container; logs têm rotação de 30 a 90 dias. O guia rápido de diagnóstico e
+resposta a incidentes está em `docs/deploy/README.md` (seção 12.1).
 
 ## Rotação de segredos
 
 Atualize o valor no Portainer, reinicie `app` e `worker` e valide login, fila,
 e-mail, relatório externo e healthcheck. Consulte `docs/SEGREDOS_ROTACAO.md`.
 
-## Riscos residuais aceitos
+## Dependências e riscos residuais aceitos
 
-- MariaDB 10.5 está em EOL e foi mantido por decisão de negócio.
-- O tema `uspdev/laravel-usp-theme` permanece em fork pinado até migração para
-  tag oficial.
-- O token do relatório externo ainda aceita query string durante a transição.
+- **MariaDB 10.5** está em EOL e é **mantido até que o DevOps do instituto
+  disponibilize um novo servidor de banco** (`DEC-18`), com isolamento de rede e
+  privilégios mínimos (`TEC-06`).
+- **LaraTeX `^1.3.2`** (tag estável) e `minimum-stability: stable` no
+  `composer.json`; não há dependência de `dev-main`.
+- O tema `uspdev/laravel-usp-theme` está pinado por commit no `composer.json` e
+  será **espelhado na organização institucional `ime-usp-br`** (com tag travada)
+  conforme `DEC-24`, até que o `uspdev` oficial suporte Laravel 13.
+- O token do relatório externo aceita `Authorization: Bearer` e,
+  **transitoriamente**, query string (`DEC-15`); a query string será removida
+  após o alinhamento com o consumidor externo.
+- Sentry/GlitchTip opera com `send_default_pii = false`; nenhum dado pessoal ou
+  consulta SQL é enviado (`DEC-17`).

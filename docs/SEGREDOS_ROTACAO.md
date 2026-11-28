@@ -24,8 +24,22 @@
 4. Rotacionar banco e Redis, atualizando a infraestrutura antes de reiniciar a aplicação.
 5. Rotacionar `SENHAUNICA_KEY`/`SENHAUNICA_SECRET` em conjunto com o cadastro no SenhaÚnica.
 6. Rotacionar `APP_KEY` por último, em janela de manutenção, ciente de que todos os usuários serão deslogados.
-7. Reiniciar `app`, `worker` e `web` e validar login, fila, e-mail e relatório externo.
-8. Registrar data, responsável e segredos rotacionados.
+7. **Limpar e reconstruir o cache de configuração** em cada container que lê segredos (`app` e `worker`):
+   ```bash
+   docker compose exec -T app php artisan config:clear
+   docker compose exec -T app php artisan config:cache
+   docker compose exec -T worker php artisan config:clear
+   docker compose exec -T worker php artisan config:cache
+   ```
+   Sem esse passo, `config('...')` pode continuar servindo o valor antigo até o
+   próximo restart (`DIV-CTR-008`, `TEC-09`).
+8. Reiniciar `app`, `worker` e `web` e validar login, fila, e-mail e relatório externo.
+9. Registrar data, responsável e segredos rotacionados.
+
+> **Por que o cache importa:** o sistema não deve chamar `env()` fora de
+> `config/*.php`. Rotacionar um token/senha alterando apenas o Portainer e
+> mantendo o cache antigo faz a aplicação continuar com o valor velho — falha
+> silenciosa e difícil de diagnosticar.
 
 ## Comandos úteis
 
@@ -50,4 +64,5 @@ docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.21.2 \
 - As variáveis e segredos de cada ambiente ficam no Portainer.
 - gitleaks não encontrou segredos no histórico completo.
 - Nenhum segredo real foi rotacionado automaticamente por este repositório; a execução exige acesso aos ambientes e janela de manutenção.
-- Após remover o token por query string (SEC-08), rotacionar `EXTERNAL_REPORT_TOKEN` e atualizar o consumidor.
+- O token do relatório externo aceita `Authorization: Bearer` e, transitoriamente, query string (`DEC-15`). Após o consumidor migrar e a query string ser removida, rotacionar `EXTERNAL_REPORT_TOKEN` e atualizar o consumidor.
+- Toda rotação de token/senha deve ser seguida de `config:clear` + `config:cache` nos containers `app` e `worker` (`DIV-CTR-008`, `TEC-09`).

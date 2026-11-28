@@ -16,10 +16,18 @@ Serviço `web` (nginx dedicado, imagem monitoria-web)
    │  fastcgi 9000 (rede interna do compose)
    ▼
 Serviço `app` (php-fpm, imagem monitoria-app) ── worker (mesma imagem)
+   │                                          └─ scheduler (alvo Fase 2 — DEC-07)
    │  DNS/TCP
    ▼
 Banco externo por domínio (db-dev / db-homolog / db.<dominio>)
 ```
+
+**Serviço `scheduler` (`DEC-07`):** a stack deve incluir um serviço dedicado
+responsável por `schedule:work`, com trava contra execução duplicada e
+recuperação de atrasos (catch-up) do fechamento de semestre. O
+`docker-compose.yml` atual ainda **não** declara esse serviço; a inclusão é alvo
+da Fase 2. O worker de fila tem timeout alinhado aos jobs e `stop_grace_period`
+ampliado (`DEC-20`).
 
 Princípios:
 
@@ -58,9 +66,13 @@ Observações:
 | Ambiente canônico de deploy | `DEPLOY_ENV` | `dev` | `homolog` | `prod` |
 | Ambiente nativo do Laravel | `APP_ENV` | `local` | `production` | `production` |
 | Debug | `APP_DEBUG` | `true` | `false` | `false` |
-| Migrations no boot | `RUN_MIGRATIONS` | `true` | `true` | `true` |
+| Migrations no boot | `RUN_MIGRATIONS` | `true` | `true` | **`false`** (`DEC-08`) |
 | Seeders no boot | `RUN_SEEDERS` | `true` | `false` | `false` |
 | Aquecimento de cache | `WARM_CACHE` | `false` | `true` | `true` |
+
+Em **produção**, `RUN_MIGRATIONS=false` é obrigatório (`DEC-08`). Migrações de
+produção são executadas de forma **explícita e controlada**, nunca no boot do
+container.
 
 O entrypoint aceita também `APP_ENV=dev|homolog|prod` e normaliza para o valor
 nativo do Laravel. Para comandos via `docker compose exec`, prefira o valor
@@ -148,7 +160,7 @@ responsabilidade da infraestrutura de cada ambiente.
 6. Confirmar que o domínio do banco resolve dentro do container (seção 7).
 7. Configurar o Proxy Host no NPM (seção 5).
 8. Fazer deploy e aguardar o healthcheck `/up`.
-9. Validar `RUN_MIGRATIONS`; o serviço `app` migra uma única vez no boot.
+9. Validar `RUN_MIGRATIONS=false` em produção; migrações são passo explícito (seção 7).
 10. Rodar smoke test e registrar stack, domínio, branch, imagem e tag.
 
 Nome sugerido da stack: `monitoria-<env>`. O alias na rede `web` é
@@ -206,12 +218,19 @@ com o banco.
 
 ## 7. Migrations, healthcheck e smoke test
 
-Migrations:
+Migrations (`DEC-08`):
 
-- O serviço `app` roda `php artisan migrate --force` no entrypoint quando
-  `RUN_MIGRATIONS=true` e `CONTAINER_ROLE=web`.
+- **Política de produção:** `RUN_MIGRATIONS=false` no boot. Deploys apenas de
+  código continuam diretos; alterações de esquema/índices seguem rito explícito.
+- **Rito de 3 passos:** (1) backup verificado do banco; (2) ensaio em
+  homologação/cópia; (3) execução explícita com trava de execução única antes de
+  liberar a versão.
+- **Reconciliação inicial:** conferir no banco real quais das 42 migrations já
+  estão aplicadas; testar as pendentes (incluindo a atualização da tabela
+  `queue_monitor`) em homologação; aplicar em janela rápida combinada.
 - O worker nunca roda migrations nem seeders.
-- Para rodar manualmente:
+- Em dev/homologação, o `app` pode migrar no boot enquanto `RUN_MIGRATIONS=true`.
+- Para rodar manualmente (com backup e ensaio prévios):
   ```sh
   make migrate
   # ou
@@ -253,34 +272,43 @@ make backup-db
 make restore-db FILE=storage/backups/monitoria-<env>-<db>-YYYYmmdd-HHMMSS.sql.gz
 ```
 
-Regras:
+Regras e política oficial (`DEC-10`):
 
-- O backup lê `DB_*`/`DATABASE_URL` e usa o banco externo por domínio.
-- A senha vai por `MYSQL_PWD`/`PGPASSWORD`, nunca por argumento de linha de
-  comando.
-- O arquivo é compactado (`.sql.gz`) e recebe checksum `.sha256`.
+- **Escopo do backup diário automatizado:** **banco de dados + volume de
+  arquivos `storage/app`** (históricos escolares em PDF e editais) **+ cópia
+  segura do `.env`**, com proteção de acesso/criptografia.
+- **Cópia fora do servidor:** o pacote deve ser depositado em storage/servidor
+  secundário do IME, nunca apenas no servidor principal.
+- O script atual de banco (`scripts/backup-db.sh`) lê `DB_*`/`DATABASE_URL`, usa
+  senha por `MYSQL_PWD`/`PGPASSWORD`, compacta (`.sql.gz`) e gera checksum
+  `.sha256`. A expansão para arquivos e `.env` é alvo da Fase 2.
 - Retenção por `BACKUP_RETENTION_DAYS` (padrão 14).
-- O restore exige confirmação; em produção exige também `--confirm-prod`.
-- O restore não apaga o backup.
+- O restore exige confirmação; em produção exige também `--confirm-prod`; não
+  apaga o backup.
+- **Metas operacionais:** **RTO de 4 a 8 horas** e **RPO de até 24 horas**,
+  com backup extra antes de mudanças estruturais.
+- **Ensaio de restauração:** **1 teste por semestre** (antes da abertura das
+  inscrições) em homologação/teste, validando a volta do banco **e** a abertura
+  dos PDFs.
 - O backup do projeto **complementa** o backup central da infraestrutura; não o
   substitui.
 
-Política sugerida (a confirmar com a infra):
-
-- RPO: backup central diário + backup manual antes de migrations de risco.
-- RTO: até 4 horas para restaurar e validar a aplicação.
-- Teste de restore: trimestral, em ambiente de homologação, a partir do
-  checksum validado.
-
-Os valores de RPO/RTO **não foram formalmente identificados** no repositório;
-os acima são referência operacional.
+> **[Alvo Fase 2 — DEC-10]:** ampliar o script/rotina para incluir `storage/app`
+> e `.env`, automatizar o envio para fora do servidor e registrar a evidência do
+> ensaio semestral de restauração.
 
 ## 9. Rotação de segredos
 
 1. Atualizar o valor no Portainer (não no repositório).
 2. Reiniciar `app` e `worker` (e `web` se necessário).
-3. Validar login, fila, e-mail, relatório externo e healthcheck.
-4. Registrar data, responsável e segredo rotacionado.
+3. **Limpar/regenerar o cache de configuração** após a rotação:
+   ```sh
+   docker compose exec -T app php artisan config:clear
+   docker compose exec -T app php artisan config:cache
+   ```
+   Sem isso, variáveis antigas podem continuar em uso (`DIV-CTR-008`, `TEC-09`).
+4. Validar login, fila, e-mail, relatório externo e healthcheck.
+5. Registrar data, responsável e segredo rotacionado.
 
 `APP_KEY`: rotacionar invalida sessões/cookies e dados criptografados com a
 chave antiga; fazer em janela de manutenção. Consulte
@@ -327,6 +355,51 @@ Não trate a produção temporária como produção canônica.
 | Permissão em `storage` | volume com dono incorreto | Conferir o volume `app-storage`; o container roda como `www-data`. |
 | Configuração antiga após trocar variável | cache de config do Laravel | Reiniciar `app` (com `WARM_CACHE=true` o cache é regerado). |
 | Worker não processa | fila/DB ou worker parado | `docker compose logs worker`; validar `QUEUE_CONNECTION`. |
+| Agendador não executou | `scheduler` parado ou sem trava | Conferir logs do `scheduler`, `schedule:list` e alerta de ausência diária (`DEC-20`). |
+
+### 12.1 Guia rápido de diagnóstico e resposta a incidentes
+
+**1. Banco de dados fora (`ERRO: banco ... não respondeu`, 500 em massa):**
+
+1. `docker compose exec -T app getent hosts "$DB_HOST"` e `make db-check`.
+2. Conferir firewall, DNS e disponibilidade do MariaDB com a infraestrutura.
+3. Se o banco voltou, reiniciar `app` e `worker`; validar `/up`.
+4. Se houver corrupção/perda, acionar restore do backup mais recente e validar
+   a aplicação antes de reabrir.
+
+**2. Replicado indisponível (login/busca de pessoas falhando):**
+
+1. Testar conectividade Sybase (`REPLICADO_*`) e credenciais.
+2. Confirmar que usuários já cadastrados continuam com papéis e acesso.
+3. Ações que exigem consulta inédita devem exibir aviso amigável; não remover
+   papéis por erro de indisponibilidade (`DEC-12`).
+
+**3. Fila parada (`failed_jobs` crescendo, e-mails não saem):**
+
+1. `docker compose logs worker`; verificar `QUEUE_CONNECTION`.
+2. Reprocessar falhas com `php artisan queue:retry all` após corrigir a causa.
+3. Confirmar que o `stop_grace_period` não está matando jobs longos (`DEC-20`).
+
+**4. SMTP/e-mail com falha:**
+
+1. Conferir `MAIL_*`, credenciais e conectividade com o servidor SMTP.
+2. Validar envio de teste e a caixa de saída da Secretaria (`DEC-13`).
+3. Reenviar apenas os destinatários com status *Erro*.
+
+**5. Disco cheio / storage sem permissão:**
+
+1. `df -h` e `du -sh storage/app storage/logs`.
+2. Conferir dono do volume `app-storage` (container roda como `www-data`).
+3. Aplicar rotação/limpeza de logs (30–90 dias) e remover PDFs temporários
+   conforme a política de retenção (`DEC-05`).
+4. Validar abertura de históricos e editais após a limpeza.
+
+**6. Agendador não executou / fechamento atrasado:**
+
+1. Conferir o serviço `scheduler` e `php artisan schedule:list`.
+2. Executar `php artisan schedule:run` manualmente e confirmar o fechamento.
+3. Verificar o catch-up: períodos vencidos devem ser concluídos na próxima
+   execução (`DEC-07`).
 
 ## 13. O que é manual
 
@@ -335,7 +408,9 @@ Não trate a produção temporária como produção canônica.
 - Proxy Hosts, TLS e HSTS no NPM.
 - DNS dos domínios públicos e do banco.
 - Banco, usuário, permissões e backup central na infraestrutura.
-- Monitoramento e alertas.
+- Monitoramento leve e alertas automáticos (`DEC-20`): erros 500, `failed_jobs` e
+  ausência de execução do agendador, via Sentry/GlitchTip (`send_default_pii =
+  false`) ou e-mail técnico; `/up` como probe; logs com rotação de 30 a 90 dias.
 - Autorização e execução do cutover de produção.
 
 ## 14. Não identificado no repositório
@@ -343,8 +418,11 @@ Não trate a produção temporária como produção canônica.
 - Domínios reais de dev e homologação.
 - Domínios reais dos bancos por ambiente.
 - Branch e infraestrutura exatas da produção atual.
-- RPO/RTO formais da infraestrutura.
 - Responsáveis e janela de cutover.
+
+**Já definido (`DEC-10`):** RTO de 4 a 8 horas e RPO de até 24 horas para a
+operação em servidor único, com backup diário de banco + `storage/app` + `.env`
+copiado fora do servidor e ensaio semestral de restauração.
 
 Substitua esses itens pelas informações fornecidas pela infraestrutura antes
 do deploy.

@@ -18,7 +18,7 @@ O projeto está funcional e com a suíte de testes verde, mas roda sobre uma pil
 - **Laravel 8.83.23** (EOL em 2023-01-24; a série 8 não recebe mais correções de segurança)
 - **Symfony 5.4** com patches antigos (há correções disponíveis na própria série 5.4)
 - **Node.js 16** no build (EOL em 2023-09-11)
-- **MariaDB 10.5.21** (produção; EOL em 2025-06-24) — **mantido por decisão de negócio** (banco legado; ver seção 10)
+- **MariaDB 10.5.21** (produção; EOL em 2025-06-24) — **mantido até a disponibilização de novo servidor pelo DevOps** (`DEC-18`; ver seção 10)
 - **MariaDB 10.5.29** no stack E2E/local (mesma linha 10.5; EOL em 2025-06-24; apenas teste/desenvolvimento)
 - Imagens `nginx:alpine` e `redis:alpine` sem versão/digest fixos — corrigido: **nginx 1.30.7** e **Redis 8.2** pinados
 
@@ -60,7 +60,8 @@ Além das dependências, foram encontrados dois problemas críticos que **não s
 - **Cobertura E2E incorporada (2026-11-24):** merge da branch `feat/e2e-cobertura-100` com a matriz `e2e/coverage.yaml` em **244 `CEN-*` + 10 `CEN-UI-LEGACY-*`**. O merge exigiu adaptar os testes de KERNEL ao `ScheduledTasks` do Laravel 13, corrigir o agendamento para Carbon 3 (`sending_date` como string e comparação por data) e suportar `@isset`/`@endisset` no `MailTemplateSyntax`.
 - **Regressão da UI legada:** 10 testes E2E novos em `e2e/tests/test_ui_legacy.py` cobrem datepicker, modal de horário (válido/inválido), busca e inclusão de docente, busca de aluno por codpes/nome/não encontrado, modal de indicação, DataTable com botões de exportação e modais de remoção/revogação.
 - **Pendências:** mover o fork do `laravel-usp-theme` para a organização/tag (SEC-12), remover a query string do token externo após o consumidor migrar (SEC-08), rotação de segredos, teste de rollback e pinagem por digest das imagens auxiliares do CI.
-- **Decisão de negócio:** o MariaDB 10.5 **não será atualizado** (banco legado). A decisão, os riscos aceitos e as mitigações estão registrados na seção 10; o `config/database.php` já foi preparado para não impedir uma futura migração.
+- **Decisão de negócio:** o MariaDB 10.5 **não será atualizado** enquanto o DevOps do instituto não disponibilizar um novo servidor de banco (`DEC-18`). A decisão, os riscos aceitos e as mitigações estão registrados na seção 10; o `config/database.php` já foi preparado para não impedir uma futura migração.
+- **Status real das dependências (2026-11-28):** `ismaelw/laratex: ^1.3.2` (tag), `minimum-stability: stable` e `prefer-stable: true`; o `uspdev/laravel-usp-theme` continua pinado por commit no `composer.json`, com espelhamento para a organização institucional `ime-usp-br` e tag travada previstos na `DEC-24`; MariaDB 10.5 mantido até novo servidor do DevOps (`DEC-18`).
 - **Observação:** o Composer 2.10 bloqueia a instalação de qualquer versão do Laravel 8 por advisory de segurança. O hotfix usou `--no-blocking` de forma consciente e documentada; a dívida residual está listada na seção 5.
 
 ## 2. Metodologia
@@ -414,8 +415,8 @@ Estes problemas não são corrigidos por `composer update` e exigem mudanças de
 | SEC-09 | Low/Medium | CORS com `allowed_origins: ['*']` | `config/cors.php:22` | Qualquer origem pode chamar `api/*`; CORS não protege bearer tokens, mas amplia a superfície | Allowlist explícita de domínios; revisar `supports_credentials` |
 | SEC-10 | Low/Medium | Cookies de sessão sem `secure` obrigatório e sem criptografia | `config/session.php` | Em produção, cookie podia trafegar sem HTTPS ou ser lido/alterado se houver XSS | **Corrigido:** `SESSION_ENCRYPT=true`, `Secure` automático em produção, HSTS em produção/HTTPS, `SameSite=Lax` |
 | SEC-11 | Medium | Autorização dispersa e ausência de `auth` global | `routes/web.php` | Novas rotas podiam nascer públicas por omissão; difícil garantir cobertura de autorização | **Corrigido:** rotas protegidas agrupadas em `auth`, whitelist explícita de rotas públicas e testes `AuthRoutesTest` |
-| SEC-12 | Medium | Supply chain / reprodutibilidade | `.gitignore:2` ignora `package-lock.json`; `composer.json:11` (`laratex: dev-main`), `:21` (`usp-theme: dev-master` de fork pessoal), `minimum-stability: dev` | Builds não reprodutíveis; código de branch/fork pessoal pode ser alterado sem revisão e executado pela aplicação | Versionar `package-lock.json`; usar tags estáveis; mover o fork para a organização oficial ou revisar/assinar; remover `minimum-stability: dev` |
-| SEC-13 | Low | Configuração de debug e endpoints de teste | `.env.example:4` (`APP_DEBUG=true`); `routes/web.php:59` (`/students/test` sem método); `E2E_MODE` | Debug em produção expõe stack traces; endpoint quebrado gera ruído; modo E2E pode mascarar Replicado se ativado por engano | Garantir `APP_DEBUG=false` em produção; remover rota quebrada; falhar o boot se `E2E_MODE=true` fora de testing |
+| SEC-12 | Medium | Supply chain / reprodutibilidade | `composer.json` com `uspdev/laravel-usp-theme` pinado por commit de fork e repositório VCS pessoal | Código de fork pessoal pode ser alterado sem revisão institucional | **Parcial:** `package-lock.json` versionado, `ismaelw/laratex: ^1.3.2` (tag) e `minimum-stability: stable`; falta espelhar o tema em `ime-usp-br` com tag travada (`DEC-24`) |
+| SEC-13 | Low | Configuração de debug e modo E2E | `.env.example:4` (`APP_DEBUG=true`); `E2E_MODE` | Debug em produção expõe stack traces; modo E2E pode mascarar Replicado se ativado por engano | Garantir `APP_DEBUG=false` em produção; falhar o boot se `E2E_MODE=true` fora de testing. (A rota inexistente `/students/test` foi removida da documentação — `TEC-14`.) |
 | SEC-14 | **High** | IDOR em autoavaliação por atribuição acidental (`=!` em vez de `!=`) | `app/Http/Controllers/SelfEvaluationController.php:165` | Aluno conseguia visualizar a autoavaliação de outro aluno | Corrigido para comparação estrita de `codpes`, com teste de regressão `test_cen_selfeval_013b` |
 
 ### 7.1 Detalhamento dos achados críticos
@@ -578,7 +579,7 @@ Estas atualizações reduzem a superfície imediata sem exigir upgrade de framew
 | `mockery/mockery` | 1.5.0 | **1.6.15** |
 | `fakerphp/faker` | 1.20.0 | **1.24.1** |
 | `facade/ignition` | 2.17.6 | **2.17.7** |
-| `ismaelw/laratex` | `dev-main` | **`^1.3.0-p1`** (tag) |
+| `ismaelw/laratex` | `dev-main` | **`^1.3.2`** (tag estável, versão atual) |
 | `axios` (npm) | 0.21.4 | **1.18.0** |
 | `postcss` (npm) | 8.5.16 | **8.5.23** |
 | `follow-redirects` (npm) | 1.16.0 | **1.16.2** |
@@ -621,7 +622,7 @@ Nota: `uspdev/replicado` 1.28.9 e `uspdev/senhaunica-socialite` 4.5.12 só funci
 
 #### P2 — Fase 7 e 8
 
-- MariaDB 10.5 mantido por decisão; aplicar mitigações da seção 10.
+- MariaDB 10.5 mantido até a disponibilização de novo servidor pelo DevOps (`DEC-18`); aplicar mitigações da seção 10.
 - nginx 1.30.7-alpine pinado por digest; monitorar 1.30.8+ para o residual `CVE-2026-132779`.
 - Redis 8.2-alpine pinado (se usado).
 - Python 3.14 e pytest 9.0.3+, com lock de dependências.
@@ -804,23 +805,23 @@ Laravel 12 é o mínimo suportado hoje (EOL 2027-02-24). Se o tempo apertar, est
 6. Adicionar rate limit em endpoints públicos e de autenticação.
 7. Rotacionar segredos que possam ter sido expostos (`MAIL_PASSWORD`, `EXTERNAL_REPORT_TOKEN`, `SENHAUNICA_SECRET`, `APP_KEY` se houver suspeita).
 8. Auditar templates de e-mail existentes no banco.
-9. Remover rotas/métodos de debug (`/students/test`, endpoints de monitor sem auth).
+9. Restringir endpoints de monitor a Admin/Secretaria (`TEC-08`) e remover rotas/stubs mortos (`DEC-23`). A rota `/students/test` **não existe** no código atual (`TEC-14`).
 10. Rodar auditoria final (`composer audit`, `npm audit`, Trivy, gitleaks) e anexar o resultado ao release.
 
-**Resultado (2026-11-24):** SEC-01 a SEC-14 corrigidos, `TrustHosts`, CORS restrito, CSP enforce em produção, rate limit por IP real, Trivy e gitleaks no CI. Pendentes: remoção da query do token externo, rotação de segredos, teste de rollback e mover o fork do tema para a organização/tag.
+**Resultado (2026-11-24):** SEC-01 a SEC-14 corrigidos, `TrustHosts`, CORS restrito, CSP enforce em produção, rate limit por IP real, Trivy e gitleaks no CI. **Pendentes:** remoção da query string do token externo (`DEC-15`), rotação de segredos, teste de rollback, espelhamento do tema em `ime-usp-br` com tag travada (`DEC-24`) e atualização controlada das migrations de produção (`DEC-08`).
 
 ---
 
 ## 10. Banco de dados: decisão de manter o MariaDB 10.5 (legado)
 
-**Decisão de negócio (2026-11-23):** a produção usa **MariaDB 10.5.21** e o banco **não será atualizado** no momento. O banco é legado e não há possibilidade de migração agora. Esta é uma **exceção formal** ao plano de upgrade; o risco de EOL (2025-06-24, sem novos patches de segurança) é aceito pelos responsáveis. O stack local/E2E usa **MariaDB 10.5.29**, mesma linha 10.5, compatível com o dump de produção.
+**Decisão de negócio (`DEC-18`):** a produção usa **MariaDB 10.5.21** e o banco **permanece nessa versão até que o DevOps do instituto disponibilize um novo servidor de banco de dados**. O banco é legado e não há possibilidade de migração agora. Esta é uma **exceção formal** ao plano de upgrade; o risco de EOL (2025-06-24, sem novos patches de segurança) é aceito pelos responsáveis. O stack local/E2E usa **MariaDB 10.5.29**, mesma linha 10.5, compatível com o dump de produção.
 
 Mitigações obrigatórias enquanto o MariaDB 10.5 for mantido:
 
 1. **Não expor a porta 3306** fora da rede interna; o compose atual não publica a porta.
 2. Apenas `app` e `worker` devem conseguir alcançar o banco; restringir a rede/firewall.
 3. Usar usuário de aplicação com privilégios mínimos no schema (sem `FILE`, `SUPER`, `PROCESS`).
-4. Manter backups automáticos e **testar restore** periodicamente.
+4. Manter o backup diário de **banco + `storage/app` + `.env`** copiado fora do servidor e **testar restore uma vez por semestre** (`DEC-10`).
 5. Monitorar logs de erro, tentativas de acesso e CVEs novas para MariaDB 10.5; aplicar mitigações compensatórias (WAF, rate limit, segmentação).
 6. Não introduzir funcionalidades que dependam de recursos exclusivos de MariaDB 11+.
 7. Registrar a exceção no inventário de riscos e revisá-la se houver mudança de compliance, incidente ou possibilidade de janela de migração.
@@ -844,7 +845,7 @@ Preparação para uma futura migração (sem executar agora):
 | `pdo_dblib`/FreeTDS não funcionar em PHP 8.5 | Média | Alto | Testar Replicado real em staging antes da fase 6; manter fallback PHP 8.4 |
 | PDF/LaTeX quebrar com LaraTeX 1.3.2 | Média | Alto | Teste de geração real de PDF; comparar conteúdo; manter versão anterior |
 | Symfony Mailer alterar formatação/entrega | Média | Médio | Teste com Mailpit; validar DKIM/SPF/TLS; comparar e-mails |
-| MariaDB 10.5 EOL sem patches | Alta | Alto | Risco aceito formalmente (seção 10); não expor 3306; backups; monitoramento; segmentação |
+| MariaDB 10.5 EOL sem patches | Alta | Alto | Risco aceito formalmente até novo servidor do DevOps (`DEC-18`, seção 10); não expor 3306; backups; monitoramento; segmentação |
 | nginx desatualizado (1.29.8) | Alta | Alto | Corrigido para 1.30.7 pinado; residual `CVE-2026-132779` não aplicável; monitorar 1.30.8+ |
 | Testes não cobrirem regressões | Alta | Alto | Implementar lacunas da seção 8 antes das fases 4–6 |
 | RCE por template | Baixa | Crítico | Twig sandbox + contexto sanitizado + permissão restrita; monitorar novos filtros/tags |

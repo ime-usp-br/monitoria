@@ -7,7 +7,7 @@
 - `docs/SCENARIO_TESTS_DOCUMENTATION.md` (244 cenários `CEN-*`)
 
 **Data:** 2026-11-23
-**Status:** cobertura concluída. Os 244 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 181 via Playwright (UI/híbrido) e 63 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **211 testes** (201 da matriz + 10 de regressão da UI legada); a suíte PHPUnit de cenário tem **269 testes** (244 `CEN-*` + auxiliares, 1 skip condicional de data).
+**Status:** cobertura concluída. Os 244 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 181 via Playwright (UI/híbrido) e 63 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **211 testes** (201 da matriz + 10 de regressão da UI legada), executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **269 testes** (244 `CEN-*` + auxiliares, 0 skips). Há **2 skips reais** em `e2e/tests/test_frequencies.py` (regra do dia 20 e mês futuro), documentados na seção 11.6.
 
 ### O que já está implementado
 
@@ -20,6 +20,7 @@
 - `e2e/coverage.yaml` com os 244 `CEN-*` mapeados, `status: implemented` e `nodeid` verificável, além dos 10 `CEN-UI-LEGACY-*`.
 - Suíte PHPUnit `tests/Feature/Scenario` com **269 testes** (244 `CEN-*` + auxiliares), incluindo os cenários de KERNEL e CMD.
 - `scripts/run_e2e.sh` e documentação de execução.
+- **Situação atual do compose:** o `docker-compose.e2e.yml` **não declara** os serviços `worker` nem `scheduler`. A fila padrão é `sync` e o agendador é exercitado por `php artisan schedule:run` no container `app`. A inclusão de fila/agendador reais nos testes P0 é alvo da Fase 2 (`DEC-21`).
 
 ---
 
@@ -85,7 +86,7 @@ Esta documentação define como os testes E2E de navegador do Sistema de Monitor
 | D6 | Mailpit para e-mail | Captura SMTP e expõe API para asserts de destinatário, assunto, corpo e links assinados. |
 | D7 | Seed dedicado com manifesto JSON | Os testes não dependem de IDs fixos nem de `docker.sock`; o seed publica os IDs em um volume compartilhado. |
 | D8 | Seed e testes executados em containers próprios | A aplicação testada é imutável (código na imagem), reduzindo diferenças entre máquina local e CI. |
-| D9 | `QUEUE_CONNECTION=sync` por padrão | Jobs e e-mails executam no processo, simplificando a maioria dos cenários. Cenários de fila usam um profile opcional com worker. |
+| D9 | `QUEUE_CONNECTION=sync` por padrão | Jobs e e-mails executam no processo, simplificando a maioria dos cenários. O compose atual **não tem** serviço `worker`; cenários de fila são exercitados por `queue:work --once` no container `app`. Fila/agendador reais nos testes P0 entram na Fase 2 (`DEC-21`). |
 | D10 | Todos os 244 cenários entram na matriz | Cada `CEN-*` é classificado como UI, híbrido ou não-UI; nenhum fica sem destino. |
 
 ### 2.1 Alternativas descartadas
@@ -111,7 +112,7 @@ graph LR
     E2E -->|REST/DB| DB
     E2E -->|manifesto| VOL[(volume de artefatos)]
     APP --> VOL
-    WORKER[worker opcional] --> DB
+    WORKER[worker/scheduler<br/>alvo Fase 2] --> DB
     WORKER --> MAIL
 ```
 
@@ -159,14 +160,18 @@ A aplicação continua usando `uspdev/senhaunica-socialite` e as consultas reais
 | `web` | `nginx` (pinado) + `docker/e2e/nginx.conf` | Entrada HTTP + assets do volume `e2e_public` | `app` |
 | `seed` | mesma imagem do `app` | One-shot `migrate:fresh` + `php artisan e2e:seed`; grava manifesto e fixture do Replicado | `db` |
 | `e2e` | `e2e/Dockerfile` | Python + Playwright + Chromium; executa o pytest | `web` saudável, `seed` concluído, `mailpit` |
-| `worker` | mesma imagem do `app` (profile `async`) | `queue:work` para cenários de fila | `db`, `app` |
-| `scheduler` | mesma imagem do `app` (profile `scheduler`) | `schedule:work`/`schedule:run` para cenários do Kernel | `db`, `app` |
+| `worker` | **não existe hoje no compose** | Alvo Fase 2: `queue:work` real para cenários P0 de fila | `db`, `app` |
+| `scheduler` | **não existe hoje no compose** | Alvo Fase 2: `schedule:work`/`schedule:run` real para cenários P0 do Kernel | `db`, `app` |
 
 Observações:
 
-- `worker` e `scheduler` não sobem por padrão. Cenários que precisam deles usam profiles ou executam `php artisan queue:work --once` / `php artisan schedule:run` no container `app`.
+- **Importante (`TEC-14`):** o `docker-compose.e2e.yml` real **não declara** `worker` nem `scheduler`. Não há profiles `async`/`scheduler` implementados. O comportamento atual é `QUEUE_CONNECTION=sync` e `php artisan schedule:run`/`queue:work --once` executados no container `app`.
 - `seed` deve terminar com sucesso antes do `e2e` (`condition: service_completed_successfully`).
 - O `replicado-init` deve ser idempotente e falhar de forma explícita se o schema não for aplicado.
+
+> **[Alvo Fase 2 — DEC-21]:** adicionar `worker` e `scheduler` reais ao compose
+> E2E e executar com eles o subconjunto crítico (fechamento de semestre, avisos
+> de frequência e importação de turmas), proibindo `skip` nos fluxos P0.
 
 ### 4.3 Volumes e descarte
 
@@ -245,7 +250,7 @@ O serviço `seed` é o único responsável pelo schema: ele valida `APP_ENV=test
 | `DB_USERNAME` / `DB_PASSWORD` | `e2e` / `e2e` | Credenciais descartáveis. |
 | `CACHE_DRIVER` | `file` | Evita cache compartilhado com o ambiente local. |
 | `SESSION_DRIVER` | `file` | Sessão no volume dedicado. |
-| `QUEUE_CONNECTION` | `sync` | Padrão; `database` apenas no profile `async`. |
+| `QUEUE_CONNECTION` | `sync` | Padrão; `database` só em cenário explícito de fila (não há serviço `worker` no compose atual). |
 | `FILESYSTEM_DRIVER` | `local` | Storage no volume dedicado. |
 | `MAIL_MAILER` | `smtp` | — |
 | `MAIL_HOST` / `MAIL_PORT` | `mailpit` / `1025` | — |
@@ -649,6 +654,11 @@ markers =
     slow: execução longa
 ```
 
+> **Nota (`TEC-14`):** o texto do marker `queue` ainda cita "worker/profile
+> async", mas o compose real não possui esse serviço/profile. A descrição será
+> ajustada na Fase 2; por enquanto, cenários de fila usam `queue:work --once` no
+> container `app`.
+
 `--strict-markers` deve estar habilitado para impedir marcadores inválidos.
 
 ---
@@ -826,13 +836,12 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 ### 11.6 Limitações conhecidas e alternativas
 
 - **Faker e identidade local:** o `senhaunica-faker` devolve nome/e-mail aleatórios no callback OAuth e o `senhaunica-socialite` regrava o usuário local. O helper `e2e/support/auth.py::restore_identity` restaura nome/e-mail do manifesto após o login; sem isso, a busca de usuários e a unicidade de e-mail ficariam não determinísticas. A alternativa seria fixar identidades no faker, o que exigiria trocar a imagem pinada.
-- **Regra do dia 20 (`CEN-FREQUENCY-009`):** o teste PHPUnit é pulado quando o dia do mês é ≥ 20; a execução atual (dia 23) exercita o caminho liberado (`CEN-FREQUENCY-010`). Para cobrir os dois lados em qualquer data seria necessário congelar o relógio (`Carbon::setTestNow`), o que o teste PHPUnit já faz quando aplicável.
-- **Mês futuro (`CEN-FREQUENCY-008`):** o seed cria uma frequência para `min(12, mês_atual + 1)`. Em dezembro não existe mês posterior dentro do 2º semestre, então o teste Playwright é pulado e a regra fica coberta pelo PHPUnit com relógio congelado. O skip é explícito e não mascara falha.
+- **2 skips reais em `e2e/tests/test_frequencies.py`:** (a) `CEN-FREQUENCY-009` — a regra do dia 20 não é exercitável fora da janela corrente, então o teste Playwright é pulado quando não há mês passado/liberado; (b) `CEN-FREQUENCY-008` — o seed cria uma frequência para `min(12, mês_atual + 1)` e, em dezembro, não existe mês posterior dentro do 2º semestre. Nos dois casos o `pytest.skip` é explícito, a regra fica coberta pelo PHPUnit com relógio congelado e o skip **não mascara falha**. Reduzir esses skips a zero depende de congelamento de relógio/seed determinístico na Fase 2 (`DEC-21`).
 - **`CEN-FREQUENCY-007`:** usa seleção `Concluido` e frequência futura para provar o bloqueio por status; é non-ui porque a URL assinada de update precisa ser gerada pelo backend.
-- **`CEN-SELECTION-002`:** o texto do cenário cita Presidente de Comissão, mas a configuração de permissões atual não concede `Selecionar monitor` a esse papel. O teste Playwright cobre Admin/Secretaria (comportamento real) e o PHPUnit registra a negação ao Docente.
+- **`CEN-SELECTION-002`:** o texto do cenário cita Presidente de Comissão, mas o seeder **atual** não concede `Selecionar monitor` a esse papel. O teste Playwright cobre Admin/Secretaria (comportamento real) e o PHPUnit registra a negação ao Docente. Na Fase 2, `DEC-16` concede ao Presidente permissão efetiva de seleção em todos os departamentos, e o cenário deve ser atualizado para cobrir esse acesso.
 - **`CEN-EMAIL-012/014/015`:** o corpo do e-mail só contém a URL assinada porque o seed inclui `@isset($link)` no template. A asserção valida o link no Mailpit, não apenas o assunto.
-- **`CEN-REPORT-003/005/006`:** a geração LaTeX é real (LaraTeX + `create_graphs.py`); o endpoint externo retorna `status: false` mesmo no sucesso (comportamento legado), então o teste valida a mensagem e o PDF em base64.
-- **`CEN-OLDDB-003/005`:** o job roda com `QUEUE_CONNECTION=sync`, portanto o monitor já está disponível ao fim da requisição. O teste confirma o despacho/erro pelo endpoint `monitor/getImportOldDBJob`; a cadeia completa (`CEN-OLDDB-004/006`) permanece no PHPUnit porque depende de SQL do banco antigo não reproduzido no fake.
+- **`CEN-REPORT-003/005/006`:** a geração LaTeX é real (LaraTeX + `create_graphs.py`). O endpoint externo **retorna `status: true` no sucesso** e `false` nos erros; aceita `Authorization: Bearer` e, na transição, token por query string (`DEC-15`). O teste deve validar esse contrato real e o PDF em base64.
+- **`CEN-OLDDB-*`:** a importação web legada foi **descontinuada** (`DEC-09`). Os testes atuais servem apenas como registro histórico e devem ser removidos da suíte ativa na Fase 2, junto com rota/tela/job. A matriz de rastreabilidade deve marcar o grupo como descontinuado.
 - **`UserController::search`:** a implementação atual faz `$validated["name"]`/`["codpes"]` sem `??`, então os testes passam explicitamente `name=` e `codpes=` vazios. É uma limitação do produto, não do teste; deve ser corrigida em code review.
 - **TinyMCE:** as telas de autoavaliação/avaliação carregam o editor via CDN com chave inválida no domínio `web`; a validação é feita por submissão HTTP autenticada e asserção do flash, sem depender do editor.
 - **PHPUnit no ambiente E2E:** a imagem de produção não inclui `tests/` nem dependências de dev (`.dockerignore`). A suíte é executada em um container one-off com `vendor` do checkout de desenvolvimento e `E2E_REPLICADO_FAKE=false`, pois o provider E2E aliasa `Uspdev\Replicado\DB` e impede os stubs Mockery. O banco `laravel_test` é criado uma vez no MariaDB do compose; o diretório de views precisa existir porque o entrypoint normal não roda no container one-off. Comando usado:
@@ -850,7 +859,7 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
          cp /src/phpunit.xml /var/www/phpunit.xml && \
          php -d memory_limit=512M vendor/bin/phpunit tests/Feature/Scenario --colors=never"
   ```
-  Resultado do último ciclo: `Tests: 249, Assertions: 1822, Skipped: 1` em 52 s. A alternativa definitiva é uma imagem de CI com `composer install` (incluindo dev) e `tests/` copiados.
+  Resultado do último ciclo documentado: **269 testes de cenário** (PHPUnit 12, **0 skips**). Os únicos `pytest.skip` de data são os **2** de `e2e/tests/test_frequencies.py`, ambos da suíte Playwright e documentados na seção 11.6. A alternativa definitiva é uma imagem de CI com `composer install` (incluindo dev) e `tests/` copiados.
 
 
 ---
@@ -883,21 +892,23 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 
 ### 12.4 Filas e jobs
 
-- Padrão: `QUEUE_CONNECTION=sync`; o job executa no request.
-- Para validar o comportamento de fila: subir o profile `async` (`worker`), usar `QUEUE_CONNECTION=database` e aguardar o monitor (`/monitor/getimportschoolclassesjob`, `/monitor/getImportOldDBJob`) ou executar `queue:work --once`.
+- Padrão atual: `QUEUE_CONNECTION=sync`; o job executa no request.
+- O compose atual **não tem** serviço `worker`; para validar fila, use `QUEUE_CONNECTION=database` e execute `php artisan queue:work --once` no container `app`, aguardando o monitor (`/monitor/getimportschoolclassesjob`).
+- Na Fase 2 (`DEC-21`), os fluxos P0 de fila passam a usar `worker` real.
 - O teste não deve depender de tempo indefinido; usar timeout e mensagem clara.
 
 ### 12.5 Kernel/agendador
 
 - Criar modelos com `sending_date`/`sending_hour` iguais ao minuto corrente e executar `php artisan schedule:run` no container `app`.
-- Para fechamento de período, `finished_at` deve ser hoje e o teste precisa rodar às 23:59; caso contrário, marcar como `xfail`/`non-ui` ou usar `libfaketime`.
+- Para fechamento de período, a data final deve ser hoje e o teste precisa rodar às 23:59; caso contrário, usar relógio congelado/`libfaketime` ou marcar como `non-ui`.
+- Na Fase 2 (`DEC-21`), os fluxos P0 de agendamento usam o serviço `scheduler` real, com catch-up.
 - Sempre limpar e-mails antes de validar o disparo agendado.
 
-### 12.6 Importação do banco antigo
+### 12.6 Importação do banco antigo — descontinuada
 
-- CSV válido e inválido em fixtures.
-- `IS_SUPERVISOR_CONFIG=false` executa o job de forma síncrona; o progresso pode ser consultado no monitor.
-- Validar a cadeia criada (período, turma, docente, aluno, seleção) e os erros reportados por linha.
+- A rota/tela/job web de importação CSV está **descontinuada** (`DEC-09`).
+- Os testes de `CEN-OLDDB-*` não devem ser mantidos como suíte ativa após a Fase 2.
+- Eventual importação histórica residual é feita por script de linha de comando, com backup e validação.
 
 ### 12.7 Autorização e menus
 
@@ -985,8 +996,8 @@ Pipeline previsto (GitHub Actions ou equivalente):
 3. build das imagens com cache de camadas;
 4. `down -v` preventivo;
 5. `up -d --build --wait`;
-6. executar a suíte PHPUnit de cenário (269 testes; 1 skip condicional de data);
-7. executar `pytest` completo (211 testes);
+6. executar a suíte PHPUnit de cenário (269 testes; 0 skips);
+7. executar `pytest` completo (211 testes, Chromium) — há 2 skips reais de data em `test_frequencies.py`;
 8. publicar `e2e/artifacts` como artifact em sucesso/falha;
 9. `down -v` sempre;
 10. timeout do job (ex.: 60 min) e timeout por teste.
@@ -1005,11 +1016,12 @@ A implementação futura será considerada concluída quando:
 - [x] O login via `senhaunica-faker` funciona para todos os papéis da seção 6.3.
 - [x] O seed grava o manifesto e nenhum teste hardcodeia IDs.
 - [x] Todos os 244 `CEN-*` estão em `e2e/coverage.yaml` com tipo, prioridade, `status: implemented` e `nodeid` verificável; os 10 `CEN-UI-LEGACY-*` também estão mapeados.
-- [x] A suíte completa tem 211 testes Playwright (201 da matriz + 10 da UI legada); a suíte PHPUnit de cenário tem 269 testes (1 skip de data).
+- [x] A suíte completa tem 211 testes Playwright (201 da matriz + 10 da UI legada), em Chromium; a suíte PHPUnit de cenário tem 269 testes (0 skips) e há 2 skips reais de data em `test_frequencies.py`.
 - [ ] Nenhum teste faz chamada a `replicado.ime.usp.br` ou `dev.uspdigital.usp.br` (o Replicado é substituído). As telas de autoavaliação/avaliação ainda carregam o TinyMCE por CDN, mas nenhum teste depende dele; a validação usa HTTP autenticado.
 - [x] E-mails são validados pelo Mailpit, incluindo links assinados.
 - [x] PDFs de atestado, relatório e histórico são baixados/validados.
-- [x] Cenários de fila e Kernel têm estratégia explícita (PHPUnit/`schedule` refletido) e não dependem de espera arbitrária.
+- [x] Cenários de fila e Kernel têm estratégia explícita (PHPUnit/`schedule:run` no container `app`) e não dependem de espera arbitrária.
+- [ ] Fase 2 (`DEC-21`): fluxos P0 passam a rodar com `worker` e `scheduler` reais, sem `skip`; análise estática Larastan/PHPStan com baseline e verificação automática básica de acessibilidade.
 - [x] `scripts/run_e2e.sh` derruba a stack e os volumes ao final, inclusive em falha.
 - [x] Artefatos de falha (trace, screenshot, vídeo, logs) são publicados.
 - [x] A suíte Playwright completa executa em 279–296 s (~4 min 39 s a 4 min 56 s); PHPUnit de cenário em 53 s.
@@ -1030,7 +1042,7 @@ A implementação futura será considerada concluída quando:
 | Datas dependentes do dia corrente (dia 20, 23:59) | Médio | Seed relativo, cenários condicionais e `libfaketime` opcional. |
 | Geração de PDF/LaTeX lenta ou instável | Médio | Timeout maior, imagens com TeX já instalado, poucos casos P0. |
 | 244 cenários geram manutenção alta | Alto | P0 primeiro, matriz de rastreabilidade automatizada e revisão por módulo. |
-| Fila/agendador em processos separados | Médio | `sync` por padrão; profile `async` explícito e asserts por efeito no banco/Mailpit. |
+| Fila/agendador em processos separados | Médio | Hoje `sync` por padrão e `queue:work --once`/`schedule:run` no `app`; a Fase 2 adiciona `worker`/`scheduler` reais e asserts por efeito no banco/Mailpit. |
 | Sessões/cookies entre papéis | Médio | Um `browser_context` por papel; não compartilhar storage state em testes de autorização. |
 | Testes paralelos colidindo no banco | Médio | Primeira versão serial; se paralelizar, banco/schema por worker e dados com sufixo. |
 | MariaDB 10.5 EOL | Baixo | A stack usa MariaDB 10.5, a mesma linha da produção (10.5.21); exceção formal aprovada. |
@@ -1107,4 +1119,4 @@ A implementação futura será considerada concluída quando:
 
 ---
 
-**Próxima etapa (quando autorizada):** criar `docker-compose.e2e.yml`, os Dockerfiles/entrypoints de E2E, o comando `e2e:seed`, as fixtures do Replicado falso, os helpers Python e o primeiro conjunto P0 de testes Playwright, seguindo as decisões e critérios deste documento.
+**Próxima etapa (Fase 2 — `DEC-21`):** evoluir a suíte existente com `worker` e `scheduler` reais nos fluxos P0, eliminar os 2 skips de data, adicionar Larastan/PHPStan com baseline, preencher as factories e incluir verificação automática básica de acessibilidade, mantendo a execução apenas em Chromium (`DEC-25`).

@@ -41,7 +41,7 @@ Esta documentação define a suíte completa de testes baseados em cenários, de
 ### 1.1 Convenções de escrita
 
 - **Formato:** cada cenário é escrito como `CEN-<Módulo>-<NNN>` com `Dado`/`Quando`/`Então`.
-- **Níveis de teste:** os cenários podem ser executados como testes funcionais (Feature) no Laravel 8 com PHPUnit + RefreshDatabase, testes de integração com o Replicado (stub dos models `Student`/`Instructor`/`SchoolClass` que consultam o banco acadêmico) ou testes de contrato ligados ao comportamento do controller.
+- **Níveis de teste:** os cenários podem ser executados como testes funcionais (Feature) no **Laravel 13 com PHP 8.5**, PHPUnit 12 + RefreshDatabase, testes de integração com o Replicado (stub dos models `Student`/`Instructor`/`SchoolClass` que consultam o banco acadêmico) ou testes de contrato ligados ao comportamento do controller.
 - **Sinal `[N/D]`:** indica cenário que depende de dados externos do Replicado (stub necessário).
 - **Sinal `[INTEGRAÇÃO]`:** cenário que depende de bibliotecas externas (LaraTeX/pdflatex, Python, fila).
 - **Sinal `[AGENDADO]`:** cenário que depende do agendador do Kernel.
@@ -50,10 +50,10 @@ Esta documentação define a suíte completa de testes baseados em cenários, de
 
 Para todos os cenários, assumir disponíveis:
 
-1. **Papéis (RolesAndPermissionsSeeder):** `Administrador`, `Secretaria`, `Docente`, `Aluno`, `Monitor`, `Presidente de Comissão`, `Vice Presidente de Comissão`, `Membro Comissão` com as permissões da [Seção 15 da documentação técnica](#matriz-de-autorização).
+1. **Papéis (RolesAndPermissionsSeeder):** `Administrador`, `Secretaria`, `Docente`, `Aluno`, `Presidente de Comissão`, `Vice Presidente de Comissão`, `Membro Comissão` com as permissões da [Seção 15 da documentação técnica](#matriz-de-autorização). O papel legado `Monitor` **não existe** mais (`DEC-11`).
 2. **Atividades padrão:** `Atendimento a alunos`, `Correção de listas de exercícios`, `Fiscalização de provas`.
 3. **Departamentos (Replicado):** ao menos MAC, MAP, MAE, MAT com `codset`, `nomabvset`, `nomset`, `sglund`, `nomund`.
-4. **Período letivo padrão:** `year=2026`, `period="1° Semestre"`, `status="Aberto"`, `max_enrollments=5`, janelas de datas coerentes:
+4. **Período letivo padrão:** `year=2026`, `period="1° Semestre"`, `status="Em Andamento"` (`DEC-07B`), `max_enrollments=5`, janelas de datas coerentes:
    - `start_date_requisitions` ≤ hoje ≤ `end_date_requisitions`
    - `start_date_enrollments` ≤ hoje ≤ `end_date_enrollments`
    - `start_date_evaluations` ≤ hoje ≤ `end_date_evaluations` (quando o cenário exigir)
@@ -63,7 +63,14 @@ Para todos os cenários, assumir disponíveis:
 8. **Aluno cadastrado:** `Student` com codpes/nompes/codema; `SchoolRecord` do período enviado.
 9. **Inscrição:** `Enrollment` do aluno na turma.
 
-> **Nota:** a menos que o cenário diga o contrário, apenas UMA período letivo `Aberto` existe no banco (invariante de singleton).
+> **Nota (`DEC-07B`):** o Período Letivo opera em **3 estados**: **Em Preparação** (máx. 1), **Em Andamento** (máx. 1) e **Encerrado**. Pode existir 1 Em Preparação e 1 Em Andamento ao mesmo tempo. Os cenários abaixo foram escritos na época do singleton "Aberto/Fechado"; onde dizem "Aberto", leia-se o estado correspondente à etapa do cenário.
+
+### 1.3 Estratégia de verificação aprovada (`DEC-21`)
+
+- O subconjunto crítico (fechamento de semestre, avisos de frequência e importação de turmas) roda com **fila em segundo plano e agendador reais**, sem `skip` em fluxos P0.
+- Análise estática com **Larastan/PHPStan** no CI com *baseline*: não trava pelo legado, mas impede novos erros 500 por nulos.
+- *Factories* preenchidas e verificação automática básica de **acessibilidade** nas telas principais.
+- Testes de regressão obrigatórios: troca de docente na turma, eleito sem inscrição visível na frequência, bloqueio entre departamentos, preservação de estado após 403 e falha do Replicado.
 
 ---
 
@@ -88,10 +95,13 @@ Para todos os cenários, assumir disponíveis:
 - **Então** a validação falha com erros de `before` nas datas emparelhadas
 - **E** o período não é persistido
 
-### CEN-SCHOOLTERM-004 — Criar período com ano/periodo duplicado atualiza em vez de duplicar
+### CEN-SCHOOLTERM-004 — Criar período com ano/periodo duplicado é rejeitado (`DEC-07B`)
 - **Dado** que existe um período com `year=2026` e `period="1° Semestre"`
-- **Quando** o Admin envia novamente `year=2026`, `period="1° Semestre"` com dados atualizados e status `Fechado`
-- **Então** `SchoolTerm::updateOrCreate(['year','period'], ...)` atualiza o registro existente (nenhum registro duplicado)
+- **Quando** o Admin envia novamente `year=2026`, `period="1° Semestre"` no formulário de **criação**
+- **Então** a operação é **rejeitada** com mensagem clara (sem sobrescrita silenciosa)
+- **E** o período existente permanece inalterado
+- **E** qualquer alteração só ocorre pela função **Editar**, com confirmação e registro em auditoria
+- **[Alvo Fase 2 — DEC-07B]:** o código atual usa `updateOrCreate` e será corrigido.
 
 ### CEN-SCHOOLTERM-005 — Validações de formulário de criação
 - **Dado** o endpoint `schoolterms.store` como Admin
@@ -625,12 +635,16 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o `Membro Comissão` acessa `selections.index`
 - **Então** apenas as solicitações do departamento MAC são listadas
 
-### CEN-SELECTION-004 — Store com inscrição já eleita deseleciona a seleção anterior
-- **Dado** uma inscrição que já possui `Selection` (de um processo de seleção anterior)
-- **Quando** `selections.store` é chamado com `enrollment_id` dessa inscrição
-- **Então** a seleção anterior é silenciosamente removida
-- **E** as frequências, autoavaliação e avaliação de docente associadas são excluídas
-- **E** uma nova seleção é criada com `sitatl="Ativo"` e `codpescad` = codpes do usuário atuante
+### CEN-SELECTION-004 — Eleição cria Aguardando Confirmação e proíbe re-seleção destrutiva (`DEC-03`)
+- **Dado** uma inscrição sem monitoria vigente
+- **Quando** `selections.store` é chamado com `enrollment_id`
+- **Então** a seleção é criada com `sitatl="Selecionado"` (Aguardando Confirmação), `codpescad` = usuário atuante
+- **E** **nenhuma frequência** é criada nesse momento
+- **Dado** uma monitoria já `Ativo` com frequências/avaliações
+- **Quando** alguém tenta "eleger novamente" por cima
+- **Então** a operação é **bloqueada**, preservando o histórico
+- **E** a única saída de uma monitoria ativa é **Desligar** (com motivo e data)
+- **[Alvo Fase 2 — DEC-03]:** o código atual ainda cria `Ativo` com frequências e deseleciona a anterior destrutivamente; o cenário passa a valer após a Fase 2.
 
 ### CEN-SELECTION-005 — Store preenche student, school_class e requisition corretamente
 - **Dado** uma inscrição válida de um aluno na turma com solicitação
@@ -654,13 +668,13 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o acesso é negado (guarda de departamento)
 - **E** quando a turma é do próprio departamento, a seleção é criada normalmente
 
-### CEN-SELECTION-009 — Store cria frequências para os meses ativos do período
-- **Dado** a criação de uma seleção no período 2026/1° Semestre
+### CEN-SELECTION-009 — Frequências são criadas na confirmação, não na eleição (`DEC-03`)
+- **Dado** a eleição de um aluno no período 2026/1° Semestre
 - **Quando** `selections.store` é executado
-- **Então** `Frequency::createFromSelection` cria frequências para os meses 3, 4, 5, 6 (`registered=false`)
-- **Dado** a criação de uma seleção no período 2026/2° Semestre
-- **Quando** `selections.store` é executado
-- **Então** as frequências são criadas para os meses 8, 9, 10, 11
+- **Então** a seleção fica `Selecionado` e **não** existem frequências
+- **Quando** o aluno confirma a vaga
+- **Então** `sitatl="Ativo"` e `Frequency::createFromSelection` cria as frequências 3, 4, 5, 6 (`registered=false`)
+- **E** o mesmo vale para o 2º semestre (meses 8, 9, 10, 11)
 
 ### CEN-SELECTION-010 — Store usa firstOrCreate
 - **Dado** a chamada a `selections.store` para uma inscrição sem seleção prévia
@@ -690,12 +704,14 @@ Para todos os cenários, assumir disponíveis:
 - **Então** a listagem apresenta: já selecionados por último, alunos com seleção no período aberto primeiro, e alunos recomendados primeiro (ordem original após a inversão documentada)
 - **E** alunos sem seleção/recomendação aparecem no meio
 
-### CEN-SELECTION-015 — selectUnenrolled cria seleção sem inscrição prévia
-- **Dado** um aluno válido com histórico escolar no período aberto, sem inscrição na turma e sem outra seleção no período
+### CEN-SELECTION-015 — selectUnenrolled cria seleção sem inscrição prévia, marcada como exceção (`DEC-04`)
+- **Dado** um aluno válido com histórico escolar no período, sem inscrição na turma e sem outra monitoria vigente
 - **Quando** `selections.selectunenrolled` é chamado com `school_class_id` e `codpes`
 - **Então** uma `Enrollment` é criada com valores padrão e observação informando a eleição sem inscrição
-- **E** uma `Selection` com `sitatl="Ativo"` é criada
-- **E** as `Frequency` dos meses ativos são criadas
+- **E** uma `Selection` com `sitatl="Selecionado"` é criada
+- **E** `selecionado_sem_inscricao=true`, com **autor e motivo** registrados
+- **E** nenhuma frequência é criada até a confirmação
+- **E** o monitor aparece normalmente na frequência e nos avisos após confirmar
 
 ### CEN-SELECTION-016 — selectUnenrolled bloqueia aluno já inscrito na turma
 - **Dado** um aluno já inscrito na turma alvo
@@ -870,17 +886,27 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele acessa `certificates.make/{selection}`
 - **Então** o acesso é negado (a menos que seja Secretaria/Admin)
 
-### CEN-CERTIFICATE-006 — Make para seleção Concluido renderiza atestado concluído [INTEGRAÇÃO]
-- **Dado** uma seleção com `sitatl="Concluido"` legítima
-- **Quando** o usuário autorizado acessa `certificates.make`
-- **Então** o template LaTeX `certificates.completed` é renderizado
+### CEN-CERTIFICATE-006 — Atestado de Conclusão exige Concluido e frequência mínima (`DEC-02`)
+- **Dado** uma seleção com `sitatl="Concluido"` legítima e **ao menos uma frequência confirmada**
+- **Quando** o usuário autorizado solicita o **Atestado de Monitoria** (botão "Solicitar Atestado", via `POST`)
+- **Então** o template LaTeX de conclusão é renderizado
 - **E** o arquivo `atestado.pdf` é baixado
+- **Dado** uma seleção `Concluido` com **zero presenças registradas**
+- **Então** a emissão automática é bloqueada com mensagem clara
+- **E** a falha é explícita se `CERTIFICATE_SECRETARIA_EMAIL` não estiver configurado
+- **[Alvo Fase 2 — DEC-02 / TEC-05 / TEC-10]:** o código atual ainda usa `GET certificates/make` e não exige frequência mínima; o cenário passa a valer após a Fase 2.
 
-### CEN-CERTIFICATE-007 — Make para seleção Ativo renderiza atestado em andamento [INTEGRAÇÃO]
+### CEN-CERTIFICATE-007 — Atestado de Vínculo em Andamento para Ativo (`DEC-02`)
 - **Dado** uma seleção com `sitatl="Ativo"` legítima
-- **Quando** o usuário autorizado acessa `certificates.make`
-- **Então** o template LaTeX `certificates.ongoing` é renderizado
+- **Quando** o usuário autorizado solicita o Atestado de Monitoria
+- **Então** o template LaTeX de vínculo em andamento é renderizado, declarando que a monitoria está em curso
 - **E** o arquivo `atestado.pdf` é baixado
+- **Dado** seleção `Desligado`, `Recusado` ou `Aguardando Confirmação`
+- **Então** não há emissão, com mensagem de motivo
+
+> **Nota:** a antiga numeração `CEN-CERTIFICATE-009` foi consolidada nestes
+> cenários; o documento mantém 7 cenários de atestado para preservar a matriz de
+> rastreabilidade.
 
 ---
 
@@ -1323,12 +1349,19 @@ Para todos os cenários, assumir disponíveis:
 
 ---
 
-## 18. Cenários — Importação do Banco Antigo (`OldDB`)
+## 18. Cenários — Importação do Banco Antigo (`OldDB`) — DESCONTINUADA (`DEC-09`)
 
-### CEN-OLDDB-001 — Index e Import exigem papel Administrador
-- **Dado** um usuário sem o papel `Administrador`
-- **Quando** ele acessa `olddb.index` ou `olddb.import`
-- **Então** o acesso é negado
+> **Decisão normativa:** a tela, rota e job web de importação CSV do banco antigo
+> serão **removidos**. Os cenários abaixo ficam como registro histórico do
+> comportamento antigo e **não devem ser mantidos como testes ativos** após a
+> Fase 2. A matriz de rastreabilidade deve marcar este grupo como
+> `descontinuado`.
+
+### CEN-OLDDB-001 — Rotas de importação legada são removidas (`DEC-09`)
+- **Dado** o sistema após a Fase 2
+- **Quando** qualquer usuário tenta acessar `olddb.index` ou `olddb.import`
+- **Então** a rota não existe (404)
+- **E** eventual importação histórica só ocorre por script de linha de comando, com backup e validação
 
 ### CEN-OLDDB-002 — Validação do arquivo de importação
 - **Dado** o endpoint `olddb.import` como Admin
@@ -1416,10 +1449,14 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `now == end_date_evaluations - sending_date`
 - **Então** o e-mail é disparado
 
-### CEN-KERNEL-005 — Fechamento automático do período [AGENDADO]
-- **Dado** um período com `finished_at >= now`
-- **Quando** `now` atinge `finished_at` às 23:59
-- **Então** todas as seleções `Ativo` do período passam a `Concluido`
+### CEN-KERNEL-005 — Fechamento automático do período com catch-up [AGENDADO] (`DEC-07`)
+- **Dado** um período Em Andamento com data final atingida
+- **Quando** `ScheduledTasks::closeFinishedTerms()` executa às 23:59
+- **Então** todas as seleções `Ativo` do período passam a `Concluido`, com data de encerramento
+- **Dado** que o servidor estava reiniciando no horário final
+- **Quando** o serviço `scheduler` volta a executar
+- **Então** ele detecta o período vencido e conclui as monitorias ativas pendentes (recuperação de atrasos)
+- **E** o teste deve exercitar o método real `closeFinishedTerms()`, não um mock do fechamento
 
 ### CEN-KERNEL-006 — Fechamento não afeta seleções Desligado
 - **Dado** um período em fechamento com seleções `Ativo` e `Desligado`
@@ -1563,25 +1600,25 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 
 | Grupo de cenários | Regras-fonte (documentação técnica) |
 |---|---|
-| `CEN-SCHOOLTERM-*` (001–022) | §3 (períodos, invariante singleton, mutators), §6.1, §14 (validação) |
+| `CEN-SCHOOLTERM-*` (001–022) | §3 (3 estados, datas inclusivas, sem sobrescrita, mutators), §6.1, §14 (validação) |
 | `CEN-SCHOOLCLASS-*` (001–016) | §6.2, §4.4 (chave única), §14 |
 | `CEN-INSTRUCTOR-*` (001–006) | §6.3, §13 (consulta Replicado com `tipfnc='Docente'`) |
 | `CEN-REQUISITION-*` (001–018) | §6.4, §7.7 (guarda de período aberto == solicitação), §14 |
 | `CEN-STUDENT-*` / `CEN-SCHOOLRECORD-*` | §6.5, §6.7, §13 (Student), §14 |
 | `CEN-ENROLLMENT-*` (001–016) | §6.6, §7.6 (multi-turmas), §7.7 (guarda de desinscrição), §14 |
-| `CEN-SELECTION-*` (001–018) | §6.8, §7.2 (fluxo de eleição), §8 (meses ativos), §4.14 |
+| `CEN-SELECTION-*` (001–018) | §6.8.1 (5 estados, preterir vs. desligar, unicidade), §7.2–7.3, §8 (frequência na confirmação), §4.14 |
 | `CEN-FREQUENCY-*` (001–011) | §6.9, §7.5 (janela mensal), §11.3 (URLs assinadas) |
 | `CEN-TUTOR-*` (001–011) | §6.10, §7.3 (desligamento), §7.4 (voluntário) |
-| `CEN-CERTIFICATE-*` (001–007) | §6.11, §12 (LaTeX) |
+| `CEN-CERTIFICATE-*` (001–007) | §6.11 (Atestado de Monitoria, modalidades, protocolo), §12 (LaTeX) |
 | `CEN-SELFEVAL-*` (001–015) | §6.13, §11.3 (hash/link assinado), §14 |
 | `CEN-INSEVAL-*` (001–010) | §6.14, §11.3, §14 |
 | `CEN-MAILTEMPLATE-*` (001–013) | §6.12, §11.1, §14 |
 | `CEN-EMAIL-*` (001–016) | §6.15, §11.1–11.3 |
 | `CEN-USER-*` (001–010) | §2.3, §6.16, §14 |
 | `CEN-REPORT-*` (001–007) | §6.18, §12 |
-| `CEN-OLDDB-*` (001–006) | §6.17, §9.2, §14 |
+| `CEN-OLDDB-*` (001–006) | **Descontinuado** — §6.17, §9.2; remover da suíte ativa após a Fase 2 (`DEC-09`) |
 | `CEN-JOB-*` (001–004) | §9.1–9.2, §6.19 |
-| `CEN-KERNEL-*` (001–008) | §8 |
+| `CEN-KERNEL-*` (001–008) | §8 (scheduler dedicado, catch-up, `closeFinishedTerms`) |
 | `CEN-CMD-*` (001–010) | §10.1–10.2 |
 | `CEN-REPLICADO-*` (001–009) | §13 |
 
@@ -1589,4 +1626,4 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 
 ---
 
-*Fim do documento. Gerado a partir de `docs/TECHNICAL_DOCUMENTATION.md` em 2026-08-21.*
+*Fim do documento. Atualizado em 2026-11-28 conforme o Consolidado Oficial de Decisões. A geração original a partir de `docs/TECHNICAL_DOCUMENTATION.md` é de 2026-08-21.*

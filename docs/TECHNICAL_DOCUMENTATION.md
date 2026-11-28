@@ -31,34 +31,48 @@ Este documento é uma referência técnica exaustiva, derivada diretamente da an
 
 ## 1. Visão Geral do Domínio
 
-O sistema gerencia a **distribuição das bolsas de monitoria** das disciplinas de graduação do IME-USP. O ciclo anual é organizado em **Períodos Letivos** ("períodos letivos" — 1° Semestre / 2° Semestre) que percorrem as seguintes fases a cada ano:
+O sistema faz a **gestão acadêmica e administrativa do Programa de Monitoria do IME-USP**. Ele cobre oferta de turmas, solicitação docente, inscrição discente, seleção pela Comissão, confirmação/recusa do aluno, frequência, avaliações, relatórios e emissão do **Atestado de Monitoria**.
 
-1. **Período de Solicitacão** — os professores (docentes) solicitam monitores para suas turmas.
-2. **Período de Inscrições** — os alunos se inscrevem nas vagas de monitoria, enviando o histórico escolar.
-3. **Período de Seleção** — a Comissão de Monitoria elege os monitores de cada turma.
-4. **Período de Monitoria** — os monitores eleitos registram a frequência mensal.
-5. **Período de Avaliação** — os alunos fazem autoavaliação e os docentes avaliam os monitores.
-6. **Fechamento** — as seleções transitam de "Ativo" para "Concluído" no fim do período.
+**Bolsas (`DEC-01`):** o sistema **não** gerencia a distribuição financeira das bolsas. Registra apenas (a) se a monitoria é **bolsista (remunerada)** ou **voluntária** e (b) a **declaração informativa de outras bolsas externas** (PAE, PEEG, PAPI, Pós do IME, Outras). Valores, cotas orçamentárias, folha de pagamento e fonte pagadora ficam fora do sistema, nos processos próprios da USP.
 
-O sistema integra-se em tempo real com o **Replicado** (banco de dados acadêmico central da USP) para obter dados de pessoas (alunos, docentes), turmas, departamentos, cursos, horários e até estimativas de matrículas.
+O ciclo é organizado em **Períodos Letivos** (1° e 2° semestres). A partir da `DEC-07B`, o Período Letivo opera em **3 estados** (ver Seção 3):
+
+1. **Em Preparação** — organização do próximo semestre: importação/cadastro de turmas, solicitações docentes, envio de histórico escolar, inscrições, seleção e confirmação dos futuros monitores.
+2. **Em Andamento** — aulas em curso: registro de frequências, desligamentos, avaliações, atestados de vínculo em andamento e seleções de reposição.
+3. **Encerrado** — consulta histórica, relatórios, atestados de conclusão e eventual janela residual de avaliação regida pela própria data final.
+
+O sistema integra-se com o **Replicado** (banco acadêmico central da USP) para obter pessoas (alunos, docentes), turmas, departamentos, cursos, horários e estimativas de matrículas, por meio de uma camada de acesso centralizada (Seção 13).
 
 ---
 
 ## 2. Atores, Papéis e Permissões
 
-A autorização é implementada com **Spatie Permission** e verificada nos controllers via `Gate::allows('<permissão>')` ou diretamente com `Auth::user()->hasRole(...)`. Existem Policies nos models, porém todas são stubs vazios (a autorização é feita inline nos controllers).
+A autorização é implementada com **Spatie Permission** e verificada nos controllers via `Gate::allows('<permissão>')` ou diretamente com `Auth::user()->hasRole(...)`. Existem **6 Policies reais** registradas em `AuthServiceProvider`: `EnrollmentPolicy`, `InstructorEvaluationPolicy`, `RequisitionPolicy`, `SchoolClassPolicy`, `SchoolRecordPolicy` e `SelfEvaluationPolicy`. A autorização principal continua inline nos controllers, e as Policies cobrem regras complementares de propriedade e permissão (Seção 15).
+
+> **[Alvo Fase 2 — DEC-23]:** existem hoje 4 Policies sem uso efetivo
+> (`FrequencyPolicy`, `RecommendationPolicy`, `SelectionPolicy`, `StudentPolicy`)
+> que serão removidas junto com os stubs correspondentes. A documentação da
+> Seção 15 passa a ser a matriz normativa única (`DEC-11`).
 
 ### 2.1 Papéis
 
 | Papel | Descrição |
 |-------|-----------|
-| `Administrador` | Acesso total; possui **todas** as permissões. Também é atribuído automaticamente para codpes listados em `LOG_AS_ADMINISTRATOR`. |
-| `Secretaria` | Equipe da secretaria de monitoria; amplo acesso operacional. |
-| `Docente` | Professor; solicita monitores, registra frequências e avalia monitores. |
-| `Aluno` | Estudante; inscreve-se, faz autoavaliação e baixa atestados. |
-| `Monitor` | Papel semeado (sem permissões especiais — apenas informativo). |
-| `Presidente de Comissão` / `Vice Presidente de Comissão` | Visualizam avaliações e todos os inscritos. |
-| `Membro Comissão` | Membro da comissão de monitoria; seleciona e pretere monitores **apenas dentro do próprio departamento**. |
+| `Administrador` | Acesso total; possui **todas** as permissões. Único autorizado a atribuir/remover o papel de Administrador e a editar o código/variáveis dos modelos de e-mail. Também é atribuído automaticamente para codpes listados em `LOG_AS_ADMINISTRATOR`. |
+| `Secretaria` | Equipe da Seção de Estágio e Monitoria; amplo acesso operacional, incluindo frequências (com auditoria), seleção/desligamento, relatórios, atestados e usuários (exceto Admin, com auditoria). Tem exclusividade para alterar bolsista/voluntário após a seleção e autonomia para editar, transferir o docente responsável ou excluir solicitações (`DEC-11`, `DEC-12B`). |
+| `Docente` | Professor; cria/edita solicitações, registra frequência e avalia monitores **apenas das turmas que ministra**. Não pode alterar a lista de professores da turma nem criar turma fora do departamento. |
+| `Aluno` | Estudante; envia histórico escolar, gerencia inscrições dentro da janela, confirma/recusa seleção, preenche autoavaliação e solicita **Atestado de Monitoria**. |
+| ~~`Monitor`~~ | Papel legado sem uso. **Será removido** do cadastro de papéis (`DEC-11`). |
+| `Presidente de Comissão` | Visualiza inscritos, históricos, monitores, relatórios e avaliações de **todos os departamentos**; tem permissão efetiva para selecionar e preterir monitores em qualquer departamento (`DEC-16`). |
+| `Vice Presidente de Comissão` | Visualiza inscritos, históricos, monitores, relatórios e avaliações de **todos os departamentos**. |
+| `Membro Comissão` | Membro da comissão de monitoria; seleciona e pretere monitores **estritamente dentro do próprio departamento**. Pode acumular docência, com registro em auditoria. |
+
+> **[Alvo Fase 2 — DEC-11 / DEC-16]:** remover o papel `Monitor`; conceder
+> `Selecionar monitor`/`Preterir monitor` ao `Presidente de Comissão`; ampliar a
+> visão global de Presidente, Vice, Secretaria e Admin para todos os
+> departamentos; manter o `Membro Comissão` restrito ao próprio departamento.
+> A permissão de frequência passa a considerar **todos os docentes atuais da
+> turma**, e não apenas o instrutor da solicitação.
 
 ### 2.2 Permissões (definidas no `RolesAndPermissionsSeeder`)
 
@@ -72,12 +86,35 @@ Veja a [Seção 15 — Matriz de Autorização](#15-matriz-de-autorização) par
   1. Se o `codpes` do usuário está listado em `LOG_AS_ADMINISTRATOR`, ele recebe o papel `Administrador`.
   2. `syncVinculoRoles()` é chamada: com base nos **vínculos** obtidos do Replicado (`getVinculosFromReplicadoByCodpes`), os papéis `Aluno` (vínculos ALUNOGR/ALUNOPOS/ALUNOPOSESP) e `Docente` (SERVIDOR com `tipfnc=Docente`) são atribuídos/removidos para corresponder ao vínculo atual (idempotente).
 - No login, se um usuário com papel `Aluno` não possui registro correspondente em `Student` (por `codpes`), um é criado automaticamente a partir do Replicado (`MainController@index`). O mesmo vale para usuários `Docente` sem registro em `Instructor`.
+- A configuração `LOG_AS_ADMINISTRATOR` hoje **concede** o papel a quem está na lista. A revogação automática ao remover o número USP da variável ainda não existe.
+
+> **[Alvo Fase 2 — DEC-11 / DEC-12]:** `LOG_AS_ADMINISTRATOR` deve **revogar**
+> o papel quando o `codpes` for retirado da lista. A sincronização de vínculos
+> deve tolerar queda do Replicado: erro/indisponibilidade **não remove** papéis
+> de usuários já cadastrados. O sistema deve reconhecer o vínculo mais recente
+> (pós-graduação, matrícula restabelecida e transição aluno→docente), priorizar
+> o **nome social** e manter `codpes` como chave única, atualizando o nome do
+> registro existente em vez de duplicar a pessoa.
 
 ---
 
 ## 3. Períodos do Sistema e Regras de Negócio
 
-Um `SchoolTerm` define várias janelas de datas que controlam o acesso às funcionalidades:
+### 3.1 Modelo normativo: 3 estados do Período Letivo (`DEC-07`, `DEC-07B`)
+
+O sistema **deixa de assumir um único semestre "Aberto" global** e passa a operar cada `SchoolTerm` em um dos 3 estados abaixo:
+
+| Estado | Máximo | Funcionalidades permitidas |
+|---|---|---|
+| **Em Preparação** | 1 por vez | Importação/cadastro de turmas, solicitações docentes, envio de histórico escolar, inscrições e seleção/confirmação dos monitores do próximo semestre. |
+| **Em Andamento** | 1 por vez | Aulas em curso: registro de frequências, desligamentos, avaliações, atestados de vínculo em andamento e seleções de reposição. |
+| **Encerrado** | sem limite | Consulta, relatórios, atestados de conclusão e eventual janela residual de avaliação regida pela própria data final. |
+
+- A preparação do próximo semestre pode ocorrer **simultaneamente** ao semestre atual em andamento (`DEC-07B`).
+- Cada tela e funcionalidade opera explicitamente sobre o semestre correspondente à sua etapa. Telas administrativas exibem o seletor do semestre na URL e no cabeçalho.
+- A conclusão automática de um semestre **Em Andamento** transforma `Ativo` → `Concluido` quando sua data final é atingida, com **recuperação de atrasos** pelo agendador dedicado (`DEC-07`).
+
+As janelas de datas continuam controlando o acesso:
 
 | Método de período | Regra |
 |-------------------|-------|
@@ -85,11 +122,16 @@ Um `SchoolTerm` define várias janelas de datas que controlam o acesso às funci
 | `isEnrollmentPeriod()` | `start_date_enrollments <= now() <= end_date_enrollments` |
 | `isEvaluationPeriod()` (estático) / `isInEvaluationPeriod()` (instância) | `start_date_evaluations <= now() <= end_date_evaluations` |
 
-**Invariantes-chave aplicadas nos controllers:**
+- **Datas civis inclusivas:** todas as janelas valem **até 23:59:59 do último dia**, no fuso `America/Sao_Paulo`, exibido claramente na interface (`DEC-07`).
+- **Proibição de sobrescrita silenciosa:** o formulário de cadastro deve **rejeitar** um `(ano, semestre)` que já exista. Alterações em período existente só pela função **Editar**, com confirmação e registro em auditoria. O código atual usa `updateOrCreate` no `store`, o que sobrescreve silenciosamente; isso será corrigido na Fase 2.
+- **Edital com link público e compartilhável:** o download do Edital passa a ser um **link `GET` direto, estável e compartilhável pelo identificador do semestre** (`DEC-23`).
+- **Mutators:** os campos de data de `SchoolTerm` são armazenados/recuperados no formato `d/m/Y`; datas de início usam `startOfDay` e datas de fim `endOfDay`, e os accessors retornam `d/m/Y`.
 
-- **Apenas UM período letivo pode estar com `status = 'Aberto'`** por vez. Criar/atualizar um período para `Aberto` quando existe outro aberto exibe um aviso e aborta (`SchoolTermController@store/update`).
-- **Controles de inscrição e solicitação** (`EnrollmentController@index`, `RequisitionController@index`): o usuário deve estar logado com o papel correto, o período de inscrições/solicitações deve estar ativo, deve existir um período aberto e **o período aberto deve ser o mesmo que está no período de inscrições/solicitações** (caso contrário, exibe aviso "favor informar a secretaria de monitoria").
-- **Mutators de atributos:** todos os campos de data de `SchoolTerm` são armazenados/recuperados no formato `d/m/Y`; os mutators convertem os valores enviados de `d/m/Y` (startOfDay para datas de início, endOfDay para datas de fim) e os accessors retornam `d/m/Y`.
+> **[Alvo Fase 2 — DEC-07 / DEC-07B / DEC-23]:** implementar o campo/Enum de estado
+> com "Em Preparação", "Em Andamento" e "Encerrado"; fazer o `store` rejeitar
+> duplicidade em vez de `updateOrCreate`; trocar o download de edital de `POST`
+> com caminho de pasta por `GET` estável por semestre; aplicar validações de
+> janela com 23:59:59 em `America/Sao_Paulo`.
 
 ---
 
@@ -100,8 +142,15 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 ### 4.1 `users`
 `id` PK; `name`; `email` (única); `email_verified_at` nullable; `password` (nullable após migração senhaunica); `remember_token`; `codpes` (inteiro, adicionado depois); timestamps.
 
+> **[Alvo Fase 2 — DEC-12]:** `codpes` passa a ser **chave única** também em `users`, `students` e `instructors`; mudança de nome no Replicado atualiza o registro existente (sem duplicar pessoa). O nome social tem prioridade de exibição.
+
 ### 4.2 `school_terms`
 `id` PK; `year` (uint); `period`; `status`; `max_enrollments` (int); `public_notice_file_path` (nullable); `started_at`; `finished_at`; `start_date_requisitions`; `end_date_requisitions`; `start_date_enrollments`; `end_date_enrollments`; `start_date_evaluations` (adicionado depois); `end_date_evaluations` (adicionado depois). **Única: `(year, period)`.** (Coluna `evaluation_period` removida.)
+
+> **[Alvo Fase 2 — DEC-07 / DEC-07B]:** `status` passa a representar os 3 estados
+> oficiais (**Em Preparação**, **Em Andamento**, **Encerrado**), no lugar do
+> singleton "Aberto/Fechado". Datas finais são inclusivas até 23:59:59 em
+> `America/Sao_Paulo`.
 
 ### 4.3 `departments`
 `id` PK; `codset` (única); `nomabvset`; `nomset`; `sglund`; `nomund`.
@@ -139,10 +188,28 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `student_id` FK→students (cascade); `requisition_id` FK→requisitions (cascade). **Única: `(student_id, requisition_id)`.**
 
 ### 4.14 `selections`
-`id` PK; `student_id` FK→students (cascade); `school_class_id` FK→school_classes (cascade); `enrollment_id` FK→enrollments (cascade); `requisition_id` FK→requisitions (cascade); `selecionado_sem_inscricao` (bool default 0); `codpescad` (int — codpes de quem cadastrou); `dtafimvin` (string nullable); `sitatl` (string nullable — `Ativo`/`Concluido`/`Desligado`); `motdes` (string(512) nullable — motivo do desligamento).
+`id` PK; `student_id` FK→students (cascade); `school_class_id` FK→school_classes (cascade); `enrollment_id` FK→enrollments (cascade); `requisition_id` FK→requisitions (cascade); `selecionado_sem_inscricao` (bool default 0); `codpescad` (int — codpes de quem cadastrou); `dtafimvin` (string nullable); `sitatl` (string nullable); `motdes` (string(512) nullable — motivo do desligamento).
+
+Estados hoje no código: `Ativo`, `Concluido`, `Desligado`.
+
+> **[Alvo Fase 2 — DEC-03 / DEC-04]:** `sitatl` passa a ter **5 estados oficiais**:
+> `Selecionado` (Aguardando Confirmação), `Recusado`, `Ativo`, `Concluido` e
+> `Desligado`. Serão adicionadas as colunas `confirm_sent_at`, `confirmed_at` e
+> `declined_at`. A unicidade estrita (máx. 1 monitoria vigente por aluno/semestre
+> e por turma, considerando `Selecionado` e `Ativo`) é garantida no banco. Toda
+> seleção vincula explicitamente a **solicitação docente** correta em turmas
+> multi-docente. `selecionado_sem_inscricao = true` passa a registrar **autor e
+> motivo**. Fica proibido `DELETE CASCADE` em registros com histórico (`DEC-05`).
 
 ### 4.15 `frequencies`
 `id` PK; `school_class_id` FK→school_classes (cascade); `student_id` FK→students (cascade); `month` (int); `registered` (bool default false). **Única: `(student_id, school_class_id, month)`.**
+
+> **[Alvo Fase 2 — DEC-07]:** a frequência passa a validar **ano e período
+> letivo** da monitoria (além do mês): março a junho no 1º semestre; agosto a
+> novembro no 2º. A marcação de cada mês abre no dia 20 e permite lançamento e
+> retificação retroativa enquanto o semestre estiver **Em Andamento** e a
+> monitoria **Ativa**, com registro em auditoria. `TEC-12` adiciona índice em
+> `frequencies(month, registered)`.
 
 ### 4.16 `scholarships` (sem timestamps)
 `id` PK; `name`. Anexada via morfismo a `Enrollment` e `Requisition` através de `model_has_scholarships`.
@@ -162,14 +229,34 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 ### 4.21 `instructor_evaluations`
 `id` PK; `selection_id` (sem FK); `ease_of_contact`; `efficiency`; `reliability`; `overall` (todos uintTinyInt); `comments` (texto nullable).
 
+> **[Alvo Fase 2 — DEC-05]:** avaliações e registros de curso passam a ter
+> vínculo formal de integridade com a monitoria (`selection_id` com FK),
+> eliminando registros órfãos e impedindo exclusões em cascata destrutivas.
+
 ### 4.22 Tabelas de apoio (framework)
 `password_resets`, `failed_jobs`, `jobs`, `personal_access_tokens`, `queue_monitor` (romanzipp) e as tabelas de permissão do Spatie (`permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`).
+
+> **[Alvo Fase 2 — DEC-25]:** remover a tabela sem uso `password_resets`.
+
+### 4.23 Trilha de auditoria (normativa — `DEC-05`)
+
+> **[Alvo Fase 2 — DEC-05]:** criar tabela de histórico **imutável (somente
+> leitura)** com *quem fez, quando, ação, estado anterior e estado novo* para
+> eventos críticos: criação/confirmação/recusa/preterição/desligamento de
+> monitoria, alteração de frequência, criação/edição de período letivo,
+> edição/exclusão de solicitação docente, alteração de papéis, exclusão de
+> cadastros e download de históricos/relatórios. A retenção tem 2 camadas:
+> (1) histórico acadêmico oficial preservado em longo prazo; (2) anexos e dados
+> operacionais temporários com substituição/limpeza programada e parametrizável,
+> incluindo PDFs de histórico escolar antigos, logs técnicos (30 a 90 dias) e
+> registros antigos de fila.
 
 ---
 
 ## 5. Arquitetura e Fluxo de Requisições
 
-- **Rotas:** todas as rotas da aplicação estão em `routes/web.php` (grupo de middleware web). Existe uma única rota `/api/user` protegida por Sanctum em `routes/api.php`. Uma rota de console `inspire` (closure) em `routes/console.php`.
+- **Rotas:** todas as rotas da aplicação estão em `routes/web.php` (grupo de middleware web). Existe uma única rota `/api/user` protegida por Sanctum em `routes/api.php`. Uma rota de console `inspire` (closure) em `routes/console.php`. Há também `POST /csp-report` (`CspReportController`, com `throttle:30,1`), que registra relatórios de CSP sanitizados.
+- **Remoção prevista:** o endpoint `/api/user` e o canal de broadcast morto saem na Fase 2 (`DEC-23`).
 - **Controllers** validam via Form Requests, verificam autorização via `Gate::allows`/`hasRole` e renderizam views Blade ou retornam JSON.
 - **Views** ficam em `resources/views`, baseadas em `parent.blade.php` (laravel-usp-theme). Subpastas espelham os recursos.
 - **Jobs** para operações longas (importação de turmas, importação do banco antigo) com monitoramento de progresso via queue-monitor.
@@ -184,7 +271,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 | GET | `/users/search` | UserController@search | users.search |
 | RES | `/users` | UserController | users |
 | RES | `/schoolterms` | SchoolTermController | schoolterms |
-| POST | `/schoolterms/download` | SchoolTermController@download | schoolterms.download |
+| POST | `/schoolterms/download` | SchoolTermController@download | schoolterms.download (alvo Fase 2: `GET` público por semestre — `DEC-23`) |
 | GET | `/schoolclasses/{schoolclass}/enrollments` | SchoolClassController@enrollments | schoolclasses.enrollments |
 | GET | `/schoolclasses/search` | SchoolClassController@search | schoolclasses.search |
 | PATCH | `/schoolclasses/import` | SchoolClassController@import | schoolclasses.import |
@@ -196,7 +283,6 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 | RES | `/instructors` | InstructorController | instructors |
 | RES | `/requisitions` | RequisitionController | requisitions |
 | GET | `/students/selfevaluations` | SelfEvaluationController@studentIndex | selfevaluations.studentIndex |
-| GET | `/students/test` | StudentController@test | students.test |
 | RES | `/students` | StudentController | students |
 | GET | `/enrollments/showAll` | EnrollmentController@showAll | enrollments.showAll |
 | RES | `/enrollments` | EnrollmentController | enrollments |
@@ -216,10 +302,12 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 | POST | `/emails/triggerSelfEvaluations` | EmailController@triggerSelfEvaluations | emails.triggerSelfEvaluations |
 | POST | `/emails/triggerInstructorEvaluations` | EmailController@triggerInstructorEvaluations | emails.triggerInstructorEvaluations |
 | GET | `/frequencies/{schoolclass}/{tutor}` | FrequencyController@show | frequencies.show |
-| GET | `frequencies/{frequency}` | FrequencyController@update | frequencies.update |
+| GET | `frequencies/{frequency}` | FrequencyController@confirm | frequencies.confirm |
+| PATCH | `frequencies/{frequency}` | FrequencyController@update | frequencies.update |
 | GET | `frequencies` | FrequencyController@index | frequencies.index |
+| POST | `/csp-report` | CspReportController | csp.report |
 | GET | `/reports` | ReportController@index | reports.index |
-| GET | `/reports/external` | ReportController@external | reports.external |
+| GET | `/reports/external` | ReportController@external | reports.external (aceita `Authorization: Bearer`; query token em transição — `DEC-15`) |
 | POST | `/reports/make` | ReportController@make | reports.make |
 | PATCH | `/tutors/turnintovolunteer/{selection}` | TutorController@turnIntoVolunteer | tutors.turnintovolunteer |
 | PATCH | `/tutors/turnintononvolunteer/{selection}` | TutorController@turnIntoNonVolunteer | tutors.turnintononvolunteer |
@@ -228,14 +316,43 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 | GET | `/certificates` | CertificateController@index | certificates.index |
 | GET | `/certificates/make/{selection}` | CertificateController@make | certificates.make |
 | POST | `/mailtemplates/test` | MailTemplateController@test | mailtemplates.test |
-| GET | `/mailtemplates/activate/{mailtemplate}` | MailTemplateController@activate | mailtemplates.activate |
-| GET | `/mailtemplates/deactivate/{mailtemplate}` | MailTemplateController@deactivate | mailtemplates.deactivate |
+| GET | `/mailtemplates/activate/{mailtemplate}` | MailTemplateController@activate | mailtemplates.activate (alvo Fase 2: `POST` com CSRF — `TEC-05`) |
+| GET | `/mailtemplates/deactivate/{mailtemplate}` | MailTemplateController@deactivate | mailtemplates.deactivate (alvo Fase 2: `PATCH` com CSRF — `TEC-05`) |
 | RES | `/mailtemplates` | MailTemplateController | mailtemplates |
-| GET | `/olddb` | OldDBController@index | olddb.index |
-| POST | `/olddb/import` | OldDBController@import | olddb.import |
+| GET | `/olddb` | OldDBController@index | olddb.index (remoção Fase 2 — `DEC-09`) |
+| POST | `/olddb/import` | OldDBController@import | olddb.import (remoção Fase 2 — `DEC-09`) |
 | RES | `/selfevaluations` | SelfEvaluationController | selfevaluations |
 | RES | `/instructorevaluations` | InstructorEvaluationController | instructorevaluations |
 | GET | `/monitor/getImportOldDBJob` | MonitorController@getImportOldDBJob | — |
+
+### 5.1 Organização interna do código (`DEC-19`)
+
+O sistema permanece um **monólito Laravel padrão**. A organização cirúrgica extrai classes de serviço/casos de uso apenas para os **5 fluxos críticos**:
+
+1. **Seleção e Ciclo da Monitoria** — eleição, confirmação/recusa, preterição, desligamento, unicidade e elegibilidade.
+2. **Frequência** — criação na confirmação, janela mensal, retificação e autorização por docentes da turma.
+3. **Calendário e Transição de Semestres** — 3 estados, datas inclusivas, fechamento e catch-up.
+4. **Comunicação e Caixa de Saída de E-mails** — fila, modelos, histórico e reenvio de falhas.
+5. **Consultas de Relatório e Atestado** — dados prontos para PDF, sem SQL/Eloquent dentro dos templates LaTeX.
+
+Textos soltos de situação são substituídos por **Enums/constantes centralizadas** para: estados da monitoria (`Selecionado`, `Recusado`, `Ativo`, `Concluido`, `Desligado`), estados do período letivo (`Em Preparação`, `Em Andamento`, `Encerrado`) e frequências de envio de e-mail.
+
+> **[Alvo Fase 2 — DEC-19]:** extrair os 5 serviços, remover consultas SQL dos templates e
+> centralizar os estados em Enums, mantendo a estrutura padrão do Laravel.
+
+### 5.2 Decisões transversais de desempenho, privacidade, idioma e limpeza
+
+- **Paginação (`DEC-18`):** listagens grandes (inscritos, monitores, turmas, frequências, atestados, usuários e docentes) usam **paginação no servidor obrigatoriamente combinada com busca/filtros no servidor**, para localizar qualquer aluno, número USP, disciplina ou docente em todas as páginas. O pool PHP-FPM é versionado e dimensionado para picos semestrais.
+- **Privacidade (`DEC-16`, `DEC-17`):** minimização de dados; remoção de telefone pessoal das listagens e da consulta de sexo; aviso preventivo nos campos livres (*"Evite inserir dados médicos ou informações pessoais sensíveis"*); **Aviso de Privacidade** curto no rodapé e na inscrição, informando finalidade, quem acessa, cookies essenciais e retenção. Atendimento a titulares pelo canal `monitoria@ime.usp.br`; dados restritos à infraestrutura USP; Sentry/GlitchTip com `send_default_pii = false` e sem valores de SQL.
+- **Idioma e acessibilidade (`DEC-22`):** sistema oficialmente **monolíngue em `pt-BR`**, sem infraestrutura de tradução; conformidade prática **WCAG 2.1/2.2 Nível AA** nos fluxos principais (teclado, rótulos, contraste e zoom), mantendo o tema institucional USP/Bootstrap. Limites de formulário visíveis, feedback de sucesso/erro por campo e alerta ao sair de formulário longo sem salvar.
+- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** remover rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user`, importação legada web e o canal de broadcast morto. Manter nomes legados funcionais (`schoolterm_id`, `/schoolRecords`). Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para carregamento exclusivo de dev/teste. A suíte E2E roda apenas em **Chromium**.
+- **Tema visual (`DEC-24`):** o `laravel-usp-theme` adaptado deve ser espelhado na organização institucional `ime-usp-br`, com commit/tag travados no `composer.json`.
+- **Banco (`DEC-18`):** MariaDB 10.5 mantido até o DevOps disponibilizar novo servidor; nomes de colunas/rotas legados não são renomeados (`DEC-25`).
+
+> **[Alvo Fase 2 — DEC-09 / DEC-16 / DEC-17 / DEC-22 / DEC-23 / DEC-24 / DEC-25]:**
+> implementar paginação com busca no servidor, Aviso de Privacidade, revisão de
+> acessibilidade/idioma, limpeza dos stubs e isolamento dos arquivos de
+> simulação E2E do runtime de produção.
 
 ---
 
@@ -247,11 +364,16 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 |--------|-----------|---------------|
 | `index` | `visualizar periodo letivo` | Lista todos os períodos ordenados por `year`, `period` decrescente. |
 | `create` | `criar periodo letivo` | Exibe formulário de criação (`new SchoolTerm`). |
-| `store` | `criar periodo letivo` | Valida; se status `Aberto` e já houver outro aberto → aviso + back. Armazena o edital em PDF (`public_notice_file_path`) sob `{year}{period[0]}` no storage. Usa `SchoolTerm::updateOrCreate(['year','period'], ...)`. |
+| `store` | `criar periodo letivo` | Valida; hoje usa `SchoolTerm::updateOrCreate(['year','period'], ...)` e sobrescreve silenciosamente um período existente. Armazena o edital em PDF (`public_notice_file_path`) sob `{year}{period[0]}` no storage. |
 | `edit` | `editar periodo letivo` | Formulário de edição. |
-| `update` | `editar periodo letivo` | Mesmo bloqueio de período único aberto (excluindo a si mesmo). Se nova `public_notice` for enviada, substitui o caminho. |
-| `destroy` | `deletar periodo letivo` | (stub vazio) |
-| `download` | qualquer (validado por `DownloadPublicNoticeRequest`) | Baixa o edital armazenado como `edital_monitoria.pdf`. |
+| `update` | `editar periodo letivo` | Atualiza o período; se nova `public_notice` for enviada, substitui o caminho. |
+| `destroy` | `deletar periodo letivo` | (stub vazio; exclusão de período com histórico é proibida — `DEC-05`). |
+| `download` | qualquer (validado por `DownloadPublicNoticeRequest`) | Hoje baixa o edital via `POST` + `path`; alvo é link `GET` público e compartilhável por semestre (`DEC-23`). |
+
+> **[Alvo Fase 2 — DEC-07B / DEC-23]:** substituir o singleton "Aberto/Fechado"
+> pelos 3 estados; rejeitar `(ano, semestre)` duplicado no `store` (edição só
+> explícita via `update`, com confirmação e auditoria); trocar o download por
+> `GET /schoolterms/{schoolterm}/edital` (nome estável, sem caminho cru).
 
 ### 6.2 Turmas — `SchoolClassController`
 
@@ -267,6 +389,15 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 | `search` | `visualizar turma` | Filtra turmas de um período por `coddis`. |
 | `enrollments` | `visualizar inscrição` | Renderiza a view de inscrições da turma. |
 | `electedTutors` | `registrar frequencia` | Renderiza a view de monitores eleitos de uma turma. |
+
+**Comportamento real da flag (`TEC-09` / `DIV-CTR-007`):** `IS_SUPERVISOR_CONFIG` é lida hoje via `env()` no controller. Com cache de configuração ativo, alterar o valor no `.env`/Portainer sem `config:clear`/`config:cache` pode não surtir efeito.
+
+> **[Alvo Fase 2 — DEC-18 / TEC-09]:** a importação de turmas passa a rodar
+> **sempre em fila**, com timeout compatível e **erro explícito na tela** em
+> caso de falha. A política de docentes passa a ser **aditiva**: o Replicado
+> adiciona professores sem apagar os vínculos manuais feitos pela Secretaria. A
+> flag deixa de ser lida por `env()` em runtime e passa por `config/*.php` com
+> validação no boot.
 
 ### 6.3 Docentes — `InstructorController`
 
@@ -317,48 +448,120 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 
 ### 6.8 Seleção de Monitores — `SelectionController`
 
-| Método | Guarda | Comportamento |
+| Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
 | `index` | `Selecionar monitor` | Exige período aberto. `Secretaria/Admin/Presidente`: todas as solicitações de turmas do período aberto, ordenadas por departamento. `Membro Comissão`: solicitações apenas do próprio departamento. |
-| `store` | `Selecionar monitor` | Dado `enrollment_id`: se a inscrição já possui seleção, ela é **silenciosamente deselecionada** primeiro (exclui suas frequências, autoavaliação, avaliação de docente e a seleção). Reconstrói a seleção com `sitatl=Ativo`, `codpescad`=usuário. Repopula `Course` do Replicado para o aluno+período. **Bloqueio:** aluno já eleito monitor de outra turma no período aberto → aviso. Guarda de papel para seleção por departamento (`Membro` apenas no próprio departamento). Cria a seleção e chama `Frequency::createFromSelection`. |
-| `destroy` | `Preterir monitor` | **Bloqueio:** se existir frequência com `registered=true` → aviso "registre a presença... use o menu Monitores" (ou seja, usar desligamento). Senão, exclui as frequências associadas e a seleção (com guarda de departamento para `Membro`). |
-| `enrollments` | `Selecionar monitor` | Lista as inscrições de uma turma, **ordenadas** (e depois invertidas): já selecionados por último, alunos com seleção no período aberto primeiro, alunos recomendados primeiro. |
-| `selectUnenrolled` | implícita via papéis | Para eleger aluno **sem inscrição prévia**: valida que não está inscrito na turma, não está selecionado em outra turma do período aberto e possui histórico escolar no período aberto. Cria `Enrollment` com valores padrão e observação informando eleição sem inscrição; em seguida cria a seleção e as frequências. |
+| `store` | `Selecionar monitor` | Dado `enrollment_id`: se a inscrição já possui seleção, ela é **silenciosamente deselecionada** primeiro (exclui frequências, autoavaliação, avaliação de docente e a seleção). Reconstrói a seleção com `sitatl=Ativo`, `codpescad`=usuário. Repopula `Course` do Replicado para o aluno+período. **Bloqueio:** aluno já eleito monitor de outra turma no período aberto → aviso. Guarda de papel por departamento (`Membro` apenas no próprio). Cria a seleção e chama `Frequency::createFromSelection`. |
+| `destroy` | `Preterir monitor` | **Bloqueio:** se existir frequência com `registered=true` → aviso para usar o menu Monitores (desligamento). Senão, exclui frequências e seleção (com guarda de departamento). |
+| `enrollments` | `Selecionar monitor` | Lista inscrições de uma turma: já selecionados por último, alunos com seleção no período primeiro, recomendados primeiro. |
+| `selectUnenrolled` | implícita via papéis | Para eleger aluno **sem inscrição prévia**: valida que não está inscrito na turma, não está selecionado em outra turma do período e possui histórico escolar. Cria `Enrollment` padrão com observação e, em seguida, a seleção e as frequências. |
+
+#### 6.8.1 Ciclo de vida normativo da monitoria (`DEC-03`, `DEC-04`, `TEC-02`)
+
+Estados oficiais:
+
+| Estado | Significado | Efeitos |
+|---|---|---|
+| **Aguardando Confirmação** (`Selecionado`) | Aluno eleito pela Comissão, ainda sem frequências criadas. | Secretaria dispara e-mail de convocação com prazo **informativo de 3 dias**; nada é cancelado automaticamente. |
+| **Recusado** | Aluno recusou a vaga no sistema. | Libera imediatamente a vaga da turma e o aluno para outra disciplina. |
+| **Ativo** | Aluno confirmou a vaga (ou a Secretaria confirmou em nome dele). | Cria os meses de frequência do semestre. |
+| **Concluído** | Monitoria ativa encerrada normalmente ao fim do semestre. | Preserva frequências e avaliações. |
+| **Desligado** | Encerramento antecipado de monitoria **Ativa**. | Exige **motivo obrigatório** e **data de fim de vínculo**; apaga apenas frequências de meses futuros não registradas; preserva frequências passadas e avaliações. |
+
+Regras normativas:
+
+- **Preterir vs. Desligar:** *Preterir* (com modal de confirmação) só é permitido em **Aguardando Confirmação**, antes de existir frequência ou avaliação. Após **Ativo**, a única saída é **Desligar**, preservando todo o histórico.
+- **Proibição de re-seleção destrutiva:** é proibido "eleger novamente" por cima de uma monitoria ativa apagando o histórico. Aluno *Recusado* ou *Preterido* pode ser eleito em outra turma. Aluno *Desligado* que assuma outra turma recebe um **novo registro separado**, mantendo o desligamento anterior intacto.
+- **Unicidade estrita:** no máximo **1 monitoria vigente** por aluno/semestre (considerando `Selecionado` e `Ativo`) e por turma, garantida no banco. Em turmas multi-docente, a seleção vincula explicitamente a **solicitação docente** correta.
+- **Seleção e reposição:** não há bloqueio rígido de data final; a seleção principal ocorre após as inscrições (com aviso visual se tentada antes), mas permanece aberta ao longo do semestre para reposições e vagas remanescentes.
+- **`requested_number` e `priority`** (*Imprescindível*, *Extremamente necessário*, *Importante*) são **informativos**: não travam a eleição, mas exibem alerta visual quando a Comissão elege acima do pedido.
+- **Limite de inscrições e histórico escolar:** o limite máximo conta por **disciplina (`coddis`)** e é validado no servidor (`store`). O Histórico Escolar em PDF é obrigatório na inscrição e na seleção; dispensa excepcional só pela Secretaria, com justificativa.
+- **Eleger não inscrito:** permitido para vagas remanescentes/reposições, restrito a Secretaria/Comissão, marcado formalmente com `selecionado_sem_inscricao = true`, **autor e motivo**, e visível na frequência/avisos.
+- **Remanejamento de monitor:** usar o fluxo padrão — *Preterir* (se ainda não ativo) ou *Desligar* com motivo *"Remanejamento de disciplina/turma"* + **nova eleição** na turma de destino.
+- **Ordem de execução (`TEC-02`):** *autorizar → validar pré-condições → `DB::transaction` → escrever*; departamentos comparados por `department_id` inteiro.
+
+> **[Alvo Fase 2 — DEC-03 / DEC-04 / DEC-05 / TEC-02 / TEC-03]:** `store` e
+> `selectUnenrolled` passam a criar `Selecionado` **sem frequências**; a
+> confirmação/recusa cria/invalida frequências; a limpeza destrutiva de seleção
+> anterior é removida; a unicidade e a exceção "não inscrito" passam a ser
+> registradas e auditadas; `store` valida todas as regras já exigidas em
+> `create` (vínculo do docente, janela, limite e histórico).
 
 ### 6.9 Frequência — `FrequencyController`
 
-| Método | Guarda | Comportamento |
+| Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
 | `index` | `Docente` | Lista seleções `Ativo` onde o instrutor da solicitação é o usuário autenticado, no período aberto/mais recente, ordenadas por nome do aluno. |
 | `show` | URL assinada OU `Docente` autenticado instrutor da turma E o tutor pertence à turma | Exibe os registros de frequência mensal do tutor numa turma. |
-| `update` | URL assinada OU instrutor autenticado da turma | Encontra a seleção ativa (turma+aluno). **Bloqueia se não `Ativo`.** **Janela de tempo:** a frequência de um mês só é liberada a partir do dia 20 daquele mês (bloqueada para meses futuros ou antes do dia 20). Alterna `registered`. |
+| `confirm` (`GET frequencies/{frequency}`) | URL assinada OU instrutor autenticado da turma | Abre a página de confirmação do estado desejado da frequência. |
+| `update` (`PATCH frequencies/{frequency}`) | URL assinada OU instrutor autenticado da turma | Encontra a seleção (turma+aluno). **Bloqueia se não `Ativo`.** **Janela:** mês liberado a partir do dia 20 (bloqueia meses futuros e antes do dia 20). Hoje **inverte** `registered`. |
+
+> **[Alvo Fase 2 — DEC-07 / DEC-12B / TEC-02]:** `PATCH` passa a ser
+> **idempotente**, recebendo o **estado desejado** (`registered = true/false`) em
+> vez de inverter o booleano. A permissão passa a considerar **todos os docentes
+> atuais da turma** (fim do erro *"Você não ministra esta disciplina"* após troca
+> de carga didática) e a Secretaria pode registrar/retificar com auditoria. A
+> frequência valida ano/semestre e permite retificação retroativa enquanto o
+> semestre estiver **Em Andamento**.
 
 ### 6.10 Monitores — `TutorController`
 
-| Método | Guarda | Comportamento |
+| Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
 | `index` | Logado; baseado em papel | `Admin/Secretaria/Presidente`: todas as seleções do período. `Membro Comissão`: seleções do próprio departamento. `Docente`: seleções de suas solicitações. Outros → 403. |
 | `revoke` | `Secretaria/Admin` | Bloqueia se a seleção não for `Ativo`. Exclui frequências **futuras não registradas** (não registradas e mês >= mês atual). Define `sitatl=Desligado`, `motdes` (do request validado), `dtafimvin=hoje`. |
 | `turnIntoVolunteer` / `turnIntoNonVolunteer` | `Secretaria/Admin` | Bloqueia se não `Ativo`. Altera o flag `voluntario` da inscrição vinculada. |
 
-### 6.11 Atestados — `CertificateController`
+> **[Alvo Fase 2 — DEC-11 / DEC-12B]:** desligamento e alternância de
+> voluntário ficam habilitados apenas para monitorias **Ativas**; a alteração de
+> bolsista/voluntário após a seleção passa a ser **exclusiva da Secretaria**
+> (o aluno só altera enquanto não selecionado). O remanejamento entre turmas usa
+> *Preterir/Desligar + Nova Eleição*. Toda ação crítica entra na trilha de
+> auditoria.
 
-| Método | Guarda | Comportamento |
+### 6.11 Atestado de Monitoria — `CertificateController`
+
+**Terminologia oficial (`DEC-02`):** o documento chama-se exclusivamente
+**"Atestado de Monitoria"**. Na visão do aluno, o botão é **"Solicitar
+Atestado"** (via `POST`).
+
+| Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
-| `index` | Papéis `Aluno`, `Secretaria`, `Admin`, ou qualquer usuário que já teve seleção | `Secretaria/Admin`: todas as seleções não `Desligado` do período. `Aluno`/monitor: suas próprias seleções (não Desligado), ordenadas da mais recente para a mais antiga. Se vazio → aviso "você não realizou nenhuma monitoria". |
-| `make` | Dono da seleção (ou Secretaria/Admin) | Se `sitatl == Concluido` → renderiza LaTeX `certificates.completed`; se `Ativo` → `certificates.ongoing`. Baixa `atestado.pdf`. |
+| `index` | Papéis `Aluno`, `Secretaria`, `Admin`, ou qualquer usuário que já teve seleção | `Secretaria/Admin`: todas as seleções não `Desligado` do período. `Aluno`/monitor: suas próprias seleções (não Desligado), da mais recente para a mais antiga. Se vazio → aviso "você não realizou nenhuma monitoria". |
+| `make` | Dono da seleção (ou Secretaria/Admin) | Se `sitatl == Concluido` → LaTeX `certificates.completed`; se `Ativo` → `certificates.ongoing`. Baixa `atestado.pdf`. |
+
+Modalidades e regras normativas:
+
+- **Atestado de Vínculo em Andamento:** disponível para monitoria **Ativo**, declarando no texto que a monitoria está em andamento no semestre.
+- **Atestado de Conclusão:** disponível apenas para monitoria **Concluído** **e** com registro mínimo de frequência confirmada. Monitoria com zero presenças não emite atestado automático.
+- **Situações sem atestado:** *Desligado*, *Recusado* e *Aguardando Confirmação* retornam mensagem clara de motivo.
+- **Protocolo:** a solicitação registra quem pediu, data/hora, semestre de referência e confirmação real de entrega do e-mail à Secretaria com o PDF anexado. Conferência final, assinatura no **USP ASSINA** e envio do documento assinado permanecem na Secretaria.
+- **Falha explícita:** se `CERTIFICATE_SECRETARIA_EMAIL` não estiver configurado, a solicitação **falha explicitamente**, sem falso sucesso (`TEC-10`).
+- **PDF:** escape de todas as variáveis LaTeX (`TEC-04`); nome/cargo da coordenação configurável (sem nome fixo); remover imagem antiga de assinatura sem uso em `storage/app/images`; assinatura mantida no USP ASSINA (`DEC-16`).
+
+> **[Alvo Fase 2 — DEC-02 / TEC-04 / TEC-05 / TEC-10]:** trocar `GET
+> certificates/make` por `POST` com CSRF, adicionar protocolo de solicitação,
+> bloquear conclusão sem frequência mínima, padronizar o termo "Atestado de
+> Monitoria" e falhar explicitamente quando o e-mail da Secretaria estiver vazio.
 
 ### 6.12 Modelos de E-mail — `MailTemplateController`
 
-| Método | Guarda | Comportamento |
+| Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
 | `index`/`create`/`edit` | `Editar E-mails` | CRUD de UI. |
 | `store` | `Editar E-mails` | Decodifica o JSON combinado `description_and_mail_class` em `description` + `mail_class`. Rejeita nome duplicado. |
-| `update` | `Editar E-mails` | Decodifica o campo combinado; rejeita nome duplicado (excluindo a si mesmo); **rejeita** ativar outro modelo ativo com envio Manual para a mesma mail_class; se `sending_frequency == Manual`, limpa `sending_date`/`sending_hour`. |
+| `update` | `Editar E-mails` | Decodifica o campo combinado; rejeita nome duplicado (excluindo a si mesmo); **rejeita** dois modelos ativos com envio Manual para a mesma mail_class; se `sending_frequency == Manual`, limpa `sending_date`/`sending_hour`. |
 | `destroy` | `Editar E-mails` | Exclui o modelo. |
 | `activate` | `Editar E-mails` | Bloqueia dois modelos ativos com envio Manual para a mesma mail_class; define `active=true`. |
 | `deactivate` | `Editar E-mails` | Define `active=false`. |
-| `test` | `Disparar emails` | Envia e-mail de exemplo para o endereço informado usando um registro real por mail_class (uma frequência com seleção `Ativo`, ou uma seleção recente). |
+| `test` | `Disparar emails` | Envia e-mail de exemplo para o endereço informado usando um registro real por mail_class. |
+
+> **[Alvo Fase 2 — DEC-11 / DEC-13 / TEC-05]:** edição de modelos restrita ao
+> **Administrador**; no máximo **1 modelo ativo por finalidade/frequência**;
+> validar no salvamento se todos os `placeholders` usados no texto pertencem ao
+> catálogo oficial da mensagem; ajustar agendamentos mensais (dia 31) para o
+> último dia válido do mês; converter `activate`/`deactivate` para `POST`/`PATCH`
+> com CSRF.
 
 ### 6.13 Autoavaliação — `SelfEvaluationController`
 
@@ -396,6 +599,18 @@ Espelha a autoavaliação, mas para docentes:
 | `triggerSelfEvaluations` | `Disparar emails` | Exige modelo ativo Manual para `NotifyStudentAboutSelfEvaluation`. Envia e-mail a cada aluno selecionado com URL assinada para o formulário de autoavaliação. |
 | `triggerInstructorEvaluations` | `Disparar emails` | Exige modelo ativo Manual para `NotifyInstructorAboutEvaluation`. Envia e-mail a cada instrutor de turma com URL assinada. |
 
+Regras normativas (`DEC-13`, `DEC-14`):
+
+- **Todos os mailables em fila (`ShouldQueue`)**, com envio isolado por destinatário: a falha de 1 endereço não interrompe o lote.
+- **Histórico de envios (caixa de saída):** grava destinatário, tipo de mensagem, data/hora, status *Enviado* ou *Erro* e detalhe da falha. A Secretaria consulta o que saiu e **reenvia apenas os que falharam**, sem duplicar para quem já recebeu.
+- **Confirmação de disparo manual:** modal mostra o total de destinatários.
+- **Frequência e avaliação:** avisos enviados a **todos os docentes vinculados à turma**, e somente para monitorias **Ativas** (nunca para *Desligadas*, *Recusadas* ou *Aguardando Confirmação*).
+- **Links assinados temporários:** expiram ao fim da janela de avaliação ou do ciclo mensal de frequência; a ação de salvar valida assinatura, janela, estado elegível e aplica `throttle`; após o envio único da avaliação, o link público é invalidado (edição posterior exige login do titular).
+
+> **[Alvo Fase 2 — DEC-13 / DEC-14]:** implementar a caixa de saída, o
+> reenvio de falhas, o disparo a todos os docentes da turma, a temporariedade
+> dos links e a invalidação após submissão única.
+
 ### 6.16 Usuários — `UserController`
 
 | Método | Guarda | Comportamento |
@@ -407,70 +622,97 @@ Espelha a autoavaliação, mas para docentes:
 | `loginas` | `editar usuario` | Renderiza a view "logar como" (UI auxiliar de impersonação). |
 | create/store/show/destroy | — | Stubs vazios. |
 
-### 6.17 Importação do Banco Antigo — `OldDBController`
+### 6.17 Importação do Banco Antigo — `OldDBController` (descontinuada — `DEC-09`)
 
-- `index` exige `Administrador`.
-- `import` exige `Administrador`; aceita arquivo CSV/TXT (separado por ponto-e-vírgula, 18 colunas), despacha o job `ProcessImportOldDB` com o conteúdo bruto do arquivo + `codpes` do usuário. Retorna à página imediatamente (progresso via queue-monitor).
+- Comportamento atual: `index` e `import` exigem `Administrador`; `import` aceita CSV/TXT (separador `;`, 18 colunas) e despacha `ProcessImportOldDB` com o conteúdo bruto + `codpes`, retornando imediatamente.
+- **Decisão normativa:** a tela, a rota e o job web de upload CSV serão **removidos** da interface e da operação contínua. Eventual lote histórico pontual será tratado uma única vez por script de linha de comando, com backup prévio e validação.
 
 ### 6.18 Relatórios — `ReportController`
 
 - `index` exige `gerar relatorio`; lista períodos.
 - `make` exige `gerar relatorio`; executa o script Python de gráficos (`create_graphs.py` com `periodoId`), depois renderiza `reports.latex` via LaraTeX → baixa `relatorio.pdf`.
-- `external` — **sem autenticação de sessão**; protegida por um parâmetro `token` comparado a `env('EXTERNAL_REPORT_TOKEN')`, além dos parâmetros `ano` e `periodo`. Encontra o período correspondente, executa o script de gráficos, renderiza `reports.latex-external` e retorna JSON `{status, message, report: <pdf em base64>}`. (Observação: no sucesso, `status` está definido como `false` no código atual.)
+- `external` — **sem autenticação de sessão**; aceita `Authorization: Bearer <token>` (lido via `config('services.external_report.token')`), mantendo o parâmetro `token` por query string apenas na transição. Valida `ano` e `periodo`, encontra o período, gera os gráficos, renderiza `reports.latex-external` e retorna JSON `{status, message, report: <pdf em base64>}`. **No sucesso, o código retorna `'status' => true`.** Erros retornam `'status' => false` com mensagem.
+- **Cache de PDF (`DEC-15`):** o PDF de um semestre fica salvo em cache no armazenamento local, com trava contra geração simultânea; sem alteração nas monitorias/cursos do semestre (especialmente `Encerrado`), a entrega é instantânea.
+
+> **[Alvo Fase 2 — DEC-15 / DEC-23]:** tornar `ano` e `periodo` validações
+> estritas (fim do `LIKE` aberto); descontinuar o token por query string após
+> alinhamento com o consumidor externo; implementar o cache/lock do PDF.
 
 ### 6.19 Monitor de Filas — `MonitorController`
 
 - `getImportSchoolClassesJob` e `getImportOldDBJob` retornam o registro `Monitor` mais recente do respectivo job (max id, depois linha com max progress), usado para polling de progresso.
 
+> **[Alvo Fase 2 — DEC-09 / TEC-08]:** `/monitor/*` fica restrito a
+> Admin/Secretaria, com DTO mínimo (sem stack trace/dados brutos), e o monitor
+> do job de importação legada sai junto com `OldDB`.
+
 ### 6.20 Controllers autônomos de Departamento / Atividade / Recomendação
 Esses controllers de recurso existem, mas **todos os métodos são stubs vazios**; departamentos são criados implicitamente pelos fluxos de importação de turmas, atividades pelas solicitações e recomendações pelas solicitações.
+
+> **[Alvo Fase 2 — DEC-23]:** remover as rotas, controllers e métodos vazios
+> (`Activity`, `Recommendation`, `Department`, métodos CRUD vazios de
+> `Student`/`Instructor`/`User`/`SchoolTerm`), os 12 Form Requests permanentemente
+> bloqueados, as 4 Policies desligadas e os testes que só validavam esses stubs,
+> preservando a gestão de solicitações definida na `DEC-12B`.
 
 ---
 
 ## 7. Fluxos de Trabalho Detalhados
 
 ### 7.1 Ciclo anual de monitoria (ponta a ponta)
-1. **Admin/Secretaria cria um Período Letivo aberto** (`schoolterms.create` → `store`): envia o edital em PDF, define as janelas de solicitação/inscrição/avaliação e define status `Aberto` (restrição de singleton).
-2. **Turmas são importadas do Replicado** (`schoolclasses.import`): síncrona ou via fila; cria `SchoolClass`, `Department`, `Instructor`, `ClassSchedule` e seus pivôs a partir dos dados do Replicado.
-3. **Professores solicitam monitores** (`requisitions.create` → `store`): escolhem uma turma que ministram, o número de monitores, a prioridade, as atividades permitidas, recomendações opcionais de alunos e bolsas externas opcionais.
-4. **Alunos se inscrevem** (`enrollments`): devem primeiro enviar o **histórico escolar** (`schoolrecords.create`); depois se inscrevem nas disciplinas (o que os inscreve em **todas as turmas** daquela `coddis`), indicando disponibilidade (diurno/noturno), preferência por ser voluntário, horário preferido e bolsas opcionais.
-5. **A comissão seleciona os monitores** (`selections`): para cada turma, visualiza as inscrições (com ordenação que destaca recomendações e seleções anteriores) e elege um aluno (`selections.store`), criando frequências para os meses ativos do período (3-6 ou 8-11). O aluno pode ser eleito sem inscrição prévia (`selections.selectunenrolled`) desde que tenha histórico escolar e não esteja selecionado em outra turma.
-6. **Monitoria**: monitores eleitos (status `Ativo`) registram/confirmam a frequência mensal a partir do dia 20 de cada mês; instrutores alternam a presença; notificações de faltas podem ser enviadas.
-7. **Avaliações** durante a janela de avaliação: autoavaliações dos alunos e avaliações dos docentes (uma por seleção), notificadas via links assinados.
-8. **Fechamento**: em `finished_at` às 23:59, o agendador transforma todas as seleções `Ativo` do período em `Concluido`; Admin/Secretaria podem desligar um monitor a qualquer momento (definindo `Desligado` + motivo + data de fim).
-9. **Pós-período**: atestados (`atestado.pdf`) para monitores `Concluido`/`Ativo`; relatórios agregados gerados em LaTeX.
+1. **Admin/Secretaria cria um Período Letivo Em Preparação** (`schoolterms.create` → `store`): envia o edital em PDF, define as janelas de solicitação/inscrição/avaliação. Sem sobrescrita silenciosa de `(ano, semestre)`.
+2. **Turmas são importadas do Replicado** (`schoolclasses.import`): hoje síncrona ou via fila conforme `IS_SUPERVISOR_CONFIG`; o padrão normativo é **sempre fila**, com erro explícito na tela e política aditiva de docentes (`DEC-18`).
+3. **Professores solicitam monitores** (`requisitions.create` → `store`): escolhem uma turma que ministram, número de monitores, prioridade, atividades, recomendações opcionais e outras bolsas declaradas.
+4. **Alunos se inscrevem** (`enrollments`): enviam primeiro o **histórico escolar**; depois se inscrevem nas disciplinas (inscrevendo em **todas as turmas** daquela `coddis`), indicando disponibilidade, preferência por voluntário, horário e outras bolsas. O limite por `coddis` é validado no servidor.
+5. **A comissão seleciona os monitores** (`selections`): elege o aluno, que fica **Aguardando Confirmação** (`Selecionado`) **sem frequências**. A Secretaria dispara a convocação; o aluno **confirma** (vira `Ativo` e cria frequências) ou **recusa** (vira `Recusado`, liberando vaga e aluno). A seleção permanece aberta para reposições.
+6. **Monitoria**: monitores `Ativo` têm frequência mensal lançada a partir do dia 20; docentes da turma e a Secretaria registram/retificam com auditoria.
+7. **Avaliações:** autoavaliações dos alunos e avaliações dos docentes, uma por seleção, via links assinados temporários.
+8. **Fechamento:** na data final, o agendador transforma `Ativo` → `Concluido`, com recuperação de atrasos; Admin/Secretaria podem **Desligar** um monitor a qualquer momento (motivo + data de fim, preservando histórico).
+9. **Pós-período:** **Atestado de Monitoria** para `Ativo` (vínculo em andamento) e `Concluido` (com frequência mínima); relatórios agregados em LaTeX, com cache por semestre.
 
 ### 7.2 Eleição de um monitor (criação de seleção)
 ```
-SelectionController@store
+SelectionController@store (alvo Fase 2)
  ├─ autorização: 'Selecionar monitor'
- ├─ encontrar Enrollment
- ├─ se a inscrição já tem seleção: deselecionar (excluir frequencias, autoavaliacao, avaliacao de docente, selecao)
- ├─ definir student_id, school_class_id, requisition_id, codpescad, sitatl=Ativo
+ ├─ validar pré-condições (inscrição, janela, histórico, limite, unicidade)
+ ├─ abrir DB::transaction
+ ├─ definir student_id, school_class_id, requisition_id (solicitação correta), codpescad, sitatl=Selecionado
  ├─ repopular Course do aluno+período (Replicado)
- ├─ guarda: aluno não pode ter outra seleção no período aberto (turma diferente)
+ ├─ guarda: aluno não pode ter monitoria vigente em outra turma (Selecionado/Ativo)
  ├─ guarda de papel/departamento (Membro apenas no próprio departamento)
- └─ Selection::firstOrCreate + Frequency::createFromSelection(months ativos)
+ └─ Selection::create — SEM criar frequências
 ```
+A confirmação (`sitatl=Ativo`) é que chama `Frequency::createFromSelection(months ativos)`. A recusa (`Recusado`) libera aluno e vaga. Não existe mais a limpeza destrutiva da seleção anterior.
 
-### 7.3 Desligamento de um monitor
+### 7.3 Desligamento, Preterição e remanejamento
 ```
 TutorController@revoke (Secretaria/Admin)
  ├─ exigir sitatl == Ativo
- ├─ excluir frequências não registradas com mês >= mês atual
- ├─ definir sitatl=Desligado, motdes, dtafimvin=hoje
+ ├─ exigir motivo e data de fim de vínculo
+ ├─ excluir somente frequências futuras NÃO registradas
+ ├─ preservar frequências passadas e avaliações
+ ├─ definir sitatl=Desligado, motdes, dtafimvin
+ └─ registrar na trilha de auditoria
 ```
-vs `SelectionController@destroy` (Preterir): bloqueia se houver frequência registrada; senão exclui frequências + seleção.
+**Preterir** (`SelectionController@destroy`) só é permitido em `Selecionado`, com modal de confirmação, antes de existir frequência/avaliação. Após `Ativo`, a saída é sempre **Desligar**. Remanejamento de turma usa Preterir/Desligar + Nova Eleição, gerando novo registro quando necessário.
 
 ### 7.4 Alternar voluntário
 `TutorController@turnIntoVolunteer/NonVolunteer` alterna o flag `voluntario` da inscrição vinculada (somente quando a seleção é `Ativo`).
 
+> **[Alvo Fase 2 — DEC-11 / DEC-12B]:** após a seleção, somente a **Secretaria**
+> altera bolsista/voluntário; o aluno perde essa permissão assim que é
+> selecionado.
+
 ### 7.5 Fluxo de frequência mensal
-- Ao criar a seleção, são criadas frequências para os meses ativos do período.
-- `FrequencyController@update` (GET `frequencies/{frequency}`) alterna `registered`, bloqueado por:
+- As frequências são criadas **na confirmação** da monitoria (`Ativo`), para os meses ativos do semestre (3-6 ou 8-11).
+- `GET frequencies/{frequency}` abre a página de **confirmação**; `PATCH frequencies/{frequency}` grava o estado desejado, bloqueado por:
   - seleção `Ativo`;
+  - ano/semestre corretos;
   - mês não futuro e >= dia 20 do mês atual.
-- Instrutores visualizam via `frequencies.show` (URL assinada ou instrutor autenticado da turma + tutor pertencente à turma).
+- Instrutores **atuais da turma** e a Secretaria visualizam/registram via `frequencies.show` (URL assinada ou login), com auditoria.
+
+> **[Alvo Fase 2 — TEC-02]:** o `PATCH` recebe `registered` explicitamente e é
+> idempotente; cliques repetidos não invertem o estado por engano.
 
 ### 7.6 Inscrição em uma disciplina (múltiplas turmas)
 Quando um aluno se inscreve, uma `Enrollment` é criada **por turma** que compartilha a mesma `coddis` no período de inscrições. Edição/exclusão operam sobre esse conjunto completo como uma unidade.
@@ -486,30 +728,41 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
 
 1. **Disparo agendado de e-mails** para cada `MailTemplate` com `active=true` e `sending_frequency != "Manual"`, por tipo de frequência:
    - `Única`: quando `now == sending_date` e `now == sending_hour`.
-   - `Mensal`: quando `now.day == sending_date` e `now == sending_hour`.
+   - `Mensal`: quando `now.day == sending_date` e `now == sending_hour` (dia 31 ajustado para o último dia válido do mês).
    - `Inicio do período de avaliação`: para cada período com `start_date_evaluations >= now - sending_date`, envia em `start_date_evaluations + sending_date` dias.
    - `Final do período de avaliação`: para cada período com `end_date_evaluations >= now + sending_date`, envia em `end_date_evaluations - sending_date` dias.
-2. **Fechamento automático do período**: para cada período com `finished_at >= now`, em `finished_at` às 23:59, transforma todas as seleções `Ativo` do período em `Concluido`.
+2. **Fechamento automático do período**: `ScheduledTasks::closeFinishedTerms()` percorre os períodos vencidos e, na data final às 23:59, transforma as seleções `Ativo` em `Concluido`.
 
-`sendEmail(MailTemplate)` despacha por `mail_class` (as mesmas cinco classes de e-mail do EmailController) usando os mesmos filtros de consulta; e-mails de frequência incluem URLs assinadas para as rotas de exibição.
+`sendEmail(MailTemplate)` despacha por `mail_class` (as mesmas classes de e-mail do EmailController) usando os mesmos filtros de consulta; e-mails de frequência incluem URLs assinadas para as rotas de exibição.
+
+**Operação (`DEC-07`, `DEC-20`):**
+
+- O agendador roda em **serviço `scheduler` dedicado no Docker**, com trava contra execução duplicada e **recuperação automática de atrasos**: se o servidor estava reiniciando no horário final, ao voltar ele detecta o período vencido e conclui as monitorias pendentes, gravando a data de encerramento.
+- O worker de fila tem timeout alinhado à duração real dos jobs, `backoff` progressivo e `stop_grace_period` ampliado para não matar relatórios/importações no meio.
+- O agendador expõe sinal de saúde; a ausência de execução diária gera alerta ao desenvolvedor.
+
+> **[Alvo Fase 2 — DEC-07 / DEC-20]:** adicionar o serviço `scheduler` ao
+> `docker-compose.yml` (hoje ele não existe), implementar catch-up explícito no
+> fechamento e alinhar timeouts/`stop_grace_period` do worker.
 
 ---
 
 ## 9. Jobs e Filas em Segundo Plano
 
 ### 9.1 `ProcessGetSchoolClassesFromReplicado`
-- Despachado por `SchoolClassController@import` quando `IS_SUPERVISOR_CONFIG=true`.
+- Despachado por `SchoolClassController@import` quando `IS_SUPERVISOR_CONFIG=true` (comportamento atual; o alvo é sempre fila — `DEC-18`).
 - Monitorado via `romanzipp` (progresso 0→100).
 - `timeout = 3600`.
 - Para cada turma de `SchoolClass::getFromReplicadoBySchoolTerm(periodo)`: find-or-create por `(codtur,coddis)`, desanexar + reanexar instrutores (`updateOrCreate` por nompes+codpes), desanexar + reanexar horários, salvar.
 
-### 9.2 `ProcessImportOldDB`
-- Despachado por `OldDBController@import` com o conteúdo bruto do arquivo + `codpescad`.
-- Monitorado; `timeout = 9999`.
-- Analisa o CSV (separado por `;`, espera exatamente 18 colunas) linha a linha:
-  - layout das colunas: `monitor_codpes;professor_codpes;coddis;ano;semestre;frequencia_meses;voluntario;student_amount;homework_amount;secondary_activity;workload;workload_reason;comments;ease_of_contact;efficiency;reliability;overall;comments_ie`.
-  - Para cada linha válida: encontra/cria `Instructor` e `Student` (via Replicado; senão, registra erro e pula), encontra/cria um `SchoolTerm` fechado, obtém a turma (`SchoolClass::getFromReplicadoOldDB`), cria a turma/anexa instrutores+horários, cria `Requisition` (requested_number=1, priority=1) com as 3 atividades padrão, `Enrollment`, `Selection` com `sitatl=Concluido`, registros de `Frequency` para cada mês em `frequencia_meses` (todos registrados) e `SelfEvaluation`/`InstructorEvaluation` opcionais (apenas quando todos os campos exigidos presentes).
-  - Linhas com contagem de colunas incorreta são rastreadas como erros; erros são reportados via `queueData(["status"=>"failed","linhas_com_erros"=>"[...]"])`.
+> **[Alvo Fase 2 — DEC-18]:** a reanexação destrutiva de instrutores será
+> trocada por **política aditiva**: docentes do Replicado são adicionados sem
+> remover vínculos manuais da Secretaria. Falhas passam a ser exibidas de forma
+> explícita na tela.
+
+### 9.2 `ProcessImportOldDB` (descontinuado — `DEC-09`)
+- Comportamento atual: despachado por `OldDBController@import` com conteúdo bruto + `codpescad`; `timeout = 9999`; analisa CSV `;` de 18 colunas e cria a cadeia completa (instrutor, aluno, período, turma, solicitação, inscrição, seleção `Concluido`, frequências e avaliações opcionais), reportando erros por linha.
+- **Decisão normativa:** o job web será removido. Eventual importação histórica residual ocorre por script único de linha de comando, com backup e validação.
 
 ---
 
@@ -540,15 +793,26 @@ Todas montam corpo/assunto renderizando o **template armazenado na linha do banc
 | `NotifyInstructorAboutAttendanceRecord` | instrutor da solicitação | `schoolclass`, `instructor`, `student`, `month`, `year`, `period`, `link` (assinado) — **retorna null (cancela o envio) se a seleção não for Ativo** (registra log) |
 | `NotifyStudentAboutSelfEvaluation` | aluno selecionado | `student`, `instructor`, `schoolclass`, `selection`, `link` (assinado) |
 | `NotifyInstructorAboutEvaluation` | instrutor da solicitação | `student`, `instructor`, `schoolclass`, `selection`, `link` (assinado) |
+| `NotifyStudentAboutSelectionConfirmation` *(alvo Fase 2 — `DEC-03`)* | aluno `Selecionado` | `student`, `schoolclass`, `selection`, `link` (assinado para `/selections/{selection}/confirm`) |
 
-Mailables que implementam `ShouldQueue` usam a fila; vários chamam `afterCommit()`.
+**Regras normativas (`DEC-13`):**
+
+- **Todos** os mailables implementam `ShouldQueue` (a maioria já usa `afterCommit()`), com **isolamento por destinatário**.
+- **Caixa de saída:** cada envio gera um registro de histórico com destinatário, tipo, data/hora, status e detalhe do erro, permitindo consulta e reenvio seletivo pela Secretaria.
+- **Destinatários:** avisos de frequência/avaliação vão a **todos os docentes vinculados à turma** e somente para monitorias **Ativas**.
+- **Modelos:** no máximo 1 ativo por finalidade/frequência; validação dos `placeholders` no salvamento; dia 31 ajustado para o último dia do mês.
 
 ### 11.2 Frequências de envio
 - `Manual`: disparado via `EmailController` (exige modelo ativo Manual por classe de e-mail) ou via `MailTemplateController@test` (envio de exemplo).
-- `Única`, `Mensal`, `Inicio do período de avaliação`, `Final do período de avaliação`: agendadas pelo Kernel (ver Seção 8).
+- `Única`, `Mensal`, `Inicio do período de avaliação`, `Final do período de avaliação`: agendadas pelo `ScheduledTasks` no serviço `scheduler` (ver Seção 8).
 
 ### 11.3 URLs assinadas
-Os links de autoavaliação, avaliação de docente e frequência são gerados com `URL::signedRoute(...)`, permitindo que um destinatário não autenticado acesse a página de criação/exibição com uma assinatura válida. O controller valida com `$request->hasValidSignature()`.
+Os links de autoavaliação, avaliação de docente, confirmação de seleção e frequência são gerados com `URL::signedRoute(...)`. Eles permitem acesso direto sem login, mas passam a ser **temporários** (`DEC-14`): expiram ao fim da janela de avaliação ou do ciclo mensal de frequência. O controller valida `hasValidSignature()`; o envio (`store`/`update`) revalida assinatura, janela e estado elegível, aplica `throttle` e, na avaliação, invalida o link após a submissão única (edição posterior exige login do titular).
+
+> **[Alvo Fase 2 — DEC-13 / DEC-14 / TEC-05 / TEC-07 / DIV-CTR-008]:** manter todos
+> os mailables em fila, construir a caixa de saída com reenvio de falhas, tornar
+> os links temporários e de uso único na avaliação, e remover qualquer desvio de
+> e-mail para conta pessoal (`MAIL_DEV_TEST`).
 
 ---
 
@@ -560,6 +824,13 @@ Os links de autoavaliação, avaliação de docente e frequência são gerados c
   2. `monitorias_pie_{ano}{sem}.jpg` — pizza de monitores por tipo de curso (Pós-Graduação vs Graduação) e localização (IME vs fora).
 - **`reports.latex`** (interno) e **`reports.latex-external`** (externo) renderizam: visão geral global (turmas, monitores solicitados, inscrições, monitores eleitos) por departamento (MAC/MAP/MAE/MAT), tabela resumo geral, parágrafos de perfil dos monitores por curso com gráficos opcionais, e tabelas longas por departamento com monitores eleitos (disciplina, turma, professor solicitante, monitores com flags de voluntário e cursos).
 - Relatórios são gerados sob demanda por quem tem a permissão (`make`) ou pelo endpoint externo protegido por token (`external` → PDF em base64 no JSON).
+
+**Regras normativas (`DEC-15`, `DEC-19`, `TEC-04`):**
+
+- **Escape LaTeX:** todas as variáveis interpoladas são escapadas com `LatexEscaper`; caracteres permitidos em códigos/nomes de disciplina são validados; `pdflatex` roda com `-no-shell-escape` e restrições de leitura/escrita externa.
+- **Cache por semestre:** o PDF é salvo em `storage` com trava contra geração simultânea; sem alterações no semestre (especialmente `Encerrado`), o download entrega o cache.
+- **Serviço de relatório:** a consulta SQL/Eloquent sai dos templates LaTeX para um serviço/caso de uso dedicado; os templates recebem apenas dados prontos (`DEC-19`).
+- **Gráficos:** nomes de arquivo não colidem entre semestres e `create_graphs.py` não quebra com lista de cursos vazia (`TEC-10`).
 
 ---
 
@@ -576,13 +847,28 @@ O pacote `uspdev/replicado` fornece acesso SQL bruto ao esquema da USP. As consu
 
 Variáveis de ambiente usadas: `UNIDADE`, `REPLICADO_*`, `LOG_AS_ADMINISTRATOR`, `IS_SUPERVISOR_CONFIG`, `BASE_PATH`, `PYTHON_CMD`, `EXTERNAL_REPORT_TOKEN`.
 
+**Regras normativas (`DEC-12`, `DEC-16`, `DEC-25`, `TEC-09`, `TEC-12`):**
+
+- **Camada centralizada:** toda consulta ao Replicado passa por um único serviço/adaptador interno, com **timeout curto**, captura segura de falhas (sem `die()`) e **cache temporário** para listagens (ex.: atestados).
+- **Tolerância a quedas:** o sistema distingue *erro/indisponibilidade* de *pessoa sem vínculo*. Com o Replicado fora, usuários já cadastrados **mantêm seus papéis** e continuam acessando; apenas ações que exigem consulta inédita mostram aviso amigável.
+- **Vínculo mais recente:** a verificação considera todos os vínculos ativos/mais recentes (matrícula restabelecida, pós-graduação, transição aluno→docente), atualizando papéis sem prender a conta no perfil antigo.
+- **Nome social:** tem prioridade sobre o nome civil em telas, listas, e-mails e atestados.
+- **Identidade única:** `codpes` é chave única em `users`, `students` e `instructors`; mudança de nome atualiza o registro, sem duplicar.
+- **Minimização:** remover a exibição de telefone pessoal das listagens da Comissão (manter e-mail institucional) e eliminar a consulta de sexo (`sexpes`), com redação neutra.
+- **Configuração compatível com cache:** nenhuma chamada direta a `env()` fora de `config/*.php`; configurações críticas validadas no boot.
+
+> **[Alvo Fase 2 — DEC-12 / TEC-09 / TEC-12]:** implementar o adaptador
+> centralizado, o cache curto, a tolerância a falhas sem revogação de papéis e
+> os índices/consultas sem N+1 (`users.codpes`, curso, avaliações, pivôs e
+> `frequencies(month, registered)`).
+
 ---
 
 ## 14. Referência de Validação (Form Requests)
 
 Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em `authorize()` (retornam literal `true`/`false`).** Regras de validação principais:
 
-**SchoolTerm** (`Store`/`Update`): `year` numérico; `period` em `1° Semestre,2° Semestre`; `status` em `Aberto,Fechado`; `max_enrollments` numérico >0; `public_notice` PDF ≤1000KB (`sometimes` no update); todas as datas `date_format:d/m/Y` com restrições `before` pareadas.
+**SchoolTerm** (`Store`/`Update`): `year` numérico; `period` em `1° Semestre,2° Semestre`; `status` em `Aberto,Fechado` (alvo Fase 2: `Em Preparação,Em Andamento,Encerrado` — `DEC-07B`); `max_enrollments` numérico >0; `public_notice` PDF ≤1000KB (`sometimes` no update); todas as datas `date_format:d/m/Y` com restrições `before` pareadas.
 
 **SchoolClass** (`Store`): `periodoId` numérico; `department_id` numérico; `codtur` numérico; `coddis`,`nomdis`,`tiptur` obrigatórias; `dtainitur`/`dtafimtur` `d/m/Y` com `before`; `horarios.*` array com `diasmnocp in seg,ter,qua,qui,sex,sab,dom`, `horent`/`horsai` `H:i` em ordem; `instrutores.*.codpes` numérico. (`Update` omite codtur/coddis/nomdis/periodoId/department_id.)
 
@@ -596,41 +882,68 @@ Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em
 
 **Regra personalizada:** `StorageFileExists` — verifica `Storage::exists(caminho)` para caminhos de arquivo baixáveis; mensagem "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
 
+> **[Alvo Fase 2 — DEC-23 / TEC-03 / TEC-08]:** remover os 12 Form Requests
+> permanentemente bloqueados; aplicar no `store()` todas as regras já exigidas no
+> `create()` (vínculo docente, janela aberta, `max_enrollments` e histórico
+> escolar); exigir `exists`/`email` nos requests de disparo/relatório/teste;
+> alinhar validações de `ano`/`periodo` do relatório externo a regras estritas.
+
 ---
 
-## 15. Matriz de Autorização
+## 15. Matriz de Autorização (normativa — `DEC-11`, `DEC-12B`, `DEC-16`, `TEC-08`)
 
-Permissões por papel (do `RolesAndPermissionsSeeder`; `Administrador` tem todas):
+Esta matriz é a **fonte única** para menu lateral, Policies e controllers. O papel `Monitor` **deixa de existir**. `Administrador` tem todas as permissões e é o único que atribui/remove o papel de Administrador.
 
-| Permissão | Secretaria | Docente | Aluno | Presidente | Vice Pres. | Membro Comissão |
+| Permissão / ação | Secretaria | Docente | Aluno | Presidente | Vice Pres. | Membro Comissão |
 |---|---|---|---|---|---|---|
-| visualizar todos inscritos | ✔ | | | ✔ | ✔ | ✔ |
+| visualizar todos inscritos / históricos | ✔ (todos os deptos) | | ✔ (próprios) | ✔ (todos os deptos) | ✔ (todos os deptos) | ✔ (somente próprio depto) |
 | visualizar menu de configuração | ✔ | ✔ | | | | |
-| editar usuario | ✔ | | | | | |
+| editar usuario | ✔ (exceto Admin, com auditoria) | | | | | |
 | visualizar periodo letivo | ✔ | ✔ | ✔ | | | |
 | criar/editar periodo letivo | ✔ | | | | | |
 | visualizar turma | ✔ | ✔ | ✔ | | | |
-| criar/editar turma | ✔ | ✔ | | | | |
+| criar/editar turma | ✔ | ✔ (somente próprias; sem alterar docentes) | | | | |
 | importar turmas do replicado | ✔ | | | | | |
 | buscar turmas | ✔ | | | | | |
 | visualizar docente | ✔ | | | | | |
-| visualizar solicitação de monitor | | ✔ | | | | |
-| criar/editar solicitação de monitor | | ✔ | | | | |
-| visualizar inscrição | ✔ | | ✔ | | | |
-| fazer/editar/deletar inscrição | | | ✔ | | | |
-| Selecionar monitor | ✔ | | | | | ✔ |
-| Preterir monitor | ✔ | | | | | ✔ |
+| visualizar solicitação de monitor | ✔ | ✔ (próprias) | | ✔ | ✔ | ✔ (próprio depto) |
+| criar/editar solicitação de monitor | ✔ (editar/transferir/excluir) | ✔ (próprias) | | | | |
+| visualizar inscrição | ✔ | | ✔ | ✔ | ✔ | ✔ (próprio depto) |
+| fazer/editar/deletar inscrição | | | ✔ (dentro da janela; não altera voluntariedade após seleção) | | | |
+| Selecionar monitor | ✔ | | | ✔ (todos os deptos) | | ✔ (próprio depto) |
+| Preterir monitor | ✔ | | | ✔ (todos os deptos) | | ✔ (próprio depto) |
 | Disparar emails | ✔ | | | | | |
-| registrar frequencia | ✔ | ✔ | | | | |
-| gerar relatorio | ✔ | | | | | ✔ |
-| visualizar monitores | ✔ | | | | | ✔ |
-| Editar E-mails | ✔ | | | | | |
-| Visualizar auto avaliações | ✔ | | | | ✔ | ✔ |
-| Visualizar avaliações dos docentes | ✔ | | | | ✔ | ✔ |
-| Emitir Atestado | ✔ | | ✔ | | | |
-| baixar histórico escolar | ✔ | | | | | ✔ |
+| registrar/ver frequência | ✔ (com auditoria) | ✔ (todas as turmas que ministra) | | | | |
+| gerar relatorio | ✔ | | | ✔ | ✔ | ✔ (próprio depto) |
+| visualizar monitores | ✔ | ✔ (próprias turmas) | | ✔ | ✔ | ✔ (próprio depto) |
+| Editar E-mails | | | | | | |
+| Editar modelos de e-mail (código/variáveis) | | | | | | |
+| Visualizar auto avaliações | ✔ | | | ✔ | ✔ | ✔ (próprio depto) |
+| Visualizar avaliações dos docentes | ✔ | ✔ (próprias) | | ✔ | ✔ | ✔ (próprio depto) |
+| Emitir/Solicitar Atestado | ✔ | | ✔ (próprias) | | | |
+| baixar histórico escolar | ✔ | | | ✔ | ✔ | ✔ (próprio depto) |
+| alterar bolsista/voluntário pós-seleção | ✔ (exclusivo) | | | | | |
 
-Muitas views também aplicam verificações de papel adicionais inline (ex.: `Membro Comissão` apenas vê/serve o próprio departamento; `Docente` apenas as próprias turmas; alunos apenas os próprios dados).
+Regras de acesso complementares:
+
+- **Secretaria:** opera períodos, turmas, solicitações (inclusive **editar, transferir o docente responsável ou excluir**, com auditoria — `DEC-12B`), inscrições, seleção, desligamento, relatórios, atestados e usuários (exceto Admin). Tem acesso efetivo à tela de frequências.
+- **Presidente de Comissão:** permissão **efetiva** de selecionar/preterir em **todos os departamentos**, além de visão global de inscritos e históricos.
+- **Vice-Presidente, Secretaria e Admin:** visão de inscritos/históricos de **todos os departamentos**.
+- **Membro de Comissão:** restrito ao próprio departamento; pode acumular docência, com registro em auditoria.
+- **Docente:** restrito às próprias turmas; **proibido** alterar a lista de professores da turma ou criar turma fora do departamento. A frequência é permitida a **todos os docentes atuais da turma**.
+- **Edição de modelos de e-mail:** restrita ao **Administrador**.
+- **`LOG_AS_ADMINISTRATOR`:** revoga o papel quando o `codpes` é removido da lista.
+- **`/monitor/*`:** restrito a Admin/Secretaria, com DTO mínimo e sem stack trace/dados brutos.
+- **`/instructors` JSON:** atrás do Gate `visualizar docente`; `electedTutors` valida vínculo/escopo.
+- **Higiene de acessos:** Secretaria/Admin revisam semestralmente a lista de membros da Comissão na abertura do período.
+
+Views e controllers devem obedecer exatamente a esta matriz (fim das divergências entre menu, Policy e controller).
+
+> **[Alvo Fase 2 — DEC-11 / DEC-12B / DEC-16 / TEC-08]:** aplicar a matriz no
+> seeder, nas Policies e nos controllers; remover `Monitor`; conceder seleção ao
+> Presidente; ampliar a visão global; liberar frequência a todos os docentes da
+> turma; restringir edição de modelos ao Admin; implementar o DTO mínimo e os
+> Gates de `/monitor/*` e `/instructors`.
 
 ---
 
@@ -639,12 +952,15 @@ Muitas views também aplicam verificações de papel adicionais inline (ex.: `Me
 Esta seção enumera cenários testáveis agrupados por domínio, para guiar a geração de testes baseados em cenários.
 
 ### 16.1 Período Letivo
-- [ ] Criar período com status `Aberto` quando outro está aberto → bloqueado com aviso.
+- [ ] Criar período **Em Preparação** quando já existe outro Em Preparação → bloqueado.
+- [ ] Criar período **Em Andamento** quando já existe outro Em Andamento → bloqueado.
+- [ ] Criar período sem `(ano, semestre)` duplicado; duplicidade deve ser **rejeitada** (não sobrescrever).
+- [ ] Preparar próximo semestre enquanto o atual está Em Andamento → permitido.
 - [ ] Criar período com datas inválidas (início > fim) → erros de validação.
-- [ ] Atualizar período para `Aberto` quando existe outro período aberto (id diferente) → bloqueado.
+- [ ] Janela inclusiva até 23:59:59 em `America/Sao_Paulo`.
 - [ ] Enviar/substituir edital em PDF; rejeitar não-PDF; rejeitar >1000KB.
-- [ ] Baixar edital com `path` válido vs caminho inexistente (StorageFileExists falha).
-- [ ] Invariante de único período aberto em create/update.
+- [ ] Baixar edital por **link `GET` público e compartilhável por semestre**; caminho inexistente falha.
+- [ ] Fechamento/catch-up: período vencido conclui monitorias ativas mesmo após reinício do servidor.
 
 ### 16.2 Turma
 - [ ] Store de nova turma (codtur+coddis) — cria turma, anexa instrutores, horários.
@@ -653,7 +969,8 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
   - com instrutores → aviso, sem alteração.
 - [ ] Update desanexa/reanexa instrutores e horários.
 - [ ] Destroy desanexa pivôs e exclui.
-- [ ] Import do Replicado síncrono vs em fila (conforme `IS_SUPERVISOR_CONFIG`).
+- [ ] Import do Replicado **sempre em fila**, com erro explícito na tela em caso de falha.
+- [ ] Política aditiva de docentes: adiciona do Replicado sem remover vínculos manuais da Secretaria.
 - [ ] Index com escopo por papel: Docente vê as próprias turmas; Membro vê as do departamento; demais veem todas.
 - [ ] Busca por coddis.
 
@@ -672,26 +989,39 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 - [ ] showAll lista todos os alunos com inscrições num período.
 
 ### 16.5 Seleção
-- [ ] Store com inscrição já eleita → deseleciona automaticamente a seleção anterior + exclui frequências/avaliações.
-- [ ] Bloqueio quando aluno já selecionado em outra turma do período aberto.
-- [ ] Membro Comissão só pode selecionar no próprio departamento (senão 403).
-- [ ] Frequências criadas para os meses ativos (3-6 ou 8-11).
-- [ ] Registro de curso repopulado do Replicado para o aluno+período.
-- [ ] `selectUnenrolled` guardas: já inscrito na turma; já selecionado em outra; sem histórico escolar.
-- [ ] Preterir (destroy) bloqueado com frequência registrada; exclui seleção+frequências caso contrário.
+- [ ] Eleição cria **Aguardando Confirmação** (`Selecionado`) **sem frequências**.
+- [ ] Confirmação do aluno dono autenticado → `Ativo` + frequências criadas.
+- [ ] Recusa → `Recusado`, libera vaga e aluno para outra disciplina.
+- [ ] Proibida re-seleção destrutiva por cima de monitoria ativa; reelegibilidade de desligado gera **novo registro**.
+- [ ] Unicidade estrita: máx. 1 monitoria vigente por aluno/semestre e por turma.
+- [ ] Bloqueio quando aluno já tem monitoria vigente em outra turma.
+- [ ] Membro Comissão só seleciona no próprio departamento; Presidente seleciona em todos.
+- [ ] `requested_number`/`priority` informativos, com alerta visual ao exceder.
+- [ ] Limite de inscrições por `coddis` validado no `store`; histórico obrigatório.
+- [ ] `selectUnenrolled` marca `selecionado_sem_inscricao=true` com autor/motivo e gera vínculo visível na frequência.
+- [ ] Preterir só em `Selecionado`, com modal; após `Ativo`, só Desligar.
+- [ ] Remanejamento via Preterir/Desligar + Nova Eleição.
+- [ ] Auditoria de seleção/confirmação/recusa/preterição/desligamento.
 
 ### 16.6 Frequência
-- [ ] Criação na seleção (meses ativos).
-- [ ] Alternância apenas quando a seleção é `Ativo`.
-- [ ] Janela de mês: bloqueada antes do dia 20 do mês atual e para meses futuros.
-- [ ] `show` acessível via URL assinada válida; instrutor autenticado da turma + tutor pertence à turma.
+- [ ] Criação **na confirmação** da monitoria (meses ativos).
+- [ ] `PATCH` idempotente recebendo `registered` explícito (sem inversão cega).
+- [ ] Bloqueio quando a seleção não é `Ativo`.
+- [ ] Janela de mês: bloqueada antes do dia 20 e para meses futuros; valida ano/semestre.
+- [ ] Todos os docentes atuais da turma e a Secretaria podem registrar/retificar, com auditoria.
+- [ ] `show` acessível via URL assinada válida; docente autenticado da turma + tutor pertence à turma.
 
 ### 16.7 Monitores
 - [ ] Revoke exige Secretaria/Admin + `Ativo`; exclui frequências futuras não registradas; define Desligado + motdes + dtafimvin.
 - [ ] Alternância voluntário/não voluntário apenas quando `Ativo`.
 
-### 16.8 Atestados
-- [ ] `make` renderiza template concluído vs em andamento conforme sitatl; propriedade verificada.
+### 16.8 Atestado de Monitoria
+- [ ] Terminologia única "Atestado de Monitoria" e botão "Solicitar Atestado" (`POST`).
+- [ ] Vínculo em Andamento só para `Ativo`; Conclusão só para `Concluido` com frequência mínima.
+- [ ] `Desligado`, `Recusado` e `Aguardando Confirmação` não emitem atestado, com motivo claro.
+- [ ] Protocolo de solicitação registrado; falha explícita se `CERTIFICATE_SECRETARIA_EMAIL` vazio.
+- [ ] Nome/cargo da coordenação configurável; escape LaTeX; assinatura no USP ASSINA.
+- [ ] Propriedade verificada; `GET` de emissão migra para `POST`.
 
 ### 16.9 Avaliações
 - [ ] Autoavaliação create/store via link assinado (hash sobre JSON da seleção) vs dono autenticado; período deve estar na janela de avaliação.
@@ -701,9 +1031,12 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 ### 16.10 E-mails
 - [ ] Trigger exige modelo ativo Manual por classe de e-mail (senão aviso).
 - [ ] Trigger de seleção envia e-mail ao instrutor + todos os alunos selecionados.
-- [ ] Trigger de frequência envia e-mail ao instrutor com link assinado; e-mail cancelado se monitor não `Ativo`.
+- [ ] Trigger de frequência envia e-mail a **todos os docentes da turma** com link assinado; e-mail cancelado se monitor não `Ativo`.
 - [ ] Triggers de autoavaliação/avaliação de docente apenas para seleções sem avaliação.
 - [ ] Validação de mês para registros de frequência (meses permitidos, clamp nos limites).
+- [ ] Todos os mailables em fila, com isolamento por destinatário e histórico (caixa de saída).
+- [ ] Reenvio apenas de falhas, sem duplicar envios bem-sucedidos.
+- [ ] Links assinados temporários; link de avaliação invalidado após submissão única.
 
 ### 16.11 Modelos de E-mail
 - [ ] Nome duplicado rejeitado (store e update excluindo a si mesmo).
@@ -718,10 +1051,13 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 
 ### 16.13 Relatórios
 - [ ] `make` exige permissão; executa o script de gráficos e retorna PDF.
-- [ ] `external` exige token correto + ano + periodo; retorna PDF em base64; token/parâmetros errados → status false + mensagem.
+- [ ] `external` exige token correto + ano + periodo; retorna PDF em base64. **No sucesso, `status: true`**; token/parâmetros errados → `status: false` + mensagem.
+- [ ] `Authorization: Bearer` aceito; query string em transição.
+- [ ] `ano`/`periodo` com validação estrita; cache de PDF por semestre com lock.
 
 ### 16.14 Importação do Banco Antigo
-- [ ] Somente Admin; despacha job; linhas inválidas registradas como erros; linhas de dados importadas criam a cadeia completa de registros (instrutor, aluno, período, turma, solicitação, inscrição, seleção=Concluido, frequências, avaliações opcionais).
+- [ ] Fluxo web **descontinuado** (`DEC-09`): rota/tela/job removidos.
+- [ ] Eventual importação histórica só por script de linha de comando, com backup e validação.
 
 ### 16.15 Comandos
 - [ ] `report:compare-classes` em table/json/csv; comportamentos das opções; falhas de validação de ambiente.
@@ -729,8 +1065,19 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 
 ### 16.16 Agendamento
 - [ ] E-mails por cada tipo de frequência (Única/Mensal/Inicio/Final da avaliação).
-- [ ] Fechamento automático: em finished_at 23:59 transforma `Ativo` → `Concluido`.
+- [ ] Ajuste do dia 31 para o último dia válido do mês.
+- [ ] Fechamento automático: na data final 23:59 transforma `Ativo` → `Concluido`.
+- [ ] Serviço `scheduler` dedicado com trava contra execução duplicada.
+- [ ] Catch-up: reinício no horário final conclui períodos vencidos na volta.
+- [ ] Alerta quando o agendador diário não executa.
+
+### 16.17 Verificação automática (`DEC-21`)
+
+- [ ] Subconjunto crítico (fechamento de semestre, avisos de frequência, importação de turmas) rodando com **fila e agendador reais**, sem `skip` em fluxos P0.
+- [ ] Larastan/PHPStan no CI com baseline, impedindo novos erros 500 por nulos.
+- [ ] Factories preenchidas e verificação automática básica de acessibilidade nas telas principais.
+- [ ] Testes de regressão para troca de docente na turma, eleito sem inscrição visível na frequência, bloqueio entre departamentos, preservação de estado após 403 e falha do Replicado.
 
 ---
 
-*Fim do documento. Gerado a partir da análise direta do código-fonte em 2026-08-21.*
+*Fim do documento. Atualizado em 2026-11-28 conforme o Consolidado Oficial de Decisões (`DEC-01` a `DEC-25`, `DEC-07B`, `DEC-12B`, `TEC-01` a `TEC-14`). A análise original do código-fonte é de 2026-08-21.*
