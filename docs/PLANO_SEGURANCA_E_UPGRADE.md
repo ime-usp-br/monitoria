@@ -505,8 +505,7 @@ Pontos fortes:
 | Lacuna | Impacto no upgrade |
 |---|---|
 | **Sem métrica de cobertura** (não há Xdebug/PCOV) | Não é possível afirmar qual percentual de `app/` está coberto; adicionar driver e gate de cobertura |
-| **E2E com 41 testes para 244 cenários planejados (+10 de UI legada)** | `e2e/coverage.yaml` tem 244 cenários planejados; os 10 cenários `CEN-UI-LEGACY-*` estão `implemented`; a cobertura real ainda é ~16% |
-| **Testes dependentes de data** | `FrequencyScenarioTest` pula testes conforme o dia do mês; a suíte não roda 100% em qualquer data |
+| **Testes dependentes de data** | `FrequencyScenarioTest` pula testes conforme o dia do mês; a suíte não roda 100% em qualquer data. No estado atual restam 2 skips de data na suíte Playwright (`CEN-FREQUENCY-008/009`); eliminá-los depende de relógio congelado/seed determinístico, junto com fila/agendador reais nos P0 (`DEC-21`) |
 | **Sem testes de frontend/JS** | O upgrade de axios/postcss/webpack pode quebrar interações e não será detectado |
 | **Sem teste com Replicado real** | Os testes usam `ReplicadoStubs`/fixtures; o upgrade de `uspdev/replicado`, PHP 8 e `pdo_dblib` pode quebrar SQL/Sybase sem ser detectado |
 | **Sem teste com MariaDB 11.8** | Não aplicável no momento: o MariaDB 10.5 é mantido por decisão; o E2E usa a mesma linha 10.5 da produção |

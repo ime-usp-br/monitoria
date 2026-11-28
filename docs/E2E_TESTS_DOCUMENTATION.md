@@ -61,7 +61,7 @@ Esta documentação define como os testes E2E de navegador do Sistema de Monitor
 
 - Substituir os testes PHPUnit existentes (`tests/Unit` e `tests/Feature`).
 - Testar regras que não têm superfície de navegador (jobs, commands, Kernel, models do Replicado) exclusivamente pelo browser. Esses cenários continuam em PHPUnit/console, mas entram na matriz de rastreabilidade e no mesmo pipeline.
-- Testes de carga, performance, acessibilidade ou segurança.
+- Testes de carga, performance ou auditoria profunda de acessibilidade/segurança. A verificação automática **básica** de acessibilidade das telas principais é exigida pela `DEC-21`/`DEC-22` e entra na Fase 2; testes de carga/performance e auditorias completas de acessibilidade/segurança permanecem fora do escopo E2E.
 - Uso de credenciais, banco ou serviços reais de produção.
 
 ### 1.3 Princípios
@@ -269,7 +269,7 @@ O serviço `seed` é o único responsável pelo schema: ele valida `APP_ENV=test
 | `REPLICADO_CODUNDCLG` | `45` | Unidade IME nas fixtures. |
 | `REPLICADO_PATHLOG` | `storage/logs/replicado.log` | Gravável no volume. |
 | `UNIDADE` | `IME` | Usado na importação de turmas. |
-| `IS_SUPERVISOR_CONFIG` | `false` | Jobs síncronos por padrão. |
+| `IS_SUPERVISOR_CONFIG` | `false` | Comportamento atual: jobs síncronos quando `false`. Alvo Fase 2 (`DEC-18`): importação de turmas **sempre em fila**, sem depender da flag. |
 | `LOG_AS_ADMINISTRATOR` | codpes do admin ou vazio | Evitar comportamento inesperado em outros usuários. |
 | `E2E_MODE` | `true` | Habilita `e2e:seed`/`e2e:reset`; nunca em produção. |
 | `TZ` | `America/Sao_Paulo` | Datas e prazos. |
@@ -633,7 +633,7 @@ playwright==1.65.2
 
 - `pymysql` serve para leitura/asserts e preparação controlada de estados que não têm UI.
 - `pytest-timeout` evita testes pendurados.
-- Quando os testes de e-mail/PDF forem implementados, adicionar `requests` (Mailpit) e `pypdf` (validação de PDF).
+- A validação de e-mail usa a API HTTP do Mailpit (seção 12.1) e a de PDF usa o download do arquivo; `pypdf` é opcional para conferir o texto do PDF quando o cenário exigir.
 
 ### 9.2 Marcadores `pytest`
 
@@ -752,7 +752,7 @@ Todos os 244 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz 
 | `SCHOOLTERM` | 22 | 14 | 8 | Upload/download de edital e validações de datas; mutators/auxiliares no PHPUnit. |
 | `SELECTION` | 18 | 17 | 1 | Escopo por papel/departamento; repopulação de `Course` no PHPUnit. |
 | `REQUISITION` | 18 | 13 | 5 | Formulário, atividades, recomendações e bolsas; guardas de período no PHPUnit. |
-| `SCHOOLCLASS` | 16 | 14 | 2 | Import do Replicado (síncrono/fila) no PHPUnit. |
+| `SCHOOLCLASS` | 16 | 14 | 2 | Import do Replicado (síncrono/fila) no PHPUnit; alvo: sempre em fila com erro explícito e política aditiva de docentes (`DEC-18`). |
 | `ENROLLMENT` | 16 | 14 | 2 | Múltiplas turmas da mesma `coddis`; período divergente no PHPUnit. |
 | `EMAIL` | 16 | 15 | 1 | Disparos e Mailpit; cancelamento de mailable no PHPUnit. |
 | `SELFEVAL` | 15 | 14 | 1 | Janela de avaliação e links assinados; destroy stub no PHPUnit. |
@@ -835,7 +835,7 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 - **Faker e identidade local:** o `senhaunica-faker` devolve nome/e-mail aleatórios no callback OAuth e o `senhaunica-socialite` regrava o usuário local. O helper `e2e/support/auth.py::restore_identity` restaura nome/e-mail do manifesto após o login; sem isso, a busca de usuários e a unicidade de e-mail ficariam não determinísticas. A alternativa seria fixar identidades no faker, o que exigiria trocar a imagem pinada.
 - **2 skips reais em `e2e/tests/test_frequencies.py`:** (a) `CEN-FREQUENCY-009` — a regra do dia 20 não é exercitável fora da janela corrente, então o teste Playwright é pulado quando não há mês passado/liberado; (b) `CEN-FREQUENCY-008` — o seed cria uma frequência para `min(12, mês_atual + 1)` e, em dezembro, não existe mês posterior dentro do 2º semestre. Nos dois casos o `pytest.skip` é explícito, a regra fica coberta pelo PHPUnit com relógio congelado e o skip **não mascara falha**. Reduzir esses skips a zero depende de congelamento de relógio/seed determinístico na Fase 2 (`DEC-21`).
 - **`CEN-FREQUENCY-007`:** usa seleção `Concluido` e frequência futura para provar o bloqueio por status; é non-ui porque a URL assinada de update precisa ser gerada pelo backend.
-- **`CEN-SELECTION-002`:** o texto do cenário cita Presidente/Vice de Comissão, mas o seeder **atual** não concede `Selecionar monitor` a esses papéis. O teste Playwright cobre Admin/Secretaria (comportamento real) e o PHPUnit registra a negação ao Docente. Na Fase 2, `DEC-11`/`DEC-16` concedem ao Presidente/Vice permissão efetiva de seleção e visão global em todos os departamentos, e o cenário deve ser atualizado para cobrir esse acesso.
+- **`CEN-SELECTION-002`:** o texto do cenário cita Secretaria/Admin/Presidente, mas o seeder **atual** não concede `Selecionar monitor` ao Presidente. O teste Playwright cobre Admin/Secretaria (comportamento real) e o PHPUnit registra a negação ao Docente. Na Fase 2, `DEC-11` concede ao **Presidente** permissão efetiva de seleção em todos os departamentos e `DEC-16` dá a Presidente/Vice visão global de inscritos/históricos. O **Vice-Presidente não seleciona**: ele apenas visualiza inscritos/históricos pelas telas próprias; o cenário de seleção deve ser atualizado para cobrir o Presidente, sem incluir o Vice.
 - **`CEN-EMAIL-012/014/015`:** o corpo do e-mail só contém a URL assinada porque o seed inclui `@isset($link)` no template. A asserção valida o link no Mailpit, não apenas o assunto.
 - **`CEN-REPORT-003/005/006`:** a geração LaTeX é real (LaraTeX + `create_graphs.py`). O endpoint externo **retorna `status: true` no sucesso** e `false` nos erros; aceita `Authorization: Bearer` e, na transição, token por query string (`DEC-15`). O teste deve validar esse contrato real e o PDF em base64.
 - **`CEN-OLDDB-*`:** a importação web legada foi **descontinuada** (`DEC-09`). Os testes atuais servem apenas como registro histórico e devem ser removidos da suíte ativa na Fase 2, junto com rota/tela/job. A matriz de rastreabilidade deve marcar o grupo como descontinuado.

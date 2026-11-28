@@ -24,16 +24,21 @@
 4. Rotacionar banco e Redis, atualizando a infraestrutura antes de reiniciar a aplicação.
 5. Rotacionar `SENHAUNICA_KEY`/`SENHAUNICA_SECRET` em conjunto com o cadastro no SenhaÚnica.
 6. Rotacionar `APP_KEY` por último, em janela de manutenção, ciente de que todos os usuários serão deslogados.
-7. **Limpar e reconstruir o cache de configuração** em cada container que lê segredos (`app` e `worker`):
+7. **Limpar e reconstruir o cache de configuração** em cada container que lê segredos (`app`, `worker` e `scheduler`):
    ```bash
    docker compose exec -T app php artisan config:clear
    docker compose exec -T app php artisan config:cache
    docker compose exec -T worker php artisan config:clear
    docker compose exec -T worker php artisan config:cache
+   docker compose exec -T scheduler php artisan config:clear
+   docker compose exec -T scheduler php artisan config:cache
    ```
    Sem esse passo, `config('...')` pode continuar servindo o valor antigo até o
-   próximo restart (`DIV-CTR-008`, `TEC-09`).
-8. Reiniciar `app`, `worker` e `web` e validar login, fila, e-mail e relatório externo.
+   próximo restart (`DIV-CTR-008`, `TEC-09`). Enquanto o serviço `scheduler` ainda
+   não existir no compose (alvo da Fase 2 — `DEC-07`), os dois comandos de
+   `scheduler` são ignorados.
+8. Reiniciar `app`, `worker`, `scheduler` (quando existir) e `web` e validar login,
+   fila, e-mail, agendamento e relatório externo.
 9. Registrar data, responsável e segredos rotacionados.
 
 > **Por que o cache importa:** o sistema não deve chamar `env()` fora de

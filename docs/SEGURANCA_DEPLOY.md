@@ -88,8 +88,9 @@ resposta a incidentes está em `docs/deploy/README.md` (seção 12.1).
 
 ## Rotação de segredos
 
-Atualize o valor no Portainer, reinicie `app` e `worker` e valide login, fila,
-e-mail, relatório externo e healthcheck. Consulte `docs/SEGREDOS_ROTACAO.md`.
+Atualize o valor no Portainer, reinicie `app`, `worker` e `scheduler` (quando o
+serviço dedicado da Fase 2 existir) e valide login, fila, e-mail, agendamento,
+relatório externo e healthcheck. Consulte `docs/SEGREDOS_ROTACAO.md`.
 
 ## Dependências e riscos residuais aceitos
 

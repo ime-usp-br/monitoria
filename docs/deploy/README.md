@@ -303,14 +303,20 @@ Regras e política oficial (`DEC-10`):
 ## 9. Rotação de segredos
 
 1. Atualizar o valor no Portainer (não no repositório).
-2. Reiniciar `app` e `worker` (e `web` se necessário).
+2. Reiniciar `app`, `worker` e `scheduler` (quando o serviço dedicado da Fase 2
+   existir), além de `web` se necessário.
 3. **Limpar/regenerar o cache de configuração** após a rotação:
    ```sh
    docker compose exec -T app php artisan config:clear
    docker compose exec -T app php artisan config:cache
+   docker compose exec -T worker php artisan config:clear
+   docker compose exec -T worker php artisan config:cache
+   docker compose exec -T scheduler php artisan config:clear
+   docker compose exec -T scheduler php artisan config:cache
    ```
    Sem isso, variáveis antigas podem continuar em uso (`DIV-CTR-008`, `TEC-09`).
-4. Validar login, fila, e-mail, relatório externo e healthcheck.
+   Enquanto o `scheduler` não existir no compose, os comandos a ele são ignorados.
+4. Validar login, fila, e-mail, agendamento, relatório externo e healthcheck.
 5. Registrar data, responsável e segredo rotacionado.
 
 `APP_KEY`: rotacionar invalida sessões/cookies e dados criptografados com a
@@ -356,7 +362,7 @@ Não trate a produção temporária como produção canônica.
 | Healthcheck falha | nginx sem `app` saudável ou porta errada | Conferir `WEB_PORT` e logs de `app`/`web`. |
 | NPM retorna 502 | alias/porta errados ou rede `web` ausente | Conferir alias `monitoria-<env>-web` e `docker network inspect web`. |
 | Permissão em `storage` | volume com dono incorreto | Conferir o volume `app-storage`; o container roda como `www-data`. |
-| Configuração antiga após trocar variável | cache de config do Laravel | Reiniciar `app` (com `WARM_CACHE=true` o cache é regerado). |
+| Configuração antiga após trocar variável | cache de config do Laravel | Reiniciar `app`, `worker` e `scheduler` (com `WARM_CACHE=true` o cache é regerado). |
 | Worker não processa | fila/DB ou worker parado | `docker compose logs worker`; validar `QUEUE_CONNECTION`. |
 | Agendador não executou | `scheduler` parado ou sem trava | Conferir logs do `scheduler`, `schedule:list` e alerta de ausência diária (`DEC-20`). |
 
@@ -366,7 +372,8 @@ Não trate a produção temporária como produção canônica.
 
 1. `docker compose exec -T app getent hosts "$DB_HOST"` e `make db-check`.
 2. Conferir firewall, DNS e disponibilidade do MariaDB com a infraestrutura.
-3. Se o banco voltou, reiniciar `app` e `worker`; validar `/up`.
+3. Se o banco voltou, reiniciar `app`, `worker` e `scheduler` (quando existir);
+   validar `/up` e o agendamento.
 4. Se houver corrupção/perda, acionar restore do backup mais recente e validar
    a aplicação antes de reabrir.
 

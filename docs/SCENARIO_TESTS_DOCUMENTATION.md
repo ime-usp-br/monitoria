@@ -50,7 +50,7 @@ Esta documentação define a suíte completa de testes baseados em cenários, de
 
 Para todos os cenários, assumir disponíveis:
 
-1. **Papéis (RolesAndPermissionsSeeder):** `Administrador`, `Secretaria`, `Docente`, `Aluno`, `Presidente de Comissão`, `Vice Presidente de Comissão`, `Membro Comissão` com as permissões da [Seção 15 da documentação técnica](#matriz-de-autorização). O papel legado `Monitor` **não existe** mais (`DEC-11`).
+1. **Papéis (RolesAndPermissionsSeeder):** `Administrador`, `Secretaria`, `Docente`, `Aluno`, `Presidente de Comissão`, `Vice Presidente de Comissão`, `Membro Comissão` com as permissões da [Seção 15 da documentação técnica](#matriz-de-autorização). O papel legado `Monitor` **não existe** no desenho normativo (`DEC-11`; remoção física do seeder/policies na Fase 2).
 2. **Atividades padrão:** `Atendimento a alunos`, `Correção de listas de exercícios`, `Fiscalização de provas`.
 3. **Departamentos (Replicado):** ao menos MAC, MAP, MAE, MAT com `codset`, `nomabvset`, `nomset`, `sglund`, `nomund`.
 4. **Período letivo padrão:** `year=2026`, `period="1° Semestre"`, `status="Em Andamento"` (`DEC-07B`), `max_enrollments=5`, janelas de datas coerentes:
@@ -71,6 +71,8 @@ Para todos os cenários, assumir disponíveis:
 - Análise estática com **Larastan/PHPStan** no CI com *baseline*: não trava pelo legado, mas impede novos erros 500 por nulos.
 - *Factories* preenchidas e verificação automática básica de **acessibilidade** nas telas principais.
 - Testes de regressão obrigatórios: troca de docente na turma, eleito sem inscrição visível na frequência, bloqueio entre departamentos, preservação de estado após 403 e falha do Replicado.
+- Listagens grandes (inscritos, monitores, turmas, frequências, atestados, usuários e docentes) devem ser verificadas com **paginação no servidor sempre combinada com busca/filtros no servidor**, localizando registros de todas as páginas (`DEC-18`).
+- Os fluxos principais devem observar idioma único `pt-BR`, limites de formulário visíveis/unificados, feedback de sucesso/erro por campo e **WCAG 2.1/2.2 AA** no tema atual (`DEC-22`, `TEC-11`).
 
 ---
 
@@ -243,6 +245,9 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** o endpoint `schoolclasses.store` como usuário com `criar turma`
 - **Quando** enviados payloads inválidos (campos obrigatórios ausentes: `coddis`, `nomdis`, `tiptur`; `codtur` não numérico; `dtainitur`/`dtafimtur` fora de `d/m/Y` ou com início após fim; `horarios.*.diasmnocp` fora de `seg,ter,qua,qui,sex,sab,dom`; `horent`/`horsai` fora de `H:i` ou invertidos; `instrutores.*.codpes` não numérico)
 - **Então** cada caso retorna erros de validação correspondentes
+- **Dado** um `Docente` tentando criar turma com `department_id` de outro departamento
+- **Quando** ele envia `schoolclasses.store`
+- **Então** a operação é negada (Docente só cria turma no próprio departamento — `DEC-11`)
 
 ### CEN-SCHOOLCLASS-005 — Update desanexa e reanexa instrutores e horários (Secretaria/Admin)
 - **Dado** uma turma com instrutores e horários existentes
@@ -404,6 +409,10 @@ Para todos os cenários, assumir disponíveis:
 - **Então** uma `Requisition` é criada com `instructor_id` correspondente ao instrutor do usuário autenticado
 - **E** `requested_number` e `priority` são persistidos conforme enviado
 - **E** `comments` é persistido se informado
+- **E** o `store` revalida o vínculo docente com a turma e a janela de solicitação aberta (`TEC-03`), não apenas o `create`
+- **Dado** um `Docente` que não é instrutor da turma (ou fora da janela)
+- **Quando** ele envia `requisitions.store`
+- **Então** a operação é negada
 
 ### CEN-REQUISITION-009 — Store anexa atividades padrão
 - **Dado** o envio de `activities` com as atividades `Atendimento a alunos` e `Correção de listas de exercícios`
@@ -477,6 +486,7 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um `codpes` de aluno válido no Replicado
 - **Quando** o endpoint consulta `Student::getFromReplicadoByCodpes`
 - **Então** a resposta JSON contém os dados do aluno
+- **E** não expõe telefone pessoal nem a consulta de sexo (`sexpes`), mantendo apenas o e-mail institucional quando necessário (`DEC-16`)
 
 ### CEN-STUDENT-002 — Busca JSON por codpes inexistente retorna vazio [N/D]
 - **Dado** um `codpes` não encontrado no Replicado
@@ -587,6 +597,10 @@ Para todos os cenários, assumir disponíveis:
 - **Então** uma `Enrollment` é criada para T1, T2 e T3
 - **E** `student_id` é o aluno do usuário autenticado
 - **E** as bolsas são anexadas a cada inscrição criada
+- **E** o `store` revalida o limite por `coddis` e a existência do histórico escolar, não apenas o `create` (`TEC-03`)
+- **Dado** um aluno sem `SchoolRecord` no período
+- **Quando** ele envia `enrollments.store`
+- **Então** a operação é negada
 
 ### CEN-ENROLLMENT-009 — Store persiste preferências e observações
 - **Dado** um `Aluno` autenticado no período de inscrições
@@ -642,11 +656,12 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele acessa `selections.index` com período vigente
 - **Então** o acesso é negado
 
-### CEN-SELECTION-002 — Index da Secretaria/Admin/Presidente/Vice lista solicitações de todas as turmas do período vigente
+### CEN-SELECTION-002 — Index da Secretaria/Admin/Presidente lista solicitações de todas as turmas do período vigente
 - **Dado** solicitações de turmas em múltiplos departamentos no período vigente
-- **Quando** `Secretaria`, `Administrador`, `Presidente` ou `Vice-Presidente` acessa `selections.index`
+- **Quando** `Secretaria`, `Administrador` ou `Presidente` acessa `selections.index`
 - **Então** todas as solicitações das turmas do período vigente são listadas
 - **E** a listagem é ordenada por departamento
+- **E** o `Vice-Presidente` **não** acessa `selections.index` (não possui `Selecionar monitor`), embora visualize inscritos/históricos de todos os departamentos pelas telas próprias (`DEC-11`, `DEC-16`); apenas o Presidente seleciona em todos os departamentos
 
 ### CEN-SELECTION-003 — Index do Membro Comissão lista apenas o próprio departamento
 - **Dado** solicitações nos departamentos MAC (do membro) e MAT
@@ -693,9 +708,13 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** a eleição de um aluno no período 2026/1° Semestre
 - **Quando** `selections.store` é executado
 - **Então** a seleção fica `Selecionado` e **não** existem frequências
-- **Quando** o aluno confirma a vaga
-- **Então** `sitatl="Ativo"` e `Frequency::createFromSelection` cria as frequências 3, 4, 5, 6 (`registered=false`)
+- **Quando** o aluno dono autenticado confirma a vaga (`POST selections.confirmStore`, ou link assinado válido)
+- **Então** `sitatl="Ativo"`, `confirmed_at` é gravado e `Frequency::createFromSelection` cria as frequências 3, 4, 5, 6 (`registered=false`)
 - **E** o mesmo vale para o 2º semestre (meses 8, 9, 10, 11)
+- **E** a Secretaria também pode confirmar em nome do aluno, com registro na trilha de auditoria
+- **Quando** o aluno dono recusa a vaga (`POST selections.decline`)
+- **Então** `sitatl="Recusado"`, `declined_at` é gravado, a vaga da turma e o aluno ficam livres para nova eleição
+- **E** confirmação/recusa por aluno diferente do dono ou por link assinado inválido é bloqueada
 
 ### CEN-SELECTION-010 — Store usa firstOrCreate
 - **Dado** a chamada a `selections.store` para uma inscrição sem seleção prévia
@@ -793,7 +812,8 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** um usuário autorizado (URL assinada, docente atual da turma ou Secretaria) envia `PATCH frequencies/{frequency}` com `registered=true` (ou `false`)
 - **Então** `registered` assume exatamente o valor desejado
 - **E** envios repetidos com o mesmo valor não invertem o estado
-- **E** a retificação é registrada na trilha de auditoria
+- **E** a frequência valida o **ano/semestre** da monitoria (março–junho no 1º; agosto–novembro no 2º), rejeitando período divergente
+- **E** a retificação retroativa de mês passado é permitida enquanto o semestre estiver **Em Andamento** e a monitoria `Ativo`, com registro na trilha de auditoria (`DEC-07`)
 
 ### CEN-FREQUENCY-007 — Update bloqueado quando seleção não é Ativo
 - **Dado** uma frequência cuja seleção possui `sitatl != "Ativo"` (ex.: `Desligado` ou `Concluido`)
@@ -923,9 +943,10 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o usuário autorizado solicita o **Atestado de Monitoria** (botão "Solicitar Atestado", via `POST`)
 - **Então** o template LaTeX de conclusão é renderizado
 - **E** o arquivo `atestado.pdf` é baixado
+- **E** o **protocolo de solicitação** registra autor, data/hora, semestre de referência e a confirmação real de entrega do e-mail à Secretaria com o PDF anexado
 - **Dado** uma seleção `Concluido` com **zero presenças registradas**
 - **Então** a emissão automática é bloqueada com mensagem clara
-- **E** a falha é explícita se `CERTIFICATE_SECRETARIA_EMAIL` não estiver configurado
+- **E** a falha é explícita se `CERTIFICATE_SECRETARIA_EMAIL` não estiver configurado (nunca falso sucesso)
 - **[Alvo Fase 2 — DEC-02 / TEC-05 / TEC-10]:** o código atual ainda usa `GET certificates/make` e não exige frequência mínima; o cenário passa a valer após a Fase 2.
 
 ### CEN-CERTIFICATE-007 — Atestado de Vínculo em Andamento para Ativo (`DEC-02`)
@@ -1122,10 +1143,11 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `mailtemplates.store` é chamado com `name="Template A"`
 - **Então** a validação falha (nome duplicado rejeitado)
 
-### CEN-MAILTEMPLATE-004 — Validação de campos do template
+### CEN-MAILTEMPLATE-004 — Validação de campos e placeholders do template
 - **Dado** o endpoint `mailtemplates.store` com permissão
 - **Quando** enviados payloads com `name` ausente, `subject` > 256, `body` > 8192, ou `sending_date`/`sending_hour` ausentes para frequência diferente de `Manual`
 - **Então** a validação falha nos casos correspondentes
+- **E** um `body` contendo variável/`placeholder` fora do catálogo oficial daquela `mail_class` é rejeitado no salvamento (`DEC-13`)
 
 ### CEN-MAILTEMPLATE-005 — Update rejeita nome duplicado excluindo a si mesmo
 - **Dado** o template A com `name="Template A"` e o template B com `name="Template B"`
@@ -1234,7 +1256,8 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `emails.triggerSelections` é chamado com turmas selecionadas
 - **Então** para cada turma: um e-mail é enviado para o instrutor
 - **E** um e-mail é enviado para cada aluno `Ativo` da turma
-- **E** cada envio é registrado na **caixa de saída** com destinatário, tipo, data/hora e status (`DEC-13`)
+- **E** cada envio é registrado na **caixa de saída** com destinatário, tipo, data/hora e status (`Enviado`/`Erro`) (`DEC-13`)
+- **E** a falha de um destinatário não interrompe o lote, e a Secretaria consegue reenviar **apenas os que falharam**, sem duplicar envios bem-sucedidos
 
 ### CEN-EMAIL-011 — triggerAttendanceRecords exige modelo ativo Manual
 - **Dado** que não existe modelo ativo Manual para `NotifyInstructorAboutAttendanceRecord`
@@ -1322,6 +1345,12 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um usuário cujo vínculo de aluno foi removido
 - **Quando** ele é salvo
 - **Então** o papel `Aluno` é removido (sincronização idempotente)
+- **Dado** o Replicado indisponível ou com erro de conexão
+- **Quando** o usuário é salvo
+- **Então** os papéis existentes são **mantidos** (erro/indisponibilidade não revoga `Aluno`/`Docente`) e a ação que exige consulta inédita exibe aviso amigável (`DEC-12`)
+- **Dado** uma pessoa com **nome social** no Replicado, ou cujo nome mudou
+- **Quando** os dados são sincronizados
+- **Então** o nome social tem prioridade de exibição e o registro existente é atualizado pelo `codpes` único, sem duplicar a pessoa (`DEC-12`)
 
 ### CEN-USER-009 — LOG_AS_ADMINISTRATOR concede e revoga Administrador automaticamente
 - **Dado** a variável de ambiente `LOG_AS_ADMINISTRATOR` contendo o `codpes` do usuário
@@ -1364,6 +1393,7 @@ Para todos os cenários, assumir disponíveis:
 - **E** o arquivo `relatorio.pdf` é baixado
 - **E** o PDF fica em cache por semestre com lock; sem alterações, nova geração entrega o cache (`DEC-15`)
 - **E** nomes de gráficos não colidem entre semestres e `create_graphs.py` não quebra com `courses` vazio (`TEC-10`)
+- **E** o relatório interno em PDF mantém nomes e cursos, mas **não** expõe e-mails na listagem impressa (`DEC-16`)
 
 ### CEN-REPORT-004 — Make sem permissão é negado
 - **Dado** um usuário sem `gerar relatorio`
@@ -1485,6 +1515,7 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um `MailTemplate` ativo com `sending_frequency="Mensal"`
 - **Quando** o agendamento `monthlyOn(sending_date, sending_hour)` atingir a data
 - **Então** o e-mail é disparado mensalmente
+- **E** quando `sending_date=31` em um mês de 30 dias (ou fevereiro), o disparo ocorre no último dia válido do mês (`DEC-13`)
 
 ### CEN-KERNEL-003 — Início do período de avaliação [AGENDADO]
 - **Dado** um `MailTemplate` ativo com `sending_frequency="Inicio do período de avaliação"` e um período com `start_date_evaluations >= now - sending_date`
