@@ -135,7 +135,7 @@ responsabilidade da infraestrutura de cada ambiente.
 | `SENHAUNICA_CALLBACK_ID` | sim para login USP | |
 | `SENHAUNICA_DEV` | não | `no` em homolog/prod. |
 | `REPLICADO_*` | sim para integração | Sybase externo; não é o banco do projeto. |
-| `CERTIFICATE_SECRETARIA_EMAIL` | sim para certificados | Não é segredo. |
+| `CERTIFICATE_SECRETARIA_EMAIL` | sim para atestados | Destino do pedido de atestado; não é segredo. |
 | `EXTERNAL_REPORT_TOKEN` | sim para relatório externo | **Segredo**. |
 | `SENTRY_LARAVEL_DSN` / `SENTRY_ENVIRONMENT` | não | Observabilidade; DSN é segredo. |
 | `BACKUP_DIR` | não | `storage/backups` no container. |
@@ -248,7 +248,9 @@ docker compose exec -T web sh /usr/local/bin/healthcheck.sh
 
 O endpoint real é `/up` (Laravel). O healthcheck do compose consulta
 `http://127.0.0.1:${WEB_PORT}/up` dentro do nginx; isso valida nginx + php-fpm +
-aplicação.
+aplicação. Além do `/up` leve, a operação deve oferecer uma **verificação interna
+de saúde** para banco, fila e armazenamento, usada no diagnóstico rápido
+(`DEC-20`).
 
 Smoke test mínimo após deploy:
 
@@ -276,12 +278,13 @@ Regras e política oficial (`DEC-10`):
 
 - **Escopo do backup diário automatizado:** **banco de dados + volume de
   arquivos `storage/app`** (históricos escolares em PDF e editais) **+ cópia
-  segura do `.env`**, com proteção de acesso/criptografia.
+  segura das variáveis de ambiente (equivalente ao `.env` do Portainer)**,
+  com proteção de acesso/criptografia.
 - **Cópia fora do servidor:** o pacote deve ser depositado em storage/servidor
   secundário do IME, nunca apenas no servidor principal.
 - O script atual de banco (`scripts/backup-db.sh`) lê `DB_*`/`DATABASE_URL`, usa
   senha por `MYSQL_PWD`/`PGPASSWORD`, compacta (`.sql.gz`) e gera checksum
-  `.sha256`. A expansão para arquivos e `.env` é alvo da Fase 2.
+  `.sha256`. A expansão para arquivos e variáveis de ambiente é alvo da Fase 2.
 - Retenção por `BACKUP_RETENTION_DAYS` (padrão 14).
 - O restore exige confirmação; em produção exige também `--confirm-prod`; não
   apaga o backup.
@@ -294,8 +297,8 @@ Regras e política oficial (`DEC-10`):
   substitui.
 
 > **[Alvo Fase 2 — DEC-10]:** ampliar o script/rotina para incluir `storage/app`
-> e `.env`, automatizar o envio para fora do servidor e registrar a evidência do
-> ensaio semestral de restauração.
+> e as variáveis de ambiente, automatizar o envio para fora do servidor e
+> registrar a evidência do ensaio semestral de restauração.
 
 ## 9. Rotação de segredos
 
@@ -410,7 +413,8 @@ Não trate a produção temporária como produção canônica.
 - Banco, usuário, permissões e backup central na infraestrutura.
 - Monitoramento leve e alertas automáticos (`DEC-20`): erros 500, `failed_jobs` e
   ausência de execução do agendador, via Sentry/GlitchTip (`send_default_pii =
-  false`) ou e-mail técnico; `/up` como probe; logs com rotação de 30 a 90 dias.
+  false`) ou e-mail técnico; `/up` como probe; logs com rotação de 30 a 90 dias,
+  identificador de correlação por requisição e sem dados pessoais sensíveis.
 - Autorização e execução do cutover de produção.
 
 ## 14. Não identificado no repositório
@@ -421,8 +425,9 @@ Não trate a produção temporária como produção canônica.
 - Responsáveis e janela de cutover.
 
 **Já definido (`DEC-10`):** RTO de 4 a 8 horas e RPO de até 24 horas para a
-operação em servidor único, com backup diário de banco + `storage/app` + `.env`
-copiado fora do servidor e ensaio semestral de restauração.
+operação em servidor único, com backup diário de banco + `storage/app` + variáveis
+de ambiente (equivalente ao `.env` do Portainer) copiado fora do servidor e
+ensaio semestral de restauração.
 
 Substitua esses itens pelas informações fornecidas pela infraestrutura antes
 do deploy.

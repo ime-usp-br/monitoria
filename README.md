@@ -61,8 +61,8 @@ make backup-db            # backup do banco externo do ambiente atual
 
 **Backup e continuidade (`DEC-10`):** o backup diário automatizado deve cobrir
 **banco de dados + `storage/app` (históricos escolares em PDF e editais) + uma
-cópia segura do `.env`**, com proteção de acesso/criptografia e depósito **fora
-do servidor principal**. A meta operacional é **RTO de 4 a 8 horas** e **RPO de
+cópia segura das variáveis de ambiente (equivalente ao `.env` do Portainer)**,
+com proteção de acesso/criptografia e depósito **fora do servidor principal**. A meta operacional é **RTO de 4 a 8 horas** e **RPO de
 até 24 horas**, com **um ensaio de restauração por semestre** em homologação,
 validando a volta do banco e a abertura dos PDFs.
 
@@ -177,7 +177,7 @@ Compare os professores das turmas entre o banco local e o sistema Replicado:
 
 **Opções:**
 - `--format=table|json|csv` - Formato de saída (padrão: table)
-- `--schoolterm=ID` - ID do período letivo específico (padrão: período aberto)
+- `--schoolterm=ID` - ID do período letivo específico (padrão: período Em Andamento, senão o mais recente)
 - `--output=caminho` - Salvar relatório em arquivo
 - `--detailed` - Mostrar diferenças detalhadas
 - `--only-instructor-diffs` - Mostrar apenas diferenças de professores
@@ -206,7 +206,7 @@ Sincronize os professores das turmas entre o banco local e o sistema Replicado d
 
 **Opções:**
 - `--dry-run` - Visualizar mudanças sem aplicá-las (retorna JSON para frontend)
-- `--schoolterm=ID` - ID do período letivo específico (padrão: período aberto)
+- `--schoolterm=ID` - ID do período letivo específico (padrão: período Em Andamento, senão o mais recente)
 - `--class=ID` - Sincronizar apenas uma turma específica
 
 **Exemplos:**
@@ -214,7 +214,7 @@ Sincronize os professores das turmas entre o banco local e o sistema Replicado d
 # Visualizar mudanças antes de aplicar (modo dry-run)
 php artisan sync:class-instructors --dry-run
 
-# Aplicar sincronização no período aberto
+# Aplicar sincronização no período Em Andamento (ou no mais recente)
 php artisan sync:class-instructors
 
 # Sincronizar período específico

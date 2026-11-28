@@ -61,6 +61,7 @@ docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.21.2 \
 ## Estado atual
 
 - `.env` local está no `.gitignore` e não é versionado; no deploy não existe `.env` no servidor.
+- Higiene local (`TEC-01`): não manter dumps SQL temporários dentro do diretório do projeto após auditorias; `.env` e diretórios de runtime devem ter permissões restritas (`0600`/`0640`).
 - As variáveis e segredos de cada ambiente ficam no Portainer.
 - gitleaks não encontrou segredos no histórico completo.
 - Nenhum segredo real foi rotacionado automaticamente por este repositório; a execução exige acesso aos ambientes e janela de manutenção.

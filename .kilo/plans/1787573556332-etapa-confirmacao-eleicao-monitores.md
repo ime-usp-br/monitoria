@@ -1,5 +1,11 @@
 # Etapa de confirmação na eleição de monitores
 
+> **Nota de conformidade (auditoria 2026-11-28):** este plano foi escrito antes do
+> Consolidado Oficial de Decisões. Onde houver conflito, prevalecem `DEC-03` e
+> `TEC-02`: é **proibida** a limpeza/re-seleção destrutiva da seleção anterior, e
+> "Preterir" só se aplica a *Aguardando Confirmação/Selecionado*. A descrição de
+> comportamento antigo neste arquivo é mantida apenas como registro histórico.
+
 ## Contexto
 
 Hoje, ao eleger um monitor (`SelectionController@store`/`@selectUnenrolled`), a seleção já nasce com `sitatl = "Ativo"` e as frequências mensais são criadas na hora. Muitos monitores abandonam a bolsa sem comunicar. A professora quer uma etapa intermediária:
@@ -16,7 +22,7 @@ Hoje, ao eleger um monitor (`SelectionController@store`/`@selectUnenrolled`), a 
 - "Monitor efetivo" = `Ativo` ou `Concluido`. Todos os filtros que hoje usam `sitatl != "Desligado"` para contagem/listagem de monitores devem mudar para `whereIn(['Ativo','Concluido'])`, exceto telas da comissão que devem continuar exibindo pendentes/recusados com seu status.
 - Confirmação: link **assinado** (padrão já usado em autoavaliação/avaliação) + login SenhaÚnica conferindo `student.codpes == Auth::user()->codpes`.
 - Prazo: constante `Selection::CONFIRMATION_DEADLINE_DAYS = 3`, contado de `confirm_sent_at` (gravado no disparo em lote). Sem cancelamento automático.
-- Recusa: `sitatl = "Recusado"` + `declined_at`. Aluno e vaga ficam **livres** para nova eleição (os guards `hasSelectionInOpenSchoolTerm`/`hasOtherSelectionInOpenSchoolTerm` passam a excluir `Recusado`). A comissão vê quem recusou e pode "Preterir" para remover.
+- Recusa: `sitatl = "Recusado"` + `declined_at`. Aluno e vaga ficam **livres** para nova eleição (os guards `hasSelectionInOpenSchoolTerm`/`hasOtherSelectionInOpenSchoolTerm` passam a excluir `Recusado`). A comissão vê quem recusou; o registro `Recusado` permanece no histórico e **não** é removido por "Preterir", que só se aplica a *Aguardando Confirmação/Selecionado* (`DEC-03`).
 - Frequências criadas **somente na confirmação** (`Frequency::createFromSelection`).
 
 ## Tarefas (ordem de execução)
@@ -34,8 +40,8 @@ Criar `database/migrations/2026_08_24_000000_add_confirmation_columns_to_selecti
 - Helper `isOverdueConfirmation()`: `sitatl === 'Selecionado' && confirm_sent_at && confirm_sent_at->copy()->addDays(3)->isPast()`.
 
 ### 3. `SelectionController` — eleição passa a criar pendente
-- `store()`: `$validated['sitatl'] = "Selecionado";` (linha ~93) e **remover** `Frequency::createFromSelection($selecao);` (linhas 117 e 122). Manter o bloco de limpeza da seleção anterior.
-- `selectUnenrolled()`: `$validated['sitatl'] = "Selecionado";` (linha ~282) e remover `Frequency::createFromSelection($selecao);` (linha 299).
+- `store()`: `$validated['sitatl'] = "Selecionado";` (linha ~93) e **remover** `Frequency::createFromSelection($selecao);` (linhas 117 e 122). **Não manter** o bloco de limpeza destrutiva da seleção anterior: se houver monitoria vigente (`Aguardando Confirmação` ou `Ativo`), bloquear a re-seleção; se estiver apenas `Aguardando Confirmação`, exigir **Preterir** com modal; após `Ativo`, somente **Desligar**, preservando frequências e avaliações (`DEC-03` / `TEC-02`).
+- `selectUnenrolled()`: `$validated['sitatl'] = "Selecionado";` (linha ~282) e remover `Frequency::createFromSelection($selecao);` (linha 299), aplicando a mesma proibição de re-seleção destrutiva.
 
 ### 4. Novos endpoints de confirmação/recusa (no `SelectionController`)
 - `confirm(Request, Selection)`: acessível por link assinado **ou** aluno autenticado dono. Se `sitatl != 'Selecionado'` → aviso + redirect `/`. Renderiza `selections.confirm`.
@@ -56,7 +62,7 @@ Route::post('/emails/triggerSelectionConfirmations', [EmailController::class, 't
 `app/Mail/NotifyStudentAboutSelectionConfirmation.php` (padrão dos demais: `ShouldQueue`, `afterCommit`). Contexto do Blade: `student`, `schoolclass`, `selection`, `link`. Link = `URL::signedRoute('selections.confirm', ['selection'=>$selection->id])`.
 
 ### 7. `EmailController`
-- `indexSelectionConfirmations()`: permissão `Disparar emails`; período aberto (fallback mais recente); turmas com pelo menos uma seleção `Selecionado`. View nova destacando pendentes e vencidos (`isOverdueConfirmation()`).
+- `indexSelectionConfirmations()`: permissão `Disparar emails`; período vigente (Em Andamento, fallback mais recente); turmas com pelo menos uma seleção `Selecionado`. View nova destacando pendentes e vencidos (`isOverdueConfirmation()`).
 - `triggerSelectionConfirmations(TriggerSelectionConfirmationsRequest)`: permissão; exige modelo ativo Manual para a nova `mail_class`; para cada turma marcada, para cada seleção `Selecionado`: seta `confirm_sent_at = now()`, salva e envia `NotifyStudentAboutSelectionConfirmation` ao aluno. Flash de fila.
 - `indexSelections()`: trocar `whereHas('selections')` por `whereHas('selections', fn($q) => $q->where('sitatl','Ativo'))`.
 - `triggerSelections()`: pular turma sem nenhuma seleção `Ativo` (não notifica o docente) e, no loop, enviar `NotifySelectStudent` apenas para seleções `sitatl === 'Ativo'`.
@@ -117,7 +123,7 @@ Atualizar `docs/TECHNICAL_DOCUMENTATION.md`: novo status (`Selecionado`/`Recusad
 
 ## Riscos / observações
 - Seleções já `Ativo` no banco não são afetadas (sem backfill).
-- `SelectionController@store` mantém a limpeza de seleção anterior (incluindo frequências de uma eventual seleção confirmada) — comportamento atual preservado.
+- ~~`SelectionController@store` mantém a limpeza de seleção anterior~~ — **proibido** (`DEC-03` / `TEC-02`). A seleção anterior nunca é apagada silenciosamente: monitoria `Ativo` bloqueia nova eleição e exige **Desligar**; `Aguardando Confirmação` exige **Preterir** com modal. O comportamento antigo de excluir frequências/avaliações não é preservado.
 - O prazo de 3 dias é apenas indicativo: não há job agendado nem mudança de estado automática.
 - Qualquer lugar novo que liste monitorias deve usar `ACTIVE_STATUSES` em vez de `!= "Desligado"`.
 

@@ -57,6 +57,9 @@ O NPM deve enviar `X-Forwarded-For`, `X-Forwarded-Proto`,
 externas. A aplicação confia nos proxies configurados em `TRUSTED_PROXIES`
 (`bootstrap/app.php`).
 
+Cabeçalhos (`TEC-06`): `Permissions-Policy` restritiva e `Cache-Control: no-store`
+nas telas autenticadas com dados pessoais.
+
 ## Migrações
 
 Em **produção**, `RUN_MIGRATIONS=false` no boot (`DEC-08`). Deploys de código são
@@ -69,7 +72,8 @@ aplicar. Não use `migrate --force || true`.
 
 A operação é em **servidor único** (`DEC-10`), com RTO de **4 a 8 horas** e RPO
 de até **24 horas**. O backup diário cobre **banco + `storage/app` + cópia segura
-do `.env`**, é depositado **fora do servidor principal** e tem **ensaio semestral
+das variáveis de ambiente (equivalente ao `.env` do Portainer)**, é depositado
+**fora do servidor principal** e tem **ensaio semestral
 de restauração** em homologação. Detalhes em `docs/deploy/README.md`.
 
 ## Monitoramento e resposta
@@ -77,7 +81,9 @@ de restauração** em homologação. Detalhes em `docs/deploy/README.md`.
 Alertas automáticos leves (`DEC-20`) para erros 500, `failed_jobs` e ausência de
 execução do agendador, via Sentry/GlitchTip com `send_default_pii = false` (sem
 PII e sem valores de SQL) ou e-mail técnico. `/up` permanece como probe de
-container; logs têm rotação de 30 a 90 dias. O guia rápido de diagnóstico e
+container, acompanhado de verificação interna de saúde de banco, fila e
+armazenamento; logs têm rotação de 30 a 90 dias, identificador de correlação por
+requisição e não gravam dados pessoais sensíveis. O guia rápido de diagnóstico e
 resposta a incidentes está em `docs/deploy/README.md` (seção 12.1).
 
 ## Rotação de segredos

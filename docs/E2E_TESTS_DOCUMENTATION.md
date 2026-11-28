@@ -6,7 +6,7 @@
 - `docs/TECHNICAL_DOCUMENTATION.md`
 - `docs/SCENARIO_TESTS_DOCUMENTATION.md` (244 cenários `CEN-*`)
 
-**Data:** 2026-11-23
+**Data:** 2026-11-23 (última revisão de conformidade: 2026-11-28)
 **Status:** cobertura concluída. Os 244 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 181 via Playwright (UI/híbrido) e 63 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **211 testes** (201 da matriz + 10 de regressão da UI legada), executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **269 testes** (244 `CEN-*` + auxiliares, 0 skips). Há **2 skips reais** em `e2e/tests/test_frequencies.py` (regra do dia 20 e mês futuro), documentados na seção 11.6.
 
 ### O que já está implementado
@@ -414,10 +414,10 @@ As consultas reais do código usam as tabelas abaixo. As fixtures precisam conte
 
 | Tabela | Colunas usadas pelo código | Uso |
 |---|---|---|
-| `PESSOA` | `codpes`, `nompes`, `nompesttd`, `sexpes`, `dtanas` | Nome, sexo, pessoa |
+| `PESSOA` | `codpes`, `nompes`, `nompesttd`, `sexpes`, `dtanas` | Nome; `sexpes` é legado e **não é consultado** (`DEC-16`) |
 | `EMAILPESSOA` | `codpes`, `codema`, `stamtr` | E-mail (`stamtr='S'`) |
 | `VINCULOPESSOAUSP` | `codpes`, `tipvin`, `tipfnc`, `codset`, `dtainivin`, `dtafimvin` | Vínculos, papel automático, docente |
-| `TELEFPESSOA` | `codpes`, `codddi`, `codddd`, `numtel`, `tiptelpes` | Telefones |
+| `TELEFPESSOA` | `codpes`, `codddi`, `codddd`, `numtel`, `tiptelpes` | Legado; telefone **não é exibido** (`DEC-16`) |
 | `SETOR` | `codset`, `nomabvset`, `nomset`, `codund`, `tipset` | Departamentos |
 | `UNIDADE` | `codund`, `sglund`, `nomund` | IME/USP |
 | `TURMAGR` | `coddis`, `codtur`, `verdis`, `dtainitur`, `dtafimtur`, `tiptur`, `numins`, `numinscpl`, `numinsopt`, `numinsecr`, `numinsoptlre` | Turmas e estimativa de inscritos |
@@ -484,17 +484,17 @@ Todos devem abortar se `APP_ENV` não for `testing` ou se `E2E_MODE` não for `t
 | Catálogos | Atividades padrão, bolsas (`PEEG`, `PAE`). |
 | Usuários | Tabela da seção 6.3, com papéis e vínculos. |
 | Departamentos | MAC, MAE, MAP, MAT. |
-| Períodos | Aberto, fechado, futuro, passado e em avaliação; apenas um `Aberto`. |
+| Períodos | Em Preparação (máx. 1), Em Andamento (máx. 1), Encerrado; combinações de futuro, passado e avaliação (`DEC-07B`). |
 | Turmas | Turmas do docente, de outro docente, de outro departamento e duplicada. |
 | Solicitações | Com atividades, recomendações, bolsas e assinatura do instrutor. |
 | Alunos | Com/sem histórico, graduação/pós, com/sem inscrição. |
 | Históricos | PDFs válidos no storage. |
 | Inscrições | Múltiplas turmas da mesma `coddis`, preferências e observações. |
-| Seleções | Ativo, Concluído, Desligado, voluntário e não voluntário. |
+| Seleções | Selecionado (Aguardando Confirmação), Recusado, Ativo, Concluído, Desligado, voluntário e não voluntário. |
 | Frequências | Registradas/não registradas, meses passados/atuais/futuros. |
 | Modelos de e-mail | Um por `mail_class`, com variantes Manual e agendada. |
 | Relatórios/atestados | Massa mínima para gerar PDF. |
-| OldDB | CSV válido e CSV com erro de colunas. |
+| OldDB | **Descontinuado** (`DEC-09`): fixtures históricas, removidas junto com rota/tela/job na Fase 2. |
 
 ### 8.3 Manifesto
 
@@ -511,7 +511,7 @@ O seed grava `/e2e-artifacts/seed.json` com IDs, chaves e metadados:
   "classes": {"MAC0101": {"id": 1, "codtur": "2026110"}},
   "requisitions": {"MAC0101": 1},
   "students": {"com_historico": {"id": 1, "codpes": "160001"}},
-  "selections": {"ativo": 1, "concluido": 2, "desligado": 3},
+  "selections": {"selecionado": 1, "recusado": 2, "ativo": 3, "concluido": 4, "desligado": 5},
   "frequencies": {"passada_nao_registrada": 1},
   "mail_templates": {"manual": 1, "unica": 2},
   "files": {"edital": "20261/edital_e2e.pdf", "historico": "..."}
@@ -523,8 +523,8 @@ Os testes **não devem hardcodear IDs**. O helper `e2e/support/manifest.py` carr
 ### 8.4 Estratégia de datas
 
 - O seed roda no momento da suíte e calcula todas as datas a partir de `now()`.
-- Período principal: status `Aberto`, janelas de solicitação/inscrição incluindo o dia atual, janela de avaliação conforme o cenário.
-- Períodos auxiliares: `Fechado`, `Futuro`, `Passado`, `Avaliação`.
+- Período principal: status `Em Andamento`, janelas de solicitação/inscrição incluindo o dia atual, janela de avaliação conforme o cenário.
+- Períodos auxiliares: `Em Preparação`, `Encerrado`, futuro, passado e avaliação.
 - Frequências:
   - meses anteriores ao atual: sempre liberados para edição;
   - mês atual: liberado apenas se o dia for `>= 20`;
@@ -537,15 +537,14 @@ Os testes **não devem hardcodear IDs**. O helper `e2e/support/manifest.py` carr
 - A stack já é isolada; o banco é descartado ao final da execução.
 - Cada teste cria dados com sufixo único (ex.: `E2E-<uuid>` em nomes/observações) para não colidir com o seed base.
 - Testes não dependem de ordem de execução.
-- O estado base é somente leitura para a maioria dos testes; cenários que alteram o período aberto usam um período próprio criado para o teste.
+- O estado base é somente leitura para a maioria dos testes; cenários que alteram o período vigente usam um período próprio criado para o teste.
 - Limpeza por teste só é necessária quando o dado afeta outros testes; caso contrário, o descarte do banco resolve.
 - Paralelização (`pytest-xdist`) não é adotada na primeira versão. Se necessária, cada worker deve receber banco/schema próprio ou dados com sufixo exclusivo.
 
 ### 8.6 Arquivos de fixture
 
 - PDFs mínimos e válidos para edital e histórico escolar (poucos KB).
-- CSV de importação do banco antigo com cabeçalho e uma linha completa.
-- CSV inválido com contagem de colunas errada.
+- As fixtures CSV da importação do banco antigo estão **descontinuadas** (`DEC-09`) e serão removidas na Fase 2; eventual importação histórica residual é feita por script de linha de comando.
 - Nenhum arquivo real de aluno ou documento da USP.
 
 ---
@@ -579,9 +578,7 @@ e2e/
       replicado.sql.tmpl
     pdf/
       edital.pdf
-    olddb/
-      import_valido.csv
-      import_invalido.csv
+    # olddb/: fixtures removidas na Fase 2 (DEC-09)
   pages/
     login.py
     schoolterms.py
@@ -598,7 +595,7 @@ e2e/
     emails.py
     users.py
     reports.py
-    olddb.py
+    # olddb.py: removido na Fase 2 (DEC-09)
   tests/
     test_auth.py
     test_certificates.py
@@ -608,7 +605,7 @@ e2e/
     test_frequencies.py
     test_instructors.py
     test_mailtemplates.py
-    test_olddb.py
+    # test_olddb.py: registro histórico, removido na Fase 2 (DEC-09)
     test_reports.py
     test_requisitions.py
     test_schoolclasses.py
@@ -770,7 +767,7 @@ Todos os 244 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz 
 | `SCHOOLRECORD` | 7 | 5 | 2 | Upload/download e stubs. |
 | `REPORT` | 7 | 7 | 0 | Index, `make` (PDF) e endpoint externo com token. |
 | `CERTIFICATE` | 7 | 7 | 0 | Listagem, permissões e PDFs. |
-| `OLDDB` | 6 | 4 | 2 | Importação e monitor; cadeia completa/erros de Replicado no PHPUnit. |
+| `OLDDB` | 6 | 4 | 2 | **Descontinuado (`DEC-09`)** — cenários mantidos só como registro histórico; remover da suíte ativa na Fase 2. |
 | `INSTRUCTOR` | 6 | 5 | 1 | Busca JSON, index e requisições; stubs no PHPUnit. |
 | `STUDENT` | 4 | 3 | 1 | Busca JSON; stubs no PHPUnit. |
 | `JOB` | 4 | 0 | 4 | Fila, timeout e monitor. |
@@ -781,7 +778,7 @@ Todos os 244 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz 
 As jornadas abaixo estão implementadas e a suíte completa executa em cerca de 4 min 39 s a 4 min 56 s (279–296 s) nos ciclos completos:
 
 1. Login como Admin/Secretaria/Docente/Aluno e visibilidade de menu.
-2. Criação e edição de período letivo, upload de edital e período aberto.
+2. Criação e edição de período letivo, upload de edital e período Em Andamento.
 3. Cadastro de turma, instrutores e horários; importação do Replicado.
 4. Solicitação de monitor pelo docente, com atividades, recomendações e bolsas.
 5. Inscrição do aluno, envio de histórico e limite de inscrições.
@@ -842,6 +839,7 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 - **`CEN-EMAIL-012/014/015`:** o corpo do e-mail só contém a URL assinada porque o seed inclui `@isset($link)` no template. A asserção valida o link no Mailpit, não apenas o assunto.
 - **`CEN-REPORT-003/005/006`:** a geração LaTeX é real (LaraTeX + `create_graphs.py`). O endpoint externo **retorna `status: true` no sucesso** e `false` nos erros; aceita `Authorization: Bearer` e, na transição, token por query string (`DEC-15`). O teste deve validar esse contrato real e o PDF em base64.
 - **`CEN-OLDDB-*`:** a importação web legada foi **descontinuada** (`DEC-09`). Os testes atuais servem apenas como registro histórico e devem ser removidos da suíte ativa na Fase 2, junto com rota/tela/job. A matriz de rastreabilidade deve marcar o grupo como descontinuado.
+- **Higiene de testes (`TEC-13`):** `FictitiousMonitorSeeder` tem guarda de ambiente; testes temporais congelam o relógio (`Carbon::setTestNow`), incluindo o cálculo sazonal de dezembro em `TutorScenarioTest`; o `KernelScenarioTest` exercita o método real `ScheduledTasks::closeFinishedTerms()`; o namespace de `BelongsToThrough` é usado diretamente.
 - **`UserController::search`:** a implementação atual faz `$validated["name"]`/`["codpes"]` sem `??`, então os testes passam explicitamente `name=` e `codpes=` vazios. É uma limitação do produto, não do teste; deve ser corrigida em code review.
 - **TinyMCE:** as telas de autoavaliação/avaliação carregam o editor via CDN com chave inválida no domínio `web`; a validação é feita por submissão HTTP autenticada e asserção do flash, sem depender do editor.
 - **PHPUnit no ambiente E2E:** a imagem de produção não inclui `tests/` nem dependências de dev (`.dockerignore`). A suíte é executada em um container one-off com `vendor` do checkout de desenvolvimento e `E2E_REPLICADO_FAKE=false`, pois o provider E2E aliasa `Uspdev\Replicado\DB` e impede os stubs Mockery. O banco `laravel_test` é criado uma vez no MariaDB do compose; o diretório de views precisa existir porque o entrypoint normal não roda no container one-off. Comando usado:
@@ -1059,7 +1057,7 @@ A implementação futura será considerada concluída quando:
 |---|---|
 | Autenticação | `GET /login`, `GET /logout` (tema), callback do `senhaunica-socialite` |
 | Início | `GET /` |
-| Períodos | `GET/POST /schoolterms`, `GET/PUT /schoolterms/{id}`, `POST /schoolterms/download` |
+| Períodos | `GET/POST /schoolterms`, `GET/PUT /schoolterms/{id}`, `POST /schoolterms/download` (alvo: `GET` público por semestre — `DEC-23`) |
 | Turmas | `GET/POST /schoolclasses`, `GET/PUT /schoolclasses/{id}`, `PATCH /schoolclasses/import`, `GET /schoolclasses/search`, `GET /schoolclasses/{id}/enrollments`, `GET /schoolclasses/{id}/electedTutors` |
 | Docentes | `GET /instructors`, `GET /instructors/search`, `GET /instructors/{id}/requisitions` |
 | Solicitações | `GET/POST /requisitions`, `GET/PUT /requisitions/{id}` |
@@ -1069,15 +1067,15 @@ A implementação futura será considerada concluída quando:
 | Seleções | `GET/POST /selections`, `POST /selections/selectunenrolled`, `GET /selections/{schoolclass}/enrollments` |
 | Frequência | `GET /frequencies`, `GET /frequencies/{schoolclass}/{tutor}`, `GET /frequencies/{frequency}` |
 | Monitores | `GET /tutors`, `PATCH /tutors/revoke/{selection}`, `PATCH /tutors/turnintovolunteer/{selection}`, `PATCH /tutors/turnintononvolunteer/{selection}` |
-| Atestados | `GET /certificates`, `GET /certificates/make/{selection}` |
+| Atestados | `GET /certificates`, `GET /certificates/make/{selection}` (alvo: `POST` com CSRF — `DEC-02`/`TEC-05`) |
 | Autoavaliação | `GET/POST /selfevaluations`, `GET /students/selfevaluations` |
 | Avaliação do docente | `GET/POST /instructorevaluations`, `GET /instructors/evaluations` |
-| Modelos de e-mail | CRUD `/mailtemplates`, `GET /mailtemplates/activate/{id}`, `GET /mailtemplates/deactivate/{id}`, `POST /mailtemplates/test` |
+| Modelos de e-mail | CRUD `/mailtemplates`, `GET /mailtemplates/activate/{id}`, `GET /mailtemplates/deactivate/{id}` (alvo `POST`/`PATCH` — `TEC-05`), `POST /mailtemplates/test` |
 | Disparos | `GET /emails/*`, `POST /emails/trigger*` |
 | Usuários | CRUD `/users`, `GET /users/search`, `GET /users/loginas` |
 | Relatórios | `GET /reports`, `POST /reports/make`, `GET /reports/external` |
-| OldDB | `GET /olddb`, `POST /olddb/import` |
-| Monitor | `GET /monitor/getimportschoolclassesjob`, `GET /monitor/getImportOldDBJob` |
+| OldDB | ~~`GET /olddb`, `POST /olddb/import`~~ — **removido na Fase 2** (`DEC-09`) |
+| Monitor | `GET /monitor/getimportschoolclassesjob`; `GET /monitor/getImportOldDBJob` é **removido** junto com `OldDB` (`DEC-09`) |
 
 ### Anexo B — Checklist de fixtures do Replicado falso
 
@@ -1089,7 +1087,7 @@ A implementação futura será considerada concluída quando:
 - [ ] `MINISTRANTE`, `OCUPTURMA`, `PERIODOHORARIO`.
 - [ ] `PROGRAMAGR`, `HABILPROGGR`, `CURSOGR`, `COLEGIADO`.
 - [ ] `AGPROGRAMA`, `AREA`, `NOMECURSO`, `CURSO`.
-- [ ] `TELEFPESSOA` para o aluno usado no histórico.
+- [ ] `TELEFPESSOA` para o aluno usado no histórico (legado; não exibido — `DEC-16`).
 - [ ] Execução de verificação pós-init (contagem de linhas por tabela).
 
 ### Anexo C — Checklist do seed local
@@ -1102,7 +1100,7 @@ A implementação futura será considerada concluída quando:
 - [ ] Alunos, históricos, inscrições e seleções em todos os estados.
 - [ ] Frequências em todos os estados relevantes.
 - [ ] Modelos de e-mail.
-- [ ] CSV e PDFs de fixture.
+- [ ] PDFs de fixture (sem CSV do banco antigo — `DEC-09`).
 - [ ] Manifesto JSON.
 - [ ] Dados de relatório/atestado.
 

@@ -63,7 +63,7 @@ Para todos os cenários, assumir disponíveis:
 8. **Aluno cadastrado:** `Student` com codpes/nompes/codema; `SchoolRecord` do período enviado.
 9. **Inscrição:** `Enrollment` do aluno na turma.
 
-> **Nota (`DEC-07B`):** o Período Letivo opera em **3 estados**: **Em Preparação** (máx. 1), **Em Andamento** (máx. 1) e **Encerrado**. Pode existir 1 Em Preparação e 1 Em Andamento ao mesmo tempo. Os cenários abaixo foram escritos na época do singleton "Aberto/Fechado"; onde dizem "Aberto", leia-se o estado correspondente à etapa do cenário.
+> **Nota (`DEC-07B`):** o Período Letivo opera em **3 estados**: **Em Preparação** (máx. 1), **Em Andamento** (máx. 1) e **Encerrado**. Pode existir 1 Em Preparação e 1 Em Andamento ao mesmo tempo. Os cenários usam **"período vigente"** para o estado correspondente à etapa (Em Preparação/Em Andamento); onde a implementação atual ainda usar `status="Aberto"`, leia-se o estado correspondente.
 
 ### 1.3 Estratégia de verificação aprovada (`DEC-21`)
 
@@ -76,21 +76,22 @@ Para todos os cenários, assumir disponíveis:
 
 ## 2. Cenários — Período Letivo (`SchoolTerm`)
 
-### CEN-SCHOOLTERM-001 — Criar período com status Aberto quando já existe outro aberto é bloqueado
-- **Dado** que existe um `SchoolTerm` com `status="Aberto"` (período 2026/1° Semestre)
-- **Quando** o Admin acessa `schoolterms.store` enviando um novo período com `status="Aberto"` (2026/2° Semestre)
+### CEN-SCHOOLTERM-001 — Criar segundo período Em Andamento (ou segundo Em Preparação) é bloqueado (`DEC-07B`)
+- **Dado** que existe um `SchoolTerm` com `status="Em Andamento"` e outro com `status="Em Preparação"`
+- **Quando** o Admin tenta criar um novo período `Em Andamento` (ou um segundo `Em Preparação`)
 - **Então** a operação é abortada com aviso
 - **E** nenhum novo período é persistido
 - **E** o usuário é redirecionado de volta (`back()`)
 
-### CEN-SCHOOLTERM-002 — Criar período com status Fechado com outro aberto é permitido
-- **Dado** um período `Aberto` existente
-- **Quando** o Admin cria um novo período com `status="Fechado"`
+### CEN-SCHOOLTERM-002 — Criar período Em Preparação (ou Encerrado) com outro Em Andamento é permitido (`DEC-07B`)
+- **Dado** um período `Em Andamento`
+- **Quando** o Admin cria um novo período com `status="Em Preparação"` (ou `"Encerrado"`)
 - **Então** o período é criado com sucesso
-- **E** o singleton de período aberto é preservado
+- **E** o período Em Andamento é preservado
+- **E** existem no máximo 1 Em Preparação e 1 Em Andamento simultâneos
 
 ### CEN-SCHOOLTERM-003 — Criar período com início depois do fim é rejeitado pela validação
-- **Dado** um período sem períodos abertos
+- **Dado** que não existe outro período `Em Andamento` ou `Em Preparação`
 - **Quando** o Admin envia `start_date_requisitions` posterior a `end_date_requisitions` (formato `d/m/Y`)
 - **Então** a validação falha com erros de `before` nas datas emparelhadas
 - **E** o período não é persistido
@@ -108,7 +109,7 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** enviados payloads inválidos:
   - `year` não numérico,
   - `period` fora de `1° Semestre/2° Semestre`,
-  - `status` fora de `Aberto/Fechado`,
+  - `status` fora de `Em Preparação/Em Andamento/Encerrado`,
   - `max_enrollments` não numérico ou ≤ 0,
   - datas fora do formato `d/m/Y`
 - **Então** cada caso retorna erros de validação correspondentes
@@ -131,21 +132,21 @@ Para todos os cenários, assumir disponíveis:
 - **Então** a validação falha
 - **E** o período não é criado
 
-### CEN-SCHOOLTERM-009 — Atualizar período para Aberto quando outro aberto existe (id diferente) é bloqueado
-- **Dado** que existe o período A com `status="Aberto"` e o período B com `status="Fechado"`
-- **Quando** o Admin atualiza o período B para `status="Aberto"`
+### CEN-SCHOOLTERM-009 — Atualizar período para Em Andamento quando outro Em Andamento existe (id diferente) é bloqueado
+- **Dado** que existe o período A com `status="Em Andamento"` e o período B com `status="Encerrado"`
+- **Quando** o Admin atualiza o período B para `status="Em Andamento"`
 - **Então** a operação é abortada com aviso
-- **E** o período B permanece `Fechado`
-- **E** o período A permanece o único aberto
+- **E** o período B permanece `Encerrado`
+- **E** o período A permanece o único Em Andamento
 
-### CEN-SCHOOLTERM-010 — Atualizar o próprio período aberto mantendo Aberto é permitido
-- **Dado** que o período A é `Aberto`
-- **Quando** o Admin atualiza o próprio período A mantendo `status="Aberto"` (o bloqueio exclui a si mesmo do singleton)
+### CEN-SCHOOLTERM-010 — Atualizar o próprio período Em Andamento mantendo Em Andamento é permitido
+- **Dado** que o período A é `Em Andamento`
+- **Quando** o Admin atualiza o próprio período A mantendo `status="Em Andamento"` (o bloqueio exclui a si mesmo do limite de 1 por estado)
 - **Então** a atualização é aplicada com sucesso
 
-### CEN-SCHOOLTERM-011 — Atualizar período de Fechado para Aberto quando nenhum outro aberto existe é permitido
-- **Dado** que não existe nenhum período `Aberto`
-- **Quando** o Admin atualiza um período `Fechado` para `Aberto`
+### CEN-SCHOOLTERM-011 — Atualizar período de Encerrado para Em Andamento quando nenhum outro Em Andamento existe é permitido
+- **Dado** que não existe nenhum período `Em Andamento`
+- **Quando** o Admin atualiza um período `Encerrado` para `Em Andamento`
 - **Então** a atualização é aplicada com sucesso
 
 ### CEN-SCHOOLTERM-012 — Substituir edital na atualização
@@ -159,14 +160,15 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o Admin atualiza o período sem enviar nova `public_notice` (`sometimes`)
 - **Então** `public_notice_file_path` permanece inalterado
 
-### CEN-SCHOOLTERM-014 — Baixar edital com caminho válido
+### CEN-SCHOOLTERM-014 — Baixar edital por link GET público e compartilhável
 - **Dado** um período com `public_notice_file_path` existente no storage
-- **Quando** um usuário acessa `schoolterms.download` (validação por `DownloadPublicNoticeRequest`)
+- **Quando** um usuário acessa o **link `GET` público e estável pelo identificador do semestre**
 - **Então** o arquivo é baixado nomeado como `edital_monitoria.pdf`
+- **[Alvo Fase 2 — DEC-23]:** hoje o download usa `POST` + caminho de pasta; o alvo é o link `GET` direto por semestre.
 
 ### CEN-SCHOOLTERM-015 — Baixar edital com caminho inexistente falha
 - **Dado** um período com `public_notice_file_path` que não existe no storage
-- **Quando** um usuário acessa `schoolterms.download`
+- **Quando** um usuário acessa o link `GET` do edital
 - **Então** a regra `StorageFileExists` falha
 - **E** a mensagem exibida é "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
 
@@ -258,19 +260,22 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** uma turma com instrutores e horários anexados
 - **Quando** o usuário com `deletar turma` acessa `schoolclasses.destroy`
 - **Então** os pivôs `instructor_school_class` e `class_schedule_school_class` são removidos
-- **E** a `SchoolClass` é excluída (cascade nas dependências)
+- **E** a `SchoolClass` é excluída **somente se não houver monitorias, frequências, avaliações ou atestados vinculados**; caso contrário a exclusão é bloqueada (`DEC-05`, sem cascata destrutiva).
 
-### CEN-SCHOOLCLASS-008 — Import síncrono quando IS_SUPERVISOR_CONFIG é falso
-- **Dado** `IS_SUPERVISOR_CONFIG=false`
-- **Quando** o usuário com `importar turmas do replicado` acessa `schoolclasses.import`
-- **Então** a importação ocorre de forma síncrona via `SchoolClass::getFromReplicadoBySchoolTerm`
-- **E** turmas, departamentos, instrutores e horários do Replicado são persistidos localmente
-
-### CEN-SCHOOLCLASS-009 — Import em fila quando IS_SUPERVISOR_CONFIG é verdadeiro
-- **Dado** `IS_SUPERVISOR_CONFIG=true` e fila configurada
-- **Quando** o usuário com `importar turmas do replicado` acessa `schoolclasses.import`
-- **Então** o job `ProcessGetSchoolClassesFromReplicado` é despachado para a fila
+### CEN-SCHOOLCLASS-008 — Importação de turmas sempre em fila (`DEC-18`)
+- **Dado** um usuário com `importar turmas do replicado`
+- **Quando** ele acessa `schoolclasses.import`
+- **Então** o job `ProcessGetSchoolClassesFromReplicado` é despachado para a fila, independentemente de `IS_SUPERVISOR_CONFIG`
 - **E** a página responde imediatamente sem aguardar a importação
+- **E** falhas exibem erro explícito na tela, sem travamento silencioso
+- **[Alvo Fase 2 — DEC-18]:** hoje o import ainda é síncrono quando `IS_SUPERVISOR_CONFIG=false`; a flag será removida.
+
+### CEN-SCHOOLCLASS-009 — Importação em fila é aditiva para docentes
+- **Dado** uma turma com docentes vinculados manualmente pela Secretaria
+- **Quando** o job `ProcessGetSchoolClassesFromReplicado` executa
+- **Então** docentes vindos do Replicado são adicionados
+- **E** nenhum docente vinculado manualmente é removido
+- **E** horários e demais dados da turma são sincronizados
 
 ### CEN-SCHOOLCLASS-010 — Index com escopo de papel: Docente vê apenas as próprias turmas
 - **Dado** turmas T1 (do docente) e T2 (de outro docente) no período selecionado
@@ -287,11 +292,11 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `Secretaria` ou `Admin` acessa `schoolclasses.index`
 - **Então** todas as turmas do período são listadas
 
-### CEN-SCHOOLCLASS-013 — Index seleciona período aberto ou o mais recente
-- **Dado** um período aberto existente
+### CEN-SCHOOLCLASS-013 — Index seleciona período Em Andamento/Em Preparação ou o mais recente
+- **Dado** um período Em Andamento (ou Em Preparação) existente
 - **Quando** `schoolclasses.index` é acessado sem `periodoId`
-- **Então** o período aberto é selecionado
-- **Dado** que não há período aberto, mas há períodos antigos
+- **Então** o período correspondente à etapa é selecionado
+- **Dado** que não há período Em Andamento/Em Preparação, mas há períodos antigos
 - **Quando** `schoolclasses.index` é acessado sem `periodoId`
 - **Então** o período mais recente é selecionado
 
@@ -358,24 +363,24 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o acesso é negado
 
 ### CEN-REQUISITION-002 — Index com período de solicitação inativo redireciona com aviso
-- **Dado** um período aberto cuja janela de solicitação já encerrou (`isRequisitionPeriod() == false`)
+- **Dado** um período vigente cuja janela de solicitação já encerrou (`isRequisitionPeriod() == false`)
 - **Quando** um `Docente` acessa `requisitions.index`
 - **Então** ele é redirecionado com aviso informando que o período de solicitação não está ativo
 
-### CEN-REQUISITION-003 — Index sem período aberto redireciona com aviso
-- **Dado** que não existe nenhum período com `status="Aberto"`
+### CEN-REQUISITION-003 — Index sem período Em Andamento redireciona com aviso
+- **Dado** que não existe nenhum período com `status="Em Andamento"`
 - **Quando** um `Docente` acessa `requisitions.index`
 - **Então** ele é redirecionado com aviso
 
-### CEN-REQUISITION-004 — Index com período aberto divergente do período de solicitação avisa a secretaria
-- **Dado** que o período aberto é 2026/1° e o período em janela de solicitação é 2026/2°
+### CEN-REQUISITION-004 — Index com período vigente divergente do período de solicitação avisa a secretaria
+- **Dado** que o período vigente é 2026/1° e o período em janela de solicitação é 2026/2°
 - **Quando** um `Docente` acessa `requisitions.index`
 - **Então** é exibido o aviso "favor informar a secretaria de monitoria"
 - **E** o acesso é bloqueado
 
 ### CEN-REQUISITION-005 — Index lista as turmas do docente no período de solicitação
 - **Dado** um `Docente` instrutor das turmas T1 e T2, e um segundo docente instrutor de T3
-- **Quando** o primeiro docente acessa `requisitions.index` com a janela de solicitação ativa e o período aberto idêntico ao de solicitação
+- **Quando** o primeiro docente acessa `requisitions.index` com a janela de solicitação ativa e o período vigente idêntico ao de solicitação
 - **Então** apenas T1 e T2 são listadas para solicitação
 
 ### CEN-REQUISITION-006 — Create exige ser instrutor da turma
@@ -529,18 +534,18 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o acesso é negado
 
 ### CEN-ENROLLMENT-002 — Index fora do período de inscrições redireciona com aviso
-- **Dado** um `Aluno` autenticado e um período aberto cuja janela de inscrições encerrou
+- **Dado** um `Aluno` autenticado e um período vigente cuja janela de inscrições encerrou
 - **Quando** ele acessa `enrollments.index`
 - **Então** ele é redirecionado com aviso
 
-### CEN-ENROLLMENT-003 — Index sem período aberto ou com período aberto divergente do de inscrições
-- **Dado** que não existe período aberto, ou o período aberto difere do período em janela de inscrições
+### CEN-ENROLLMENT-003 — Index sem período vigente ou com período vigente divergente do de inscrições
+- **Dado** que não existe período vigente, ou o período vigente difere do período em janela de inscrições
 - **Quando** um `Aluno` acessa `enrollments.index`
 - **Então** o acesso é bloqueado com aviso ("favor informar a secretaria de monitoria" no caso de divergência)
 
 ### CEN-ENROLLMENT-004 — Index redireciona para envio do histórico quando não enviado
-- **Dado** um `Aluno` autenticado no período de inscrições com período aberto coerente
-- **E** que o aluno ainda não possui `SchoolRecord` para o período aberto
+- **Dado** um `Aluno` autenticado no período de inscrições com período vigente coerente
+- **E** que o aluno ainda não possui `SchoolRecord` para o período vigente
 - **Quando** ele acessa `enrollments.index`
 - **Então** ele é redirecionado para `schoolRecords.create`
 
@@ -556,6 +561,7 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele tenta acessar `enrollments.create`
 - **Então** é exibido o aviso "excedeu o número máximo de inscrições"
 - **E** a criação é bloqueada
+- **E** a mesma guarda por `coddis` é revalidada em `enrollments.store` (`TEC-03`), não apenas na tela
 
 ### CEN-ENROLLMENT-007 — Guarda de máximo respeitada no limite
 - **Dado** um período com `max_enrollments=2`
@@ -616,18 +622,18 @@ Para todos os cenários, assumir disponíveis:
 
 ## 8. Cenários — Seleção de Monitores (`Selection`)
 
-### CEN-SELECTION-001 — Index exige período aberto e permissão Selecionar monitor
-- **Dado** que não existe período aberto
+### CEN-SELECTION-001 — Index exige período vigente e permissão Selecionar monitor
+- **Dado** que não existe período vigente
 - **Quando** um usuário com `Selecionar monitor` acessa `selections.index`
-- **Então** o acesso é bloqueado (período aberto exigido)
+- **Então** o acesso é bloqueado (período vigente exigido)
 - **Dado** um usuário sem a permissão `Selecionar monitor`
-- **Quando** ele acessa `selections.index` com período aberto
+- **Quando** ele acessa `selections.index` com período vigente
 - **Então** o acesso é negado
 
-### CEN-SELECTION-002 — Index da Secretaria/Admin/Presidente lista solicitações de todas as turmas do período aberto
-- **Dado** solicitações de turmas em múltiplos departamentos no período aberto
+### CEN-SELECTION-002 — Index da Secretaria/Admin/Presidente lista solicitações de todas as turmas do período vigente
+- **Dado** solicitações de turmas em múltiplos departamentos no período vigente
 - **Quando** `Secretaria`, `Administrador` ou `Presidente` acessa `selections.index`
-- **Então** todas as solicitações das turmas do período aberto são listadas
+- **Então** todas as solicitações das turmas do período vigente são listadas
 - **E** a listagem é ordenada por departamento
 
 ### CEN-SELECTION-003 — Index do Membro Comissão lista apenas o próprio departamento
@@ -644,7 +650,10 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** alguém tenta "eleger novamente" por cima
 - **Então** a operação é **bloqueada**, preservando o histórico
 - **E** a única saída de uma monitoria ativa é **Desligar** (com motivo e data)
-- **[Alvo Fase 2 — DEC-03]:** o código atual ainda cria `Ativo` com frequências e deseleciona a anterior destrutivamente; o cenário passa a valer após a Fase 2.
+- **Dado** um monitor `Desligado` que assume outra turma no mesmo semestre
+- **Quando** a comissão o elege na nova turma
+- **Então** é criado um **novo registro** de monitoria, mantendo o desligamento anterior intacto no histórico
+- **[Alvo Fase 2 — DEC-03]:** o código atual ainda cria `Ativo` com frequências e executa limpeza destrutiva da seleção anterior; esse comportamento é **proibido** e será removido na Fase 2, quando o cenário passa a valer integralmente.
 
 ### CEN-SELECTION-005 — Store preenche student, school_class e requisition corretamente
 - **Dado** uma inscrição válida de um aluno na turma com solicitação
@@ -656,8 +665,8 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `selections.store` é executado
 - **Então** `Course` do aluno para o período é repopulado/sincronizado a partir do Replicado (`Course::getCourseFromReplicado`)
 
-### CEN-SELECTION-007 — Bloqueio: aluno já eleito em outra turma do período aberto
-- **Dado** que o aluno A já é selecionado (eleito) na turma T2 do período aberto
+### CEN-SELECTION-007 — Bloqueio: aluno já eleito em outra turma do período vigente
+- **Dado** que o aluno A já é selecionado (eleito) na turma T2 do período vigente
 - **Quando** `selections.store` tenta elegê-lo na turma T1 (turma diferente)
 - **Então** a operação é bloqueada com aviso
 - **E** nenhuma nova seleção é criada
@@ -681,17 +690,20 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** a operação é executada
 - **Então** `Selection::firstOrCreate` cria exatamente uma seleção (sem duplicidade)
 
-### CEN-SELECTION-011 — Destroy (Preterir) bloqueado com frequência registrada
-- **Dado** uma seleção com pelo menos uma `Frequency` com `registered=true`
+### CEN-SELECTION-011 — Preterir bloqueado para monitoria Ativa (`DEC-03`)
+- **Dado** uma seleção `Ativo` com frequências e/ou avaliações
 - **Quando** um usuário com `Preterir monitor` acessa `selections.destroy`
-- **Então** a operação é bloqueada com aviso para registrar presença/desligar através do menu Monitores
-- **E** a seleção permanece existente
+- **Então** a operação é bloqueada
+- **E** a mensagem orienta usar **Desligar** no menu Monitores (motivo obrigatório + data de fim de vínculo)
+- **E** a seleção, as frequências passadas e as avaliações permanecem preservadas
 
-### CEN-SELECTION-012 — Destroy sem frequências registradas exclui seleção e frequências
-- **Dado** uma seleção cujas frequências são todas `registered=false`
-- **Quando** um usuário com `Preterir monitor` acessa `selections.destroy`
-- **Então** as frequências associadas são excluídas
-- **E** a seleção é excluída
+### CEN-SELECTION-012 — Preterir exclui apenas seleção em Aguardando Confirmação (`DEC-03`)
+- **Dado** uma seleção `Selecionado` (Aguardando Confirmação), sem frequências e sem avaliações
+- **Quando** um usuário com `Preterir monitor` confirma a ação no modal
+- **Então** a seleção é removida sem histórico acadêmico a preservar
+- **E** o aluno e a vaga ficam livres para nova eleição
+- **E** a ação é registrada na trilha de auditoria
+- **Dado** uma seleção `Ativo`, a exclusão é proibida (ver CEN-SELECTION-011)
 
 ### CEN-SELECTION-013 — Destroy do Membro Comissão restrito ao departamento
 - **Dado** uma seleção em turma de departamento diferente do membro da comissão
@@ -699,9 +711,9 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o acesso é negado (guarda de departamento)
 
 ### CEN-SELECTION-014 — enrollments lista inscrições com ordenação especial
-- **Dado** uma turma com inscrições: aluno já selecionado no período aberto, aluno recomendado, demais alunos
+- **Dado** uma turma com inscrições: aluno já selecionado no período vigente, aluno recomendado, demais alunos
 - **Quando** um usuário com `Selecionar monitor` acessa `selections.enrollments` da turma
-- **Então** a listagem apresenta: já selecionados por último, alunos com seleção no período aberto primeiro, e alunos recomendados primeiro (ordem original após a inversão documentada)
+- **Então** a listagem apresenta: já selecionados por último, alunos com seleção no período vigente primeiro, e alunos recomendados primeiro (ordem original após a inversão documentada)
 - **E** alunos sem seleção/recomendação aparecem no meio
 
 ### CEN-SELECTION-015 — selectUnenrolled cria seleção sem inscrição prévia, marcada como exceção (`DEC-04`)
@@ -718,13 +730,13 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `selections.selectunenrolled` é chamado para esse aluno/turma
 - **Então** a validação falha
 
-### CEN-SELECTION-017 — selectUnenrolled bloqueia aluno já selecionado em outra turma do período aberto
-- **Dado** um aluno já selecionado em outra turma do período aberto
+### CEN-SELECTION-017 — selectUnenrolled bloqueia aluno já selecionado em outra turma do período vigente
+- **Dado** um aluno já selecionado em outra turma do período vigente
 - **Quando** `selections.selectunenrolled` é chamado
 - **Então** a validação falha
 
 ### CEN-SELECTION-018 — selectUnenrolled bloqueia aluno sem histórico escolar no período
-- **Dado** um aluno sem `SchoolRecord` no período aberto
+- **Dado** um aluno sem `SchoolRecord` no período vigente
 - **Quando** `selections.selectunenrolled` é chamado
 - **Então** a validação falha
 
@@ -732,10 +744,10 @@ Para todos os cenários, assumir disponíveis:
 
 ## 9. Cenários — Frequência (`Frequency`)
 
-### CEN-FREQUENCY-001 — Index lista seleções Ativo do docente autenticado
-- **Dado** seleções `Ativo` de turmas do docente autenticado e seleções de outros docentes no período aberto/mais recente
+### CEN-FREQUENCY-001 — Index lista seleções Ativo das turmas do docente autenticado
+- **Dado** seleções `Ativo` de turmas em que o docente autenticado é docente atual e seleções de turmas de outros docentes no período Em Andamento/mais recente
 - **Quando** o `Docente` acessa `frequencies.index`
-- **Então** apenas as seleções `Ativo` onde o instrutor da solicitação é o usuário autenticado são listadas
+- **Então** apenas as seleções `Ativo` das turmas em que ele é **docente atual** são listadas
 - **E** a listagem é ordenada por nome do aluno
 
 ### CEN-FREQUENCY-002 — Index exige papel Docente
@@ -748,11 +760,11 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** qualquer usuário (inclusive não autenticado) acessa a URL assinada
 - **Então** os registros de frequência mensal do tutor na turma são exibidos
 
-### CEN-FREQUENCY-004 — Show via docente autenticado instrutor da turma
-- **Dado** um `Docente` autenticado que é instrutor da turma e o tutor pertence à turma
+### CEN-FREQUENCY-004 — Show via docente atual da turma
+- **Dado** um `Docente` autenticado que é docente atual da turma e o tutor pertence à turma
 - **Quando** ele acessa `frequencies.show`
 - **Então** a página é exibida
-- **Dado** um `Docente` autenticado que não é instrutor da turma
+- **Dado** um `Docente` autenticado que não é docente atual da turma
 - **Quando** ele acessa `frequencies.show` sem URL assinada
 - **Então** o acesso é negado
 
@@ -761,10 +773,12 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o acesso é feito
 - **Então** o acesso é negado
 
-### CEN-FREQUENCY-006 — Update alterna registered e exige seleção Ativo
+### CEN-FREQUENCY-006 — Update grava o estado desejado e exige seleção Ativo (idempotente — `TEC-02`)
 - **Dado** uma frequência cuja seleção possui `sitatl="Ativo"` no mês liberado
-- **Quando** um usuário autorizado (URL assinada ou instrutor autenticado da turma) acessa `frequencies.update`
-- **Então** o flag `registered` é alternado (false→true ou true→false)
+- **Quando** um usuário autorizado (URL assinada, docente atual da turma ou Secretaria) envia `PATCH frequencies/{frequency}` com `registered=true` (ou `false`)
+- **Então** `registered` assume exatamente o valor desejado
+- **E** envios repetidos com o mesmo valor não invertem o estado
+- **E** a retificação é registrada na trilha de auditoria
 
 ### CEN-FREQUENCY-007 — Update bloqueado quando seleção não é Ativo
 - **Dado** uma frequência cuja seleção possui `sitatl != "Ativo"` (ex.: `Desligado` ou `Concluido`)
@@ -784,12 +798,14 @@ Para todos os cenários, assumir disponíveis:
 ### CEN-FREQUENCY-010 — Update liberado a partir do dia 20
 - **Dado** a data atual = dia 20 do mês M e uma frequência do mês M
 - **Quando** `frequencies.update` é chamado
-- **Então** a operação é executada e `registered` é alternado
+- **Então** a operação é executada e `registered` assume o estado desejado (idempotente)
 
-### CEN-FREQUENCY-011 — Update requer autorização (URL assinada OU instrutor da turma)
-- **Dado** um requester sem URL assinada e sem vínculo de instrutor com a turma
+### CEN-FREQUENCY-011 — Update requer autorização (URL assinada, docente atual da turma ou Secretaria)
+- **Dado** um requester sem URL assinada e sem vínculo de docente com a turma
 - **Quando** `frequencies.update` é chamado
 - **Então** o acesso é negado
+- **Dado** qualquer docente atualmente vinculado à turma ou a Secretaria
+- **Então** o registro/retificação é permitido, com auditoria
 
 ---
 
@@ -805,10 +821,10 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o `Membro Comissão` acessa `tutors.index`
 - **Então** apenas as seleções do próprio departamento são listadas
 
-### CEN-TUTOR-003 — Index por papel: Docente vê seleções de suas solicitações
-- **Dado** seleções de turmas do docente e de outros docentes
+### CEN-TUTOR-003 — Index por papel: Docente vê seleções das turmas em que leciona
+- **Dado** seleções de turmas em que o docente autenticado é docente atual e turmas de outros docentes
 - **Quando** o `Docente` acessa `tutors.index`
-- **Então** apenas as seleções das solicitações do próprio docente são listadas
+- **Então** apenas as seleções das turmas em que ele é **docente atual** são listadas
 
 ### CEN-TUTOR-004 — Index com papel sem acesso retorna 403
 - **Dado** um usuário logado com papel não coberto (ex.: `Aluno`)
@@ -860,15 +876,16 @@ Para todos os cenários, assumir disponíveis:
 
 ## 11. Cenários — Atestados (`Certificate`)
 
-### CEN-CERTIFICATE-001 — Index da Secretaria/Admin lista todas as seleções não Desligado
-- **Dado** seleções com `sitatl` em `Ativo`, `Concluido` e `Desligado` no período
+### CEN-CERTIFICATE-001 — Index da Secretaria/Admin lista seleções Ativo/Concluído
+- **Dado** seleções com `sitatl` em `Ativo`, `Concluido`, `Desligado`, `Recusado` e `Selecionado` no período
 - **Quando** `Secretaria` ou `Admin` acessa `certificates.index`
-- **Então** apenas as seleções não `Desligado` do período são listadas
+- **Então** apenas as seleções `Ativo`/`Concluido` do período são listadas
+- **E** situações sem atestado (`Desligado`, `Recusado`, `Aguardando Confirmação`) não entram na listagem e, se acessadas diretamente, retornam motivo claro
 
 ### CEN-CERTIFICATE-002 — Index do Aluno lista apenas as próprias seleções
-- **Dado** um `Aluno`/monitor com seleções próprias (não `Desligado`) e seleções de outros alunos
+- **Dado** um `Aluno`/monitor com seleções próprias `Ativo`/`Concluido` e seleções de outros alunos
 - **Quando** ele acessa `certificates.index`
-- **Então** apenas as suas seleções são listadas
+- **Então** apenas as suas seleções `Ativo`/`Concluido` são listadas
 - **E** a ordenação é da mais recente para a mais antiga
 
 ### CEN-CERTIFICATE-003 — Index exige papel Aluno ou histórico de seleção
@@ -877,7 +894,7 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o acesso é negado
 
 ### CEN-CERTIFICATE-004 — Index vazio exibe aviso de nenhuma monitoria
-- **Dado** um `Aluno` sem nenhuma seleção não `Desligado`
+- **Dado** um `Aluno` sem nenhuma seleção `Ativo`/`Concluido`
 - **Quando** ele acessa `certificates.index`
 - **Então** é exibido o aviso "você não realizou nenhuma monitoria"
 
@@ -923,9 +940,9 @@ Para todos os cenários, assumir disponíveis:
 - **Então** as autoavaliações do período são listadas
 
 ### CEN-SELFEVAL-003 — studentIndex lista seleções do próprio aluno
-- **Dado** um `Aluno` com seleções próprias (não `Desligado`) e seleções de outros
+- **Dado** um `Aluno` com seleções próprias `Ativo`/`Concluido` e seleções de outros
 - **Quando** ele acessa `selfevaluations.studentIndex`
-- **Então** apenas as suas seleções não `Desligado` são listadas
+- **Então** apenas as suas seleções `Ativo`/`Concluido` são listadas
 - **E** a ordenação é da mais recente para a mais antiga
 
 ### CEN-SELFEVAL-004 — studentIndex exige papel Aluno
@@ -967,6 +984,7 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o fluxo do link assinado executa `selfevaluations.store` sem autenticação
 - **Então** `Hash::check(json_encode(selection->toArray()), selection_hash)` é verificado
 - **E** com hash válido a avaliação é persistida
+- **E** o link público de resposta única é invalidado para novas submissões (`DEC-14`)
 - **E** com hash inválido a operação é negada
 
 ### CEN-SELFEVAL-011 — Store exige seleção pertencer ao usuário autenticado
@@ -1010,13 +1028,13 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele acessa `instructorevaluations.index`
 - **Então** o acesso é negado
 
-### CEN-INSEVAL-002 — instructorIndex lista seleções do docente autenticado
-- **Dado** um `Docente` que é instrutor da solicitação de algumas seleções (não `Desligado`) e seleções de outros docentes
+### CEN-INSEVAL-002 — instructorIndex lista seleções das turmas do docente autenticado
+- **Dado** um `Docente` que é docente atual de turmas com seleções `Ativo`/`Concluido` e turmas de outros docentes
 - **Quando** ele acessa `instructorevaluations.instructorIndex`
-- **Então** apenas as seleções não `Desligado` cujo instrutor da solicitação é ele são listadas
+- **Então** apenas as seleções `Ativo`/`Concluido` das turmas em que ele é **docente atual** são listadas
 
-### CEN-INSEVAL-003 — Create por URL assinada ou docente instrutor
-- **Dado** uma seleção cuja solicitação tem o docente autenticado como instrutor, na janela de avaliação
+### CEN-INSEVAL-003 — Create por URL assinada ou docente atual da turma
+- **Dado** uma seleção cuja turma tem o docente autenticado como **docente atual**, na janela de avaliação
 - **Quando** ele acessa `instructorevaluations.create`
 - **Então** a página de criação é exibida
 - **Dado** uma URL assinada válida para a mesma seleção
@@ -1028,13 +1046,13 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `instructorevaluations.create` é acessado
 - **Então** o acesso é bloqueado
 
-### CEN-INSEVAL-005 — Create por docente não instrutor é negado
-- **Dado** um docente que não é o instrutor da solicitação da seleção
+### CEN-INSEVAL-005 — Create por docente que não leciona a turma é negado
+- **Dado** um docente que não é docente atual da turma da seleção
 - **Quando** ele acessa `instructorevaluations.create`
 - **Então** o acesso é negado
 
 ### CEN-INSEVAL-006 — Store persiste avaliação via updateOrCreate
-- **Dado** um docente instrutor da solicitação na janela de avaliação
+- **Dado** um docente atual da turma na janela de avaliação
 - **Quando** ele envia `instructorevaluations.store` com `ease_of_contact`, `efficiency`, `reliability`, `overall` e `comments`
 - **Então** a avaliação é criada (ou atualizada em novo envio) por `updateOrCreate(['selection_id'])`
 
@@ -1043,6 +1061,7 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `instructorevaluations.store` é executado
 - **Então** é verificado o hash sobre o JSON da seleção (`Hash::check`)
 - **E** com hash válido a avaliação é persistida; inválido nega
+- **E** o link público de resposta única é invalidado após a submissão (`DEC-14`)
 
 ### CEN-INSEVAL-008 — Validação do store
 - **Dado** o endpoint `instructorevaluations.store`
@@ -1053,18 +1072,18 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** na atualização `comments` excede 512 caracteres
 - **Então** a validação falha
 
-### CEN-INSEVAL-009 — Show restringe ao instrutor dono ou à permissão
+### CEN-INSEVAL-009 — Show restringe ao docente atual da turma ou à permissão
 - **Dado** uma avaliação de docente
-- **Quando** o instrutor da solicitação ou um usuário com a permissão acessa `instructorevaluations.show`
+- **Quando** um docente atual da turma ou um usuário com a permissão acessa `instructorevaluations.show`
 - **Então** a avaliação é exibida
 - **Quando** outro usuário sem permissão acessa
 - **Então** o acesso é negado
 
-### CEN-INSEVAL-010 — Edit/Update restrito ao instrutor dono
-- **Dado** uma avaliação própria (docente instrutor da solicitação)
+### CEN-INSEVAL-010 — Edit/Update restrito ao docente atual da turma
+- **Dado** uma avaliação própria (docente atual da turma)
 - **Quando** ele acessa `edit` e envia `update`
 - **Então** a avaliação é atualizada
-- **Dado** um docente que não é o instrutor da solicitação
+- **Dado** um docente que não é docente atual da turma
 - **Quando** ele tenta editar/atualizar
 - **Então** o acesso é negado
 
@@ -1072,10 +1091,11 @@ Para todos os cenários, assumir disponíveis:
 
 ## 14. Cenários — Modelos de E-mail (`MailTemplate`)
 
-### CEN-MAILTEMPLATE-001 — CRUD exige permissão Editar E-mails
+### CEN-MAILTEMPLATE-001 — CRUD exige permissão Editar E-mails (exclusiva do Administrador)
 - **Dado** um usuário sem a permissão `Editar E-mails`
 - **Quando** ele acessa `index`, `create`, `store`, `edit`, `update` ou `destroy` de `mailtemplates`
 - **Então** o acesso é negado
+- **E** a permissão `Editar E-mails` é exclusiva do `Administrador` (`DEC-11`)
 
 ### CEN-MAILTEMPLATE-002 — Store decodifica o campo combinado description_and_mail_class
 - **Dado** um payload com `description_and_mail_class` contendo JSON válido `{"description": "...", "mail_class": "..."}`
@@ -1177,15 +1197,17 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `emails.indexAttendanceRecords` lista o mês M
 - **Então** essas frequências são exibidas (apenas de monitores `Ativo`)
 
-### CEN-EMAIL-007 — indexSelfEvaluations lista seleções sem autoavaliação
-- **Dado** seleções não `Desligado`, umas com autoavaliação e outras sem
+### CEN-EMAIL-007 — indexSelfEvaluations lista seleções Ativas sem autoavaliação
+- **Dado** seleções `Ativo` e `Concluido`, umas com autoavaliação e outras sem
 - **Quando** `emails.indexSelfEvaluations` é acessado
-- **Então** apenas as seleções não `Desligado` sem autoavaliação são listadas
+- **Então** apenas as seleções **Ativas** sem autoavaliação são listadas
+- **E** `Desligado`, `Recusado` e `Aguardando Confirmação` nunca aparecem
 
-### CEN-EMAIL-008 — indexInstructorEvaluations lista seleções sem avaliação de docente
-- **Dado** seleções não `Desligado`, umas avaliadas pelo docente e outras não
+### CEN-EMAIL-008 — indexInstructorEvaluations lista seleções Ativas sem avaliação de docente
+- **Dado** seleções `Ativo` e `Concluido`, umas avaliadas pelo docente e outras não
 - **Quando** `emails.indexInstructorEvaluations` é acessado
-- **Então** apenas as seleções sem avaliação de docente são listadas
+- **Então** apenas as seleções **Ativas** sem avaliação de docente são listadas
+- **E** `Desligado`, `Recusado` e `Aguardando Confirmação` nunca aparecem
 
 ### CEN-EMAIL-009 — triggerSelections exige modelo ativo Manual por classe
 - **Dado** que não existe modelo ativo Manual para `NotifyInstructorAboutSelectAssistant` ou `NotifySelectStudent`
@@ -1196,17 +1218,18 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** modelos ativos Manual para `NotifyInstructorAboutSelectAssistant` e `NotifySelectStudent`
 - **Quando** `emails.triggerSelections` é chamado com turmas selecionadas
 - **Então** para cada turma: um e-mail é enviado para o instrutor
-- **E** um e-mail é enviado para cada aluno selecionado da turma
+- **E** um e-mail é enviado para cada aluno `Ativo` da turma
+- **E** cada envio é registrado na **caixa de saída** com destinatário, tipo, data/hora e status (`DEC-13`)
 
 ### CEN-EMAIL-011 — triggerAttendanceRecords exige modelo ativo Manual
 - **Dado** que não existe modelo ativo Manual para `NotifyInstructorAboutAttendanceRecord`
 - **Quando** `emails.triggerAttendanceRecords` é chamado
 - **Então** a operação é bloqueada com aviso
 
-### CEN-EMAIL-012 — triggerAttendanceRecords envia ao instrutor com URL assinada
+### CEN-EMAIL-012 — triggerAttendanceRecords envia a todos os docentes da turma com URL assinada
 - **Dado** um modelo ativo Manual para `NotifyInstructorAboutAttendanceRecord`
 - **Quando** `emails.triggerAttendanceRecords` é chamado para frequências do mês
-- **Então** para cada frequência é enviado e-mail ao instrutor da turma
+- **Então** para cada frequência é enviado e-mail a **todos os docentes atuais da turma**
 - **E** o e-mail contém URL assinada para a página de frequência
 
 ### CEN-EMAIL-013 — Mailable de frequência cancela envio se seleção não Ativo
@@ -1218,13 +1241,13 @@ Para todos os cenários, assumir disponíveis:
 ### CEN-EMAIL-014 — triggerSelfEvaluations envia com URL assinada apenas para seleções sem avaliação
 - **Dado** um modelo ativo Manual para `NotifyStudentAboutSelfEvaluation`
 - **Quando** `emails.triggerSelfEvaluations` é chamado
-- **Então** um e-mail é enviado a cada aluno selecionado sem autoavaliação
+- **Então** um e-mail é enviado a cada aluno de **monitoria Ativa** sem autoavaliação
 - **E** o e-mail contém URL assinada para o formulário de autoavaliação
 
-### CEN-EMAIL-015 — triggerInstructorEvaluations envia com URL assinada
+### CEN-EMAIL-015 — triggerInstructorEvaluations envia a todos os docentes da turma com URL assinada
 - **Dado** um modelo ativo Manual para `NotifyInstructorAboutEvaluation`
 - **Quando** `emails.triggerInstructorEvaluations` é chamado
-- **Então** um e-mail é enviado a cada instrutor de turma e o e-mail contém URL assinada
+- **Então** um e-mail é enviado a **todos os docentes atuais da turma** de monitorias **Ativas** e o e-mail contém URL assinada
 
 ### CEN-EMAIL-016 — Payload de triggers valida arrays de IDs
 - **Dado** o endpoint de trigger
@@ -1285,13 +1308,16 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele é salvo
 - **Então** o papel `Aluno` é removido (sincronização idempotente)
 
-### CEN-USER-009 — LOG_AS_ADMINISTRATOR concede Administrador automaticamente
+### CEN-USER-009 — LOG_AS_ADMINISTRATOR concede e revoga Administrador automaticamente
 - **Dado** a variável de ambiente `LOG_AS_ADMINISTRATOR` contendo o `codpes` do usuário
 - **Quando** o usuário é salvo/criado
 - **Então** ele recebe o papel `Administrador`
 - **Dado** um usuário não listado em `LOG_AS_ADMINISTRATOR`
 - **Quando** ele é salvo
 - **Então** o papel `Administrador` não é atribuído automaticamente
+- **Dado** um usuário que recebeu `Administrador` via `LOG_AS_ADMINISTRATOR` e cujo `codpes` é removido da lista
+- **Quando** ele é salvo
+- **Então** o papel `Administrador` é **revogado** (`DEC-11`)
 
 ### CEN-USER-010 — Login cria Student/Instructor correspondente [N/D]
 - **Dado** um usuário com papel `Aluno` que não possui registro em `Student`
@@ -1321,6 +1347,8 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o script de gráficos é executado com os parâmetros do período
 - **E** `reports.latex` é renderizado via LaraTeX
 - **E** o arquivo `relatorio.pdf` é baixado
+- **E** o PDF fica em cache por semestre com lock; sem alterações, nova geração entrega o cache (`DEC-15`)
+- **E** nomes de gráficos não colidem entre semestres e `create_graphs.py` não quebra com `courses` vazio (`TEC-10`)
 
 ### CEN-REPORT-004 — Make sem permissão é negado
 - **Dado** um usuário sem `gerar relatorio`
@@ -1328,24 +1356,25 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o acesso é negado
 
 ### CEN-REPORT-005 — External exige token, ano e período corretos
-- **Dado** o parâmetro `token` diferente de `env('EXTERNAL_REPORT_TOKEN')` (ou `ano`/`periodo` ausentes/inválidos)
+- **Dado** o token diferente de `config('services.external_report.token')` (ou `ano`/`periodo` ausentes/inválidos), enviado via `Authorization: Bearer`
 - **Quando** `reports.external` é acessado
-- **Então** a resposta retorna `status` de erro e `message` explicativa (sem PDF)
-- **Dado** o `token` correto, `ano` e `periodo` que encontram um período
+- **Então** a resposta retorna `status: false` e `message` explicativa (sem PDF)
+- **Dado** o token correto, `ano` e `periodo` que encontram um período
 - **Quando** o endpoint é acessado
 - **Então** o script de gráficos é executado
 - **E** `reports.latex-external` é renderizado
-- **E** a resposta é JSON `{status, message, report: <pdf em base64>}`
+- **E** a resposta é JSON `{status: true, message, report: <pdf em base64>}`
+- **E** `ano`/`periodo` usam validação estrita (sem `LIKE` aberto)
 
 ### CEN-REPORT-006 — External não usa autenticação de sessão
 - **Dado** que `reports.external` não possui middleware de sessão
-- **Quando** um cliente sem sessão acessa o endpoint com o token válido
+- **Quando** um cliente sem sessão acessa o endpoint com o `Authorization: Bearer` válido
 - **Então** a resposta é gerada normalmente
 
 ### CEN-REPORT-007 — External com período inexistente retorna erro
 - **Dado** `ano`/`periodo` que não correspondem a nenhum período
 - **Quando** `reports.external` é acessado com token válido
-- **Então** a resposta indica falha (`status` de erro)
+- **Então** a resposta indica falha (`status: false`)
 
 ---
 
@@ -1363,23 +1392,23 @@ Para todos os cenários, assumir disponíveis:
 - **Então** a rota não existe (404)
 - **E** eventual importação histórica só ocorre por script de linha de comando, com backup e validação
 
-### CEN-OLDDB-002 — Validação do arquivo de importação
-- **Dado** o endpoint `olddb.import` como Admin
+### CEN-OLDDB-002 — Validação do arquivo de importação [HISTÓRICO — DESCONTINUADO]
+- **Dado** o endpoint `olddb.import` como Admin (comportamento antigo, removido na Fase 2)
 - **Quando** é enviado arquivo com extensão fora de `csv,txt` ou com mais de 1000KB
 - **Então** a validação falha
 
-### CEN-OLDDB-003 — Import despacha job com conteúdo e codpes do usuário
+### CEN-OLDDB-003 — Import despacha job com conteúdo e codpes do usuário [HISTÓRICO — DESCONTINUADO]
 - **Dado** um arquivo CSV/TXT válido (separado por `;`, 18 colunas)
 - **Quando** `olddb.import` é executado como Admin
 - **Então** o job `ProcessImportOldDB` é despachado com o conteúdo bruto + `codpes` do usuário
 - **E** o usuário é retornado à página imediatamente (progresso via queue-monitor)
 
-### CEN-OLDDB-004 — Linha válida cria a cadeia completa de registros [INTEGRAÇÃO][N/D]
+### CEN-OLDDB-004 — Linha válida cria a cadeia completa de registros [HISTÓRICO — DESCONTINUADO][INTEGRAÇÃO][N/D]
 - **Dado** uma linha CSV com `monitor_codpes`, `professor_codpes`, `coddis`, `ano`, `semestre`, `frequencia_meses`, `voluntario` e demais colunas
 - **Quando** `ProcessImportOldDB` processa a linha
 - **Então** o `Instructor` é encontrado/criado via Replicado (senão, erro registrado e linha pulada)
 - **E** o `Student` é encontrado/criado via Replicado
-- **E** um `SchoolTerm` fechado é encontrado/criado
+- **E** um `SchoolTerm` Encerrado é encontrado/criado
 - **E** a turma é obtida via `SchoolClass::getFromReplicadoOldDB`, criada e anexada a instrutores e horários
 - **E** uma `Requisition` (`requested_number=1`, `priority=1`) com as 3 atividades padrão é criada
 - **E** uma `Enrollment` é criada
@@ -1387,13 +1416,13 @@ Para todos os cenários, assumir disponíveis:
 - **E** registros de `Frequency` são criados para cada mês de `frequencia_meses` com `registered=true`
 - **E** `SelfEvaluation` e `InstructorEvaluation` são criados apenas quando todos os campos obrigatórios estão presentes
 
-### CEN-OLDDB-005 — Linha com contagem de colunas incorreta é rastreada como erro
+### CEN-OLDDB-005 — Linha com contagem de colunas incorreta é rastreada como erro [HISTÓRICO — DESCONTINUADO]
 - **Dado** uma linha com número de colunas diferente de 18
 - **Quando** `ProcessImportOldDB` processa o arquivo
 - **Então** a linha é contabilizada como erro
 - **E** ao final o job reporta via `queueData(["status"=>"failed","linhas_com_erros"=>"[...]"])`
 
-### CEN-OLDDB-006 — Erros por falta de dados no Replicado são reportados [N/D]
+### CEN-OLDDB-006 — Erros por falta de dados no Replicado são reportados [HISTÓRICO — DESCONTINUADO][N/D]
 - **Dado** uma linha cujo `monitor_codpes` ou `professor_codpes` não é encontrado no Replicado
 - **Quando** o job processa a linha
 - **Então** o erro é registrado e a linha é pulada
@@ -1402,28 +1431,31 @@ Para todos os cenários, assumir disponíveis:
 
 ## 19. Cenários — Jobs e Filas em Segundo Plano
 
-### CEN-JOB-001 — ProcessGetSchoolClassesFromReplicado sincroniza turmas [N/D]
-- **Dado** `IS_SUPERVISOR_CONFIG=true` e um período
+### CEN-JOB-001 — ProcessGetSchoolClassesFromReplicado sincroniza turmas de forma aditiva [N/D]
+- **Dado** um período com turmas no Replicado
 - **Quando** o job `ProcessGetSchoolClassesFromReplicado` executa
 - **Então** para cada turma de `getFromReplicadoBySchoolTerm(periodo)`:
   - a turma é find-or-create pela chave `(codtur, coddis)`
-  - os instrutores são desanexados e reanexados (`updateOrCreate` por `nompes+codpes`)
-  - os horários são desanexados e reanexados
+  - os docentes do Replicado ausentes são **adicionados** (`updateOrCreate` por `nompes+codpes`), sem remover vínculos manuais (`DEC-18`)
+  - os horários são sincronizados
   - a turma é salva
 - **E** o progresso é registrado de 0→100 no queue-monitor
 
 ### CEN-JOB-002 — Configuração do job de turmas
 - **Dado** o job `ProcessGetSchoolClassesFromReplicado`
 - **Então** `timeout=3600` e está monitorado pelo `romanzipp`
+- **E** ele é sempre despachado pela fila, independentemente de `IS_SUPERVISOR_CONFIG`
 
-### CEN-JOB-003 — ProcessImportOldDB é monitorado com timeout alto
+### CEN-JOB-003 — ProcessImportOldDB é histórico e será removido (`DEC-09`)
 - **Dado** o job `ProcessImportOldDB`
-- **Então** `timeout=9999` e está monitorado
+- **Então** o comportamento antigo (`timeout=9999`, monitorado) é registro histórico
+- **E** o job web é removido junto com a rota/tela na Fase 2
 
 ### CEN-JOB-004 — Progresso é consultável pelo MonitorController
 - **Dado** um job monitorado em execução ou concluído
-- **Quando** `MonitorController@getImportSchoolClassesJob` / `getImportOldDBJob` é consultado
+- **Quando** `MonitorController@getImportSchoolClassesJob` é consultado
 - **Então** é retornado o registro mais recente (max id; entre idênticos, a linha com max `progress`)
+- **E** `MonitorController@getImportOldDBJob` é removido junto com `OldDB` (`DEC-09`)
 
 ---
 
@@ -1489,7 +1521,7 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o período informado é usado
 - **Dado** nenhuma opção `--schoolterm`
 - **Quando** o comando é executado
-- **Então** o período aberto (ou mais recente) é resolvido
+- **Então** o período vigente (ou mais recente) é resolvido
 
 ### CEN-CMD-003 — report:compare-classes classifica diferenças
 - **Dado** turmas locais e do Replicado para um período [N/D]
@@ -1603,7 +1635,7 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | `CEN-SCHOOLTERM-*` (001–022) | §3 (3 estados, datas inclusivas, sem sobrescrita, mutators), §6.1, §14 (validação) |
 | `CEN-SCHOOLCLASS-*` (001–016) | §6.2, §4.4 (chave única), §14 |
 | `CEN-INSTRUCTOR-*` (001–006) | §6.3, §13 (consulta Replicado com `tipfnc='Docente'`) |
-| `CEN-REQUISITION-*` (001–018) | §6.4, §7.7 (guarda de período aberto == solicitação), §14 |
+| `CEN-REQUISITION-*` (001–018) | §6.4, §7.7 (guarda de período vigente == solicitação), §14 |
 | `CEN-STUDENT-*` / `CEN-SCHOOLRECORD-*` | §6.5, §6.7, §13 (Student), §14 |
 | `CEN-ENROLLMENT-*` (001–016) | §6.6, §7.6 (multi-turmas), §7.7 (guarda de desinscrição), §14 |
 | `CEN-SELECTION-*` (001–018) | §6.8.1 (5 estados, preterir vs. desligar, unicidade), §7.2–7.3, §8 (frequência na confirmação), §4.14 |

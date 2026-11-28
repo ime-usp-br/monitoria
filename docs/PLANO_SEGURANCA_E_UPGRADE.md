@@ -206,7 +206,7 @@ Resultado:
 31 passed in 34.26s
 ```
 
-A suíte E2E cobre 12 arquivos/módulos: autenticação, certificados, inscrições, avaliações, frequências, templates de e-mail, relatórios, requisições, períodos letivos, seleções, tutores e usuários.
+A suíte E2E cobre 12 arquivos/módulos: autenticação, atestados, inscrições, avaliações, frequências, templates de e-mail, relatórios, requisições, períodos letivos, seleções, tutores e usuários.
 
 ---
 
@@ -241,7 +241,7 @@ Distribuição total: **1 critical, 15 high, 23 medium, 3 low, 7 sem severidade 
 - **Título:** bypass de autenticação no `TokenGuard` por credenciais de API não-string.
 - **Faixa afetada:** `<10.50.4`, incluindo toda a série 8, 9 e 10 antes do patch.
 - **Correção:** 10.50.4, 11.56.1, 12.68.0, 13.27.0.
-- **Exposição neste projeto:** o único endpoint de API é `GET /api/user` com `auth:sanctum` (`routes/api.php:17`). Não há guard `token` configurado em `config/auth.php`. A exposição direta é menor, mas a falha é de framework e deve ser corrigida.
+- **Exposição neste projeto:** o único endpoint de API é `GET /api/user` com `auth:sanctum` (`routes/api.php:17`), **rota a ser removida na Fase 2** (`DEC-23`). Não há guard `token` configurado em `config/auth.php`. A exposição direta é menor, mas a falha é de framework e deve ser corrigida.
 - **Ação:** upgrade de framework; não existe correção para Laravel 8.
 
 #### Laravel 8 — `CVE-2024-52301` (high)
@@ -254,7 +254,7 @@ Distribuição total: **1 critical, 15 high, 23 medium, 3 low, 7 sem severidade 
 
 - **Título:** bypass de validação de arquivo.
 - **Correção:** 10.48.29, 11.44.1, 12.1.1. **Sem correção na série 8.**
-- **Exposição:** o sistema aceita uploads de PDF e CSV (`StoreSchoolRecordRequest`, `StoreSchoolTermRequest`, `ImportOldDBRequest`). O bypass de `mimetypes`/`mimes` é relevante. Os arquivos são gravados em `storage/app`, fora do webroot, o que reduz o impacto, mas a validação ainda pode ser burlada.
+- **Exposição:** o sistema aceita uploads de PDF e CSV (`StoreSchoolRecordRequest`, `StoreSchoolTermRequest`, `ImportOldDBRequest` — este último **descontinuado** com a importação legada, `DEC-09`). O bypass de `mimetypes`/`mimes` é relevante. Os arquivos são gravados em `storage/app`, fora do webroot, o que reduz o impacto, mas a validação ainda pode ser burlada.
 
 #### Laravel 8 — demais avisos sem correção na série 8
 
@@ -479,7 +479,7 @@ A suíte PHPUnit é relevante e cobre os principais domínios:
 | Replicado | 9 |
 | ConsoleCommand | 9 |
 | Report | 6 |
-| OldDBImport | 6 |
+| OldDBImport | 6 (histórico; descontinuado — `DEC-09`) |
 | Instructor | 6 |
 | Kernel | 5 |
 | Job | 4 |
@@ -489,7 +489,7 @@ Pontos fortes:
 
 - Testes de Feature usam `RefreshDatabase`, seed de roles/permissões e stubs de Replicado.
 - Há testes de autorização negativa (403) em vários módulos.
-- Há testes de jobs, commands, kernel/schedule, importação de banco antigo e links assinados.
+- Há testes de jobs, commands, kernel/schedule, importação de banco antigo (histórica; descontinuada — `DEC-09`) e links assinados.
 - A suíte E2E cobre jornadas críticas de navegador, incluindo adulteração de link assinado e negação de acesso por perfil.
 
 ### 8.2 Lacunas relevantes para um upgrade major
@@ -689,7 +689,7 @@ Mudanças estruturais:
 - `staudenmeir/*` → **v2.12.1 / v1.17.3**.
 - `laratex` → **1.3.0-p1**.
 - `uspdev/laravel-usp-theme` → substituir o fork pessoal pela versão oficial **2.8.37** (ou a última sem `cadastros-auxiliares-client`).
-- Ajustar `password_resets` → `password_reset_tokens` ou manter a tabela antiga explicitamente em `config/auth.php`.
+- **Remover** a tabela sem uso `password_resets` (`DEC-25`); se o fluxo nativo de redefinição for adotado, usar `password_reset_tokens`, sem manter a tabela legada.
 - Remover `$namespace` do `RouteServiceProvider` se não estiver em uso.
 - Revisar `config/mail.php` para o formato do Symfony Mailer (`MAIL_SCHEME`, `MAIL_ENCRYPTION`).
 
@@ -821,7 +821,7 @@ Mitigações obrigatórias enquanto o MariaDB 10.5 for mantido:
 1. **Não expor a porta 3306** fora da rede interna; o compose atual não publica a porta.
 2. Apenas `app` e `worker` devem conseguir alcançar o banco; restringir a rede/firewall.
 3. Usar usuário de aplicação com privilégios mínimos no schema (sem `FILE`, `SUPER`, `PROCESS`).
-4. Manter o backup diário de **banco + `storage/app` + `.env`** copiado fora do servidor e **testar restore uma vez por semestre** (`DEC-10`).
+4. Manter o backup diário de **banco + `storage/app` + variáveis de ambiente (equivalente ao `.env` do Portainer)** copiado fora do servidor e **testar restore uma vez por semestre** (`DEC-10`).
 5. Monitorar logs de erro, tentativas de acesso e CVEs novas para MariaDB 10.5; aplicar mitigações compensatórias (WAF, rate limit, segmentação).
 6. Não introduzir funcionalidades que dependam de recursos exclusivos de MariaDB 11+.
 7. Registrar a exceção no inventário de riscos e revisá-la se houver mudança de compliance, incidente ou possibilidade de janela de migração.
