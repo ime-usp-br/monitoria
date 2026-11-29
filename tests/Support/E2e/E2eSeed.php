@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Console\Commands;
+namespace Tests\Support\E2e;
 
 use App\Models\Activity;
 use App\Models\ClassSchedule;

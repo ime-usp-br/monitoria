@@ -24,7 +24,15 @@ class AppServiceProvider extends ServiceProvider
      * @return void
      */
     public function register()
-    {       
+    {
+        // Suporte E2E (E2eSeed/FakeReplicadoDb/FreezeE2eClock) vive fora de
+        // app/ e só é registrado em testing com E2E_MODE=true. Em produção o
+        // namespace Tests\ não é autoloadável (composer install --no-dev).
+        if ($this->app->environment('testing')
+            && filter_var(config('monitoria.e2e.mode'), FILTER_VALIDATE_BOOLEAN)) {
+            $this->app->register(\Tests\Support\E2e\E2eServiceProvider::class);
+        }
+
         // Garante que o log do uspdev/replicado aponte para um local gravável
         // e SEMPRE absoluto. Em deploy sem Docker o CWD do worker varia
         // (supervisor inicia de /), então um caminho relativo como

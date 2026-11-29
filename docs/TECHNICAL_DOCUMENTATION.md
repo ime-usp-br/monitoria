@@ -398,13 +398,12 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 - **Segurança de rotas (`TEC-05`, `TEC-06`):** mutações de estado usam `POST`/`PATCH` com CSRF (nunca `GET`); o parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos; `TRUSTED_PROXIES` restrito ao proxy real (default apenas loopback), com `Permissions-Policy` e `Cache-Control: no-store` em telas autenticadas com dados pessoais.
 
 > **Implementado (`P1-C07`, `DEC-16`/`DEC-17`/`TEC-06`/`TEC-10`):** escopo departamental para Membro de Comissão em inscritos/históricos (visão global preservada para Presidente/Vice/Secretaria/Admin), remoção de telefone e de `getSexo`/`sexpes`, aviso nos 5 campos livres, `/privacidade`, `userinfo` removido do CSP, `Permissions-Policy`/`Cache-Control: no-store` e `TRUSTED_PROXIES` padrão loopback.
-- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** remover rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user` e o canal de broadcast morto. A importação legada web **já foi removida** (`DEC-09`). A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). Remover a tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` do `.env.example`. Manter nomes legados funcionais (`schoolterm_id`, `/schoolRecords`). Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para carregamento exclusivo de dev/teste. A suíte E2E roda apenas em **Chromium**.
-- **Tema visual (`DEC-24`):** o `laravel-usp-theme` adaptado deve ser espelhado na organização institucional `ime-usp-br`, com commit/tag travados no `composer.json`.
+- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user` e o canal de broadcast morto foram removidos no `P2-C01`. A importação legada web **já foi removida** (`DEC-09`). A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). A tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` saem no `P2-C03`. Nomes legados funcionais (`schoolterm_id`, `/schoolRecords`) são mantidos. O suporte E2E (`E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider`) vive em `tests/Support/E2e/` e só é registrado em `testing` + `E2E_MODE=true` (`P2-C02`). A suíte E2E roda apenas em **Chromium**.
+- **Tema visual (`DEC-24`):** o `laravel-usp-theme` é consumido do espelho institucional `ime-usp-br/laravel-usp-theme`, com commit `ee57f53` travado no `composer.json`/`composer.lock` (`P2-C02`).
 - **Banco (`DEC-18`):** MariaDB 10.5 mantido até o DevOps disponibilizar novo servidor; nomes de colunas/rotas legados não são renomeados (`DEC-25`).
 
-> **[Alvo Fase 2 — DEC-22 / DEC-23 / DEC-24 / DEC-25]:**
-> revisão de acessibilidade/idioma, limpeza dos stubs e isolamento dos arquivos
-> de simulação E2E do runtime de produção.
+> **[Alvo Fase 2 — DEC-22 / DEC-25]:**
+> revisão final de acessibilidade/idioma e limpeza dos resíduos de configuração.
 
 ---
 

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d90c5a1fa928e1ed0ddaa69bd8835fa9",
+    "content-hash": "8e43d7bda31f2f5e36fe6e30d5d2522c",
     "packages": [
         {
             "name": "brick/math",
@@ -8095,13 +8095,13 @@
             "version": "dev-master",
             "source": {
                 "type": "git",
-                "url": "https://github.com/ayrtonnotrya/laravel-usp-theme.git",
-                "reference": "bbbd4cb74eab3a2b1fa57cbc8da8fb683f132d7b"
+                "url": "https://github.com/ime-usp-br/laravel-usp-theme.git",
+                "reference": "ee57f53cbf3fc95ad0ed68b5ab6d31cc64cd604e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ayrtonnotrya/laravel-usp-theme/zipball/bbbd4cb74eab3a2b1fa57cbc8da8fb683f132d7b",
-                "reference": "bbbd4cb74eab3a2b1fa57cbc8da8fb683f132d7b",
+                "url": "https://api.github.com/repos/ime-usp-br/laravel-usp-theme/zipball/ee57f53cbf3fc95ad0ed68b5ab6d31cc64cd604e",
+                "reference": "ee57f53cbf3fc95ad0ed68b5ab6d31cc64cd604e",
                 "shasum": ""
             },
             "default-branch": true,
@@ -8134,7 +8134,7 @@
                 }
             ],
             "description": "usp theme for laravel",
-            "time": "2024-02-16T18:24:22+00:00"
+            "time": "2025-03-27T13:26:35+00:00"
         },
         {
             "name": "uspdev/replicado",

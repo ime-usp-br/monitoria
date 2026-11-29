@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Support\E2e;
+namespace Tests\Support\E2e;
 
 /**
  * Implementação de Uspdev\Replicado\DB usada quando o ASE não está disponível.

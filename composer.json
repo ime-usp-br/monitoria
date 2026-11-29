@@ -22,7 +22,7 @@
         "symfony/process": "^7.4|^8.0",
         "tijsverkoyen/css-to-inline-styles": "^2.4.0",
         "twig/twig": "^3.31.1",
-        "uspdev/laravel-usp-theme": "dev-master#bbbd4cb74eab3a2b1fa57cbc8da8fb683f132d7b",
+        "uspdev/laravel-usp-theme": "dev-master#ee57f53cbf3fc95ad0ed68b5ab6d31cc64cd604e",
         "uspdev/replicado": "^1.28.9",
         "uspdev/senhaunica-socialite": "^4.5.12"
     },
@@ -82,7 +82,7 @@
     "repositories": [
         {
             "type": "vcs",
-            "url": "https://github.com/ayrtonnotrya/laravel-usp-theme.git",
+            "url": "https://github.com/ime-usp-br/laravel-usp-theme.git",
             "no-api": true
         }
     ]

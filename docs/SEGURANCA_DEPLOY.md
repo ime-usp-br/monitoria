@@ -143,9 +143,10 @@ login, fila, e-mail, agendamento, relatório externo e healthcheck. Consulte
   privilégios mínimos (`TEC-06`).
 - **LaraTeX `^1.3.2`** (tag estável) e `minimum-stability: stable` no
   `composer.json`; não há dependência de `dev-main`.
-- O tema `uspdev/laravel-usp-theme` está pinado por commit no `composer.json` e
-  será **espelhado na organização institucional `ime-usp-br`** (com tag travada)
-  conforme `DEC-24`, até que o `uspdev` oficial suporte Laravel 13.
+- O tema `uspdev/laravel-usp-theme` é consumido do espelho institucional
+  `ime-usp-br/laravel-usp-theme`, com commit `ee57f53` travado no
+  `composer.json`/`composer.lock` (`DEC-24`, `P2-C02`), até que o `uspdev`
+  oficial suporte Laravel 13.
 - O token do relatório externo aceita `Authorization: Bearer` e,
   **transitoriamente**, query string (`DEC-15`); a query string será removida
   após o alinhamento com o consumidor externo.

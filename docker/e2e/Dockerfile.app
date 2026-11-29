@@ -48,7 +48,9 @@ RUN pip3 install --break-system-packages --no-cache-dir -r /tmp/python-requireme
 WORKDIR /var/www
 
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader
+# Ambiente de teste: inclui autoload-dev para carregar Tests\Support\E2e.
+# A imagem de produção continua sem dependências de desenvolvimento.
+RUN composer install --no-interaction --prefer-dist --no-scripts --no-autoloader
 
 COPY . /var/www
 
@@ -57,7 +59,7 @@ COPY --from=assets /app/public/build /var/www/public/build
 RUN mkdir -p /opt/e2e-storage \
     && cp -a storage/app/images /opt/e2e-storage/images
 
-RUN composer dump-autoload --no-dev --optimize --no-interaction
+RUN composer dump-autoload --optimize --no-interaction
 
 RUN mkdir -p storage/framework/cache/data \
              storage/framework/sessions \

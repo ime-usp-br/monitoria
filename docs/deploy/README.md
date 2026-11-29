@@ -149,6 +149,7 @@ responsabilidade da infraestrutura de cada ambiente.
 | `REPLICADO_TIMEOUT` | não | Segundos por tentativa (padrão `5`). |
 | `REPLICADO_RETRY` | não | Retentativas curtas (padrão `1`). |
 | `REPLICADO_CACHE_TTL` | não | Cache de leituras em segundos (padrão `600`). |
+| Tema visual (`uspdev/laravel-usp-theme`) | — | Fixado no espelho institucional `ime-usp-br/laravel-usp-theme` por commit no `composer.json`/`composer.lock` (`DEC-24`); não é variável de ambiente. |
 | `CERTIFICATE_SECRETARIA_EMAIL` | sim para atestados | Destino do pedido de atestado; se vazio, a solicitação falha explicitamente, sem falso sucesso (`DEC-02`, `TEC-10`). Não é segredo. |
 | `CERTIFICATE_COORDINATION_NAME` / `CERTIFICATE_COORDINATION_ROLE` | não | Nome e cargo exibidos no PDF do Atestado de Monitoria (substituem o nome fixo da coordenação). |
 | `CERTIFICATE_MIN_FREQUENCIES` | não | Mínimo de frequências `registered=true` para o Atestado de Conclusão; padrão `1`. |
@@ -426,6 +427,10 @@ mudança. Nunca registre o DSN ou tokens no repositório.
 - `main` é a referência estável.
 - As demais branches são temporárias.
 - Não existe `docs/deploy/BRANCHES.md` nem documento vivo de mapeamento.
+- Dependência de tema: `uspdev/laravel-usp-theme` vem de
+  `https://github.com/ime-usp-br/laravel-usp-theme.git`, com commit
+  `ee57f53cbf3fc95ad0ed68b5ab6d31cc64cd604e` travado no `composer.lock`
+  (`DEC-24`); forks pessoais não são usados.
 
 ## 11. Produção temporária e cutover
 

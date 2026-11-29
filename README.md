@@ -117,7 +117,12 @@ Clone o repositório
 Instale as dependências
 
     composer install
-    
+
+O tema visual `uspdev/laravel-usp-theme` é consumido do espelho institucional
+[`ime-usp-br/laravel-usp-theme`](https://github.com/ime-usp-br/laravel-usp-theme)
+com commit travado no `composer.json`/`composer.lock` (`DEC-24`). Não use forks
+pessoais.
+
 Restaure o arquivo de configuração
 
     cp .env.example .env
@@ -394,6 +399,10 @@ E2E_KEEP_STACK=1 ./scripts/run_e2e.sh -k schoolterms
 - Matriz dos 253 cenários: `e2e/coverage.yaml`.
 - Acessibilidade: `e2e/tests/test_accessibility.py` valida idioma, landmarks,
   tabelas com `thead`/`scope`, modais e mensagens reais de validação.
+- Suporte E2E isolado em `tests/Support/E2e/` (`E2eSeed`, `FakeReplicadoDb`,
+  `FreezeE2eClock`, `E2eServiceProvider`), carregado apenas com
+  `APP_ENV=testing` + `E2E_MODE=true`; a imagem de produção usa
+  `composer install --no-dev` e não autolocaliza o namespace `Tests\`.
 - Fixtures do Replicado: `e2e/fixtures/replicado/`.
 - Em kernels 7.x o ASE do `asedocker` sofre SIGSEGV; por isso o padrão é `E2E_REPLICADO_FAKE=true` (fixtures JSON geradas pelo `e2e:seed`).
 - Artefatos de falha ficam em `e2e/artifacts/`.

@@ -198,7 +198,9 @@ O `Dockerfile` da raiz é a base de sistema (PHP, extensões, TeX, Python), mas 
 FROM <imagem-base-construida-do-Dockerfile-da-raiz>
 WORKDIR /var/www
 COPY . /var/www
-RUN composer install --no-interaction --no-dev --optimize-autoloader \
+# O stack E2E é ambiente de teste: inclui autoload-dev para carregar
+# Tests\Support\E2e (E2eSeed/FakeReplicadoDb/...). Produção usa --no-dev.
+RUN composer install --no-interaction --optimize-autoloader \
     && npm ci \
     && npm run build
 ```
@@ -226,6 +228,10 @@ O serviço `seed` é o único responsável pelo schema: ele valida `APP_ENV=test
 - O arquivo `.env` do repositório **não** é usado pela stack E2E.
 - Toda configuração vem do `docker-compose.e2e.yml` (ou de um `.env.e2e` opcional, sem segredos).
 - `APP_ENV=testing`, `E2E_MODE=true`.
+- O suporte de simulação (`E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e
+  `E2eServiceProvider`) vive em `tests/Support/E2e/` e é carregado apenas em
+  `testing` com `E2E_MODE=true`; a imagem de produção usa `--no-dev` e não
+  autolocaliza `Tests\` (`DEC-24`).
 - `SENTRY_LARAVEL_DSN` vazio; nenhum envio de erro para fora.
 - `BROADCAST_DRIVER=log`.
 - Comunicação de rede apenas entre containers da stack; nenhuma chamada a `replicado.ime.usp.br`, `dev.uspdigital.usp.br` ou CDNs de terceiros durante os testes (ver seção 10.6).
@@ -449,7 +455,12 @@ As consultas reais do código usam as tabelas abaixo. As fixtures precisam conte
 
 ### 7.5 Fallback implementado: Replicado em JSON
 
-Quando `E2E_REPLICADO_FAKE=true` (padrão), o `E2eServiceProvider` faz `class_alias` de `Uspdev\Replicado\DB` para `App\Support\E2e\FakeReplicadoDb`. O alias só é aplicado com `E2E_MODE=true` **e** `APP_ENV=testing`; fora de testing o provider lança exceção, então produção e PHPUnit não são afetados.
+Quando `E2E_REPLICADO_FAKE=true` (padrão), o `E2eServiceProvider` (em
+`tests/Support/E2e/`) faz `class_alias` de `Uspdev\Replicado\DB` para
+`Tests\Support\E2e\FakeReplicadoDb`. O provider só é registrado pelo
+`AppServiceProvider` com `E2E_MODE=true` **e** `APP_ENV=testing`; o namespace
+`Tests\` não é autoloadável em produção (`composer install --no-dev`), então
+produção e PHPUnit comum não são afetados.
 
 - O seed grava `/e2e-artifacts/replicado.json` antes de criar os usuários.
 - O fake responde às mesmas chamadas `DB::fetch`/`DB::fetchAll` usadas pelos models e pelo pacote `Pessoa`.
@@ -556,6 +567,13 @@ docker/
     app-entrypoint.sh
     seed-entrypoint.sh
     nginx.conf
+tests/
+  Support/
+    E2e/
+      E2eSeed.php
+      FakeReplicadoDb.php
+      FreezeE2eClock.php
+      E2eServiceProvider.php
 e2e/
   Dockerfile
   requirements.txt

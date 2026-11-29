@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Middleware\CorrelationIdMiddleware;
-use App\Http\Middleware\FreezeE2eClock;
 use App\Http\Middleware\RateLimitLogin;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\SanitizeLoginRedirect;
@@ -43,8 +42,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $webAppend = [SanitizeLoginRedirect::class];
 
-        if (! empty($monitoriaConfig['e2e']['frozen_now'])) {
-            $webAppend[] = FreezeE2eClock::class;
+        // Congelamento de relógio exclusivo do E2E. A classe vive em
+        // tests/Support/E2e e não é autoloadável em produção. A fonte
+        // config/monitoria.php é lida diretamente porque o repositório de
+        // configuração ainda não está vinculado neste ponto do boot.
+        if (($monitoriaConfig['app_env'] ?? null) === 'testing'
+            && filter_var($monitoriaConfig['e2e']['mode'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            && ! empty($monitoriaConfig['e2e']['frozen_now'])) {
+            $webAppend[] = \Tests\Support\E2e\FreezeE2eClock::class;
         }
 
         $middleware->web(append: $webAppend);

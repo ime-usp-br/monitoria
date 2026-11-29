@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Middleware;
+namespace Tests\Support\E2e;
 
 use Carbon\Carbon;
 use Closure;
