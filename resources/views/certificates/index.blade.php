@@ -60,7 +60,7 @@
                                 $st = $selection->schoolclass->schoolterm;
                                 $label = "";
                                 if(!in_array($selection->schoolclass->coddis, App\Models\SchoolClass::getDisciplinesFromReplicadoBySchoolTermAndInstructor($st, $instructor))){
-                                    $label = "Foi constatado que ".( $instructor->getSexo() == "M" ? "o Prof. " : "a Profa. ");
+                                    $label = "Foi constatado que o(a) docente ";
                                     $label .= explode(" ", $instructor->nome_exibicao)[0]." não ministrou a disciplina ".$selection->schoolclass->coddis." no ".$st->period." de ".$st->year.".";
                                     $label .= " Isto se deve provavelmente a algum erro na solicitação da vaga de monitoria. Caso você precise que o atestado seja corrigido entre em contato com a secretaria de monitoria.";
                                 }

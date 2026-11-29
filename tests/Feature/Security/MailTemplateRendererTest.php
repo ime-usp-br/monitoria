@@ -115,7 +115,7 @@ class MailTemplateRendererTest extends TestCase
 
         $html = $this->renderer()->render($template, compact('student', 'selection', 'schoolclass'));
 
-        $this->assertStringStartsWith('Ana|Prof. Dr. |2° Semestre|Docente Teste', $html);
+        $this->assertStringStartsWith('Ana|Docente |2° Semestre|Docente Teste', $html);
     }
 
     public function test_rejeita_funcao_php_no_template(): void
@@ -153,11 +153,10 @@ class MailTemplateRendererTest extends TestCase
         $this->assertStringNotContainsString('secret', $html);
     }
 
-    public function test_converte_getsexo_para_sexo(): void
+    public function test_converte_tratamento_neutro_do_docente(): void
     {
         $syntax = app(MailTemplateSyntax::class);
 
-        $this->assertSame('{{ student.sexo }}', $syntax->toTwig('{{ $student->getSexo() }}'));
         $this->assertSame('{{ instructor.pronoun_treatment }}', $syntax->toTwig('{{ $instructor->getPronounTreatment() }}'));
         $this->assertSame('{{ student.primeiro_nome }}', $syntax->toTwig('{{ explode(" ", $student->nompes)[0] }}'));
     }
@@ -166,7 +165,7 @@ class MailTemplateRendererTest extends TestCase
     {
         $syntax = app(MailTemplateSyntax::class);
 
-        $this->assertSame([], $syntax->unsupportedPlaceholders('{{ $student->getSexo() }} {{ count($selections) }}'));
+        $this->assertContains('método getSexo()', $syntax->unsupportedPlaceholders('{{ $student->getSexo() }}'));
         $this->assertContains('função strtoupper()', $syntax->unsupportedPlaceholders('{{ strtoupper($student->nompes) }}'));
         $this->assertContains('método save()', $syntax->unsupportedPlaceholders('{{ $student->save() }}'));
         $this->assertSame([], $syntax->unsupportedDirectives('Contato: monitoria@ime.usp.br'));

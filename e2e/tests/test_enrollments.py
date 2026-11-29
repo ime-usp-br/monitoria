@@ -257,3 +257,26 @@ def test_cen_enrollment_016_showall_sem_permissao(page_as):
     page = page_as("docente")
     response = page.goto(f"{BASE_URL}/enrollments/showAll")
     assert response.status == 403
+
+
+@pytest.mark.p1
+def test_cen_privacy_showall_membro_so_do_departamento(page_as):
+    mac = db.fetch_one(
+        "select s.nompes from students s "
+        "join enrollments e on e.student_id=s.id "
+        "join school_classes c on c.id=e.school_class_id "
+        "where c.coddis like 'MAC%%' limit 1"
+    )
+    mae = db.fetch_one(
+        "select s.nompes from students s "
+        "join enrollments e on e.student_id=s.id "
+        "join school_classes c on c.id=e.school_class_id "
+        "where c.coddis like 'MAE%%' limit 1"
+    )
+    assert mac is not None and mae is not None
+
+    page = page_as("membro_comissao")
+    page.goto(f"{BASE_URL}/enrollments/showAll")
+    body = page.locator("body").inner_text()
+    assert mac["nompes"] in body
+    assert mae["nompes"] not in body

@@ -63,7 +63,8 @@ O cookie seguro é ativado automaticamente quando `APP_ENV=production`.
 O NPM deve enviar `X-Forwarded-For`, `X-Forwarded-Proto`,
 `X-Forwarded-Host` e `X-Forwarded-Port`, removendo esses headers de requisições
 externas. A aplicação confia nos proxies configurados em `TRUSTED_PROXIES`
-(`bootstrap/app.php`).
+(`bootstrap/app.php`). O default é **apenas loopback** (`127.0.0.1,::1`); em
+produção, informe explicitamente o IP/CIDR do NPM.
 
 Cabeçalhos (`TEC-06`): `Permissions-Policy` restritiva e `Cache-Control: no-store`
 nas telas autenticadas com dados pessoais.

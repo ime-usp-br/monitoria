@@ -183,42 +183,6 @@ class Student extends Model
         return array_values($res);
     }
 
-    public function getTelefonesFromReplicado()
-    {
-        $query = " SELECT TP.codddi, TP.codddd, TP.numtel, TP.tiptelpes";
-        $query .= " FROM TELEFPESSOA AS TP";
-        $query .= " WHERE TP.codpes=:codpes";
-        $query .= " AND (TP.tiptelpes=:residencial OR TP.tiptelpes=:celular)";
-        $param = [
-            "codpes"=>$this->codpes,
-            "residencial"=>"residencial",
-            "celular"=>"celular"
-        ];
-
-        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-
-        return $res;
-    }
-
-    public function getSexo()
-    {
-        try {
-            $query = " SELECT P.sexpes";
-            $query .= " FROM PESSOA AS P";
-            $query .= " WHERE P.codpes = :codpes";
-            $param = [
-                'codpes' => $this->codpes,
-            ];
-
-            $res = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
-        } catch (\Throwable $e) {
-            report($e);
-            return null;
-        }
-
-        return !empty($res) ? $res[0]['sexpes'] : null;
-    }
-
     // Função usada para pegar o vinculo em determinado periodo, util para dados importados do sistema antigo 
     public function getVinculoFromReplicadoAtSchoolTerm(SchoolTerm $st)
     {

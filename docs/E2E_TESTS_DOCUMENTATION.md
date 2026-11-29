@@ -663,6 +663,7 @@ markers =
 - Testes de autorização agrupados por papel (`parametrize`) para evitar duplicação.
 - Um assert principal por teste; asserts auxiliares são permitidos para confirmar estado.
 - Setup via manifesto/seed; ações via UI; asserções via UI, salvo quando o cenário exigir banco, arquivo ou e-mail.
+- Privacidade: `test_privacy.py` cobre a página pública, o aviso nos campos livres e a variante 403 de Membro de Comissão de outro departamento em `showAll`/`download` de histórico; a visão global de Presidente/Vice/Secretaria/Admin é validada na matriz de autorização.
 
 ### 10.2 Seletores
 
@@ -919,6 +920,7 @@ Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 - Para cada papel, validar as entradas visíveis no menu lateral e o 403 nas rotas proibidas.
 - Não testar apenas a ausência do link; acessar a URL diretamente.
 - O login como usuário sem papel deve permanecer autenticado, mas sem acesso às áreas restritas.
+- Em `enrollments.showAll` e `schoolrecords.download`, Membro Comissão de outro departamento recebe 403/visão restrita; Presidente, Vice, Secretaria e Admin mantêm a visão global (`DEC-16`).
 
 ---
 

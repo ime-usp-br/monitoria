@@ -577,6 +577,7 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um `SchoolRecord` com `file_path` que existe no storage
 - **Quando** um usuário com `baixar histórico escolar` acessa `schoolRecords.download`
 - **Então** o arquivo é baixado com o nome `{primeirosegmentodocaminho}.pdf`
+- **E** Membro Comissão só baixa histórico de aluno inscrito em turma do próprio departamento; Presidente, Vice, Secretaria e Admin têm acesso global (`DEC-16`)
 - **Dado** um `SchoolRecord` cujo `file_path` não existe no storage
 - **Quando** o download é solicitado
 - **Então** a regra `StorageFileExists` falha com a mensagem "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
@@ -679,15 +680,37 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele exclui a inscrição de T1
 - **Então** as inscrições de T1 e T2 são excluídas (conjunto como unidade)
 
-### CEN-ENROLLMENT-015 — showAll lista alunos inscritos no período
-- **Dado** um período com inscrições de vários alunos
-- **Quando** um usuário com `visualizar todos inscritos` acessa `enrollments.showAll` para o período
-- **Então** os alunos com inscrições no período são listados em ordem alfabética de nome
+### CEN-ENROLLMENT-015 — showAll lista inscritos conforme o escopo de papel
+- **Dado** um período com inscrições de alunos em MAC e MAT
+- **Quando** um usuário com `visualizar todos inscritos` acessa `enrollments.showAll`
+- **Então** os alunos são listados em ordem alfabética de nome
+- **E** Membro Comissão vê apenas alunos com inscrição no próprio departamento
+- **E** Presidente, Vice, Secretaria e Administrador mantêm a visão global (`DEC-16`)
+- **E** a listagem não exibe telefone pessoal
 
 ### CEN-ENROLLMENT-016 — ShowAll sem permissão é negado
 - **Dado** um usuário sem a permissão `visualizar todos inscritos`
 - **Quando** ele acessa `enrollments.showAll`
 - **Então** o acesso é negado
+
+### CEN-PRIVACY-001 — Minimização de dados nos modelos e listagens (`DEC-16`)
+- **Dado** o código e as telas do sistema
+- **Quando** são inspecionados `Student`, `Instructor`, listagens e mensagens
+- **Então** não há `getSexo`/`sexpes`, nem telefone pessoal exibido
+- **E** `getPronounTreatment()` retorna tratamento neutro sem consultar o Replicado
+- **E** o relatório interno em PDF não expõe e-mails (`P1-C07`)
+
+### CEN-PRIVACY-002 — Aviso nos cinco campos livres
+- **Dado** os campos `enrollments.observacoes`, `requisitions.comments`, `self_evaluations.secondary_activity`, `self_evaluations.comments` e `instructor_evaluations.comments`
+- **Quando** os formulários são exibidos
+- **Então** cada campo mostra "Evite inserir dados médicos ou informações pessoais sensíveis"
+
+### CEN-PRIVACY-003 — Página de privacidade e cabeçalhos
+- **Dado** um visitante ou usuário autenticado
+- **Quando** `/privacidade` é acessado
+- **Então** a página informa finalidade, acesso, minimização, retenção e canal do titular
+- **E** respostas autenticadas com dados pessoais enviam `Permissions-Policy` e `Cache-Control: no-store`
+- **E** o relatório CSP remove `userinfo` das URLs
 
 ---
 
@@ -1723,6 +1746,7 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | `CEN-REQUISITION-*` (001–018) | §6.4, §7.7 (guarda de período vigente == solicitação), §14 |
 | `CEN-STUDENT-*` / `CEN-SCHOOLRECORD-*` | §6.5, §6.7, §13 (Student), §14 |
 | `CEN-ENROLLMENT-*` (001–016) | §6.6, §7.6 (multi-turmas), §7.7 (guarda de desinscrição), §14 |
+| `CEN-PRIVACY-*` (001–003) | §5.2 (minimização), §9, §10.4, §11.5, §13 |
 | `CEN-SELECTION-*` (001–018) | §6.8.1 (5 estados, preterir vs. desligar, unicidade), §7.2–7.3, §8 (frequência na confirmação), §4.14 |
 | `CEN-FREQUENCY-*` (001–011) | §6.9, §7.5 (janela mensal), §11.3 (URLs assinadas temporárias) |
 | `CEN-TUTOR-*` (001–011) | §6.10, §7.3 (desligamento), §7.4 (voluntário) |

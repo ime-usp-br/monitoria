@@ -95,6 +95,7 @@
     </div>
     <div class="col-12 col-md-6">
         <div>
+            @include('partials.privacy-notice')
             <textarea class="custom-form-control" type="checkbox" name="observacoes" style="max-width:400px;height:200px">{{ isset($inscricao) ? $inscricao->observacoes : '' }}</textarea>
         </div>
     </div>

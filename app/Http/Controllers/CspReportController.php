@@ -61,14 +61,6 @@ class CspReportController extends Controller
             $url .= $parts['scheme'].'://';
         }
 
-        if (isset($parts['user'])) {
-            $url .= $parts['user'];
-            if (isset($parts['pass'])) {
-                $url .= ':'.$parts['pass'];
-            }
-            $url .= '@';
-        }
-
         $url .= $parts['host'] ?? '';
 
         if (isset($parts['port'])) {

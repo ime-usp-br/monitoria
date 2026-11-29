@@ -120,7 +120,7 @@ class TutorController extends Controller
                 $selection->enrollment->save();
             });
     
-            Session::flash('alert-success',  ($selection->student->getSexo() == "F" ? "A monitora " : "O monitor ").$selection->student->nome_exibicao." passou a ser voluntári".($selection->student->getSexo() == "F" ? "a." : "o." ));
+            Session::flash("alert-success", "A monitoria de ".$selection->student->nome_exibicao." passou a ser voluntária.");
             return back();
         }else{
             Session::flash('alert-warning', 'Esta monitoria encontra-se com status '.$selection->sitatl.'.');
@@ -143,7 +143,7 @@ class TutorController extends Controller
                 $selection->enrollment->save();
             });
     
-            Session::flash('alert-success', ($selection->student->getSexo() == "F" ? "A monitora " : "O monitor " ).$selection->student->nome_exibicao." deixou de ser voluntári".($selection->student->getSexo() == "F" ? "a." : "o." ));
+            Session::flash("alert-success", "A monitoria de ".$selection->student->nome_exibicao." deixou de ser voluntária.");
             return back();
         }else{
             Session::flash('alert-warning', 'Esta monitoria encontra-se com status '.$selection->sitatl.'.');

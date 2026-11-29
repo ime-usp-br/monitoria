@@ -370,7 +370,9 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 - **Idioma e acessibilidade (`DEC-22`, `TEC-11`):** sistema oficialmente **monolíngue em `pt-BR`**, sem infraestrutura de tradução; conformidade prática **WCAG 2.1/2.2 Nível AA** nos fluxos principais (teclado, rótulos, contraste e zoom), mantendo o tema institucional USP/Bootstrap. Inclui `<html lang="pt-BR">`, `locale = 'pt_BR'` e traduções do Laravel em português, IDs únicos, `<label for>` associados, `<main>`/`<nav>`/`<thead scope>`, `role="dialog"`, `role="alert"`/`aria-live`, nomes acessíveis em botões de ícone, trava contra duplo clique e páginas 403/404/500 em português. Limites de formulário visíveis, feedback de sucesso/erro por campo e alerta ao sair de formulário longo sem salvar.
 - **Correções técnicas pontuais (`TEC-10`):** classe de e-mail correta no teste de avaliação do docente; leitura apenas de atributos existentes em `MailTemplateContext`; `periodoId` incluído no modal de busca de turmas; falha explícita no atestado sem `CERTIFICATE_SECRETARIA_EMAIL`; nomes de gráficos sem colisão e `create_graphs.py` robusto a `courses` vazio; `ShouldBeUnique` real e proteção contra divisão por zero em jobs; `CspReportController` sem `user:pass@`; `school_term_id` obrigatório nas buscas de turma em `store`/importação.
 - **Configuração de runtime (`TEC-09`):** `config/monitoria.php` é a fonte única de `unidade`, `is_supervisor`, `force_https`, `trusted_proxies`, `log_as_administrator`, `e2e.*`, `replicado.pathlog`, `report.python_cmd` e `backup.*`. Nenhum arquivo de `app/`, `routes/`, `resources/` ou `bootstrap/` chama `env()`; o `bootstrap/app.php` carrega a mesma fonte diretamente porque o repositório de configuração ainda não está vinculado naquele ponto. Em `APP_ENV=production`, o `AppServiceProvider@boot` valida `APP_DEBUG=false`, `APP_KEY` não vazia, `CERTIFICATE_SECRETARIA_EMAIL` e `EXTERNAL_REPORT_TOKEN`, falhando com mensagem clara. Não há redirecionamento global de e-mail: `Mailpit` é usado apenas em desenvolvimento/teste.
-- **Segurança de rotas (`TEC-05`, `TEC-06`):** mutações de estado usam `POST`/`PATCH` com CSRF (nunca `GET`); o parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos; `TRUSTED_PROXIES` restrito ao proxy real, com `Permissions-Policy` e `Cache-Control: no-store` em telas autenticadas com dados pessoais.
+- **Segurança de rotas (`TEC-05`, `TEC-06`):** mutações de estado usam `POST`/`PATCH` com CSRF (nunca `GET`); o parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos; `TRUSTED_PROXIES` restrito ao proxy real (default apenas loopback), com `Permissions-Policy` e `Cache-Control: no-store` em telas autenticadas com dados pessoais.
+
+> **Implementado (`P1-C07`, `DEC-16`/`DEC-17`/`TEC-06`/`TEC-10`):** escopo departamental para Membro de Comissão em inscritos/históricos (visão global preservada para Presidente/Vice/Secretaria/Admin), remoção de telefone e de `getSexo`/`sexpes`, aviso nos 5 campos livres, `/privacidade`, `userinfo` removido do CSP, `Permissions-Policy`/`Cache-Control: no-store` e `TRUSTED_PROXIES` padrão loopback.
 - **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** remover rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user` e o canal de broadcast morto. A importação legada web **já foi removida** (`DEC-09`). A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). Remover a tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` do `.env.example`. Manter nomes legados funcionais (`schoolterm_id`, `/schoolRecords`). Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para carregamento exclusivo de dev/teste. A suíte E2E roda apenas em **Chromium**.
 - **Tema visual (`DEC-24`):** o `laravel-usp-theme` adaptado deve ser espelhado na organização institucional `ime-usp-br`, com commit/tag travados no `composer.json`.
 - **Banco (`DEC-18`):** MariaDB 10.5 mantido até o DevOps disponibilizar novo servidor; nomes de colunas/rotas legados não são renomeados (`DEC-25`).
@@ -468,7 +470,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `edit` | `Aluno`; período de inscrições | Formulário de edição. |
 | `update` | `Aluno`; período de inscrições | Exige histórico escolar do período (o aluno já inscrito o enviou) e normaliza booleanos `voluntario`/`disponibilidade_*`. Atualiza **todas as inscrições do mesmo aluno + coddis no período**, ressincronizando as bolsas de cada uma, em `DB::transaction`. |
 | `destroy` | `Aluno`; período de inscrições | Busca todas as inscrições do aluno+coddis no período. Se alguma possuir `Selection` → bloqueia a exclusão ("você foi selecionado... comunique a comissão"). Caso contrário, exclui todas em `DB::transaction`. |
-| `showAll` | `visualizar todos inscritos` | Lista alunos com inscrições no período escolhido, ordenados por nome. |
+| `showAll` | `visualizar todos inscritos` | Lista alunos com inscrições no período escolhido, ordenados por nome. **Membro Comissão** vê apenas turmas do próprio departamento; Presidente, Vice, Secretaria e Administrador mantêm a visão global (`DEC-16`). Sem telefone pessoal e sem consulta de sexo. |
 
 ### 6.7 Histórico Escolar — `SchoolRecordController`
 
@@ -477,7 +479,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `create` | `Aluno`; período de inscrições | Exibe formulário de upload. |
 | `store` | `Aluno`; período de inscrições | Armazena o PDF sob `{year}{period[0]}`; cria `SchoolRecord` para o período de inscrições + aluno autenticado. Redireciona para inscrições. |
 | `update` | `Aluno`; período de inscrições | Substitui o `file_path` no lugar. |
-| `download` | `baixar histórico escolar` | Baixa o arquivo armazenado como `{primeirosegmentodocaminho}.pdf` (validado pela regra `StorageFileExists`). |
+| `download` | `baixar histórico escolar` | Baixa o arquivo armazenado como `{primeirosegmentodocaminho}.pdf` (validado pela regra `StorageFileExists`). **Membro Comissão** só baixa histórico de aluno com inscrição em turma do próprio departamento no período; Presidente, Vice, Secretaria e Administrador mantêm acesso global (`DEC-16`). |
 | index/show/edit/destroy | — | Stubs vazios. |
 
 ### 6.8 Seleção de Monitores — `SelectionController`
@@ -926,10 +928,10 @@ diretamente** — todos usam `ReplicadoService::rows/fetch/vinculos`.
   (`nome_social ?: nompes/name`) em telas, e-mails e atestados.
 - `codpes` é único em `users`, `students` e `instructors`; a migration
   `unique_codpes_and_dedupe` reatribui FKs antes de remover duplicatas.
-- Consultas migradas: `Student` (pessoa/vínculo/telefones/sexo), `Instructor`
-  (docente por codpes/turma/sexo), `SchoolClass` (disciplinas/turmas/estimativa),
+- Consultas migradas: `Student` (pessoa/vínculo), `Instructor`
+  (docente por codpes/turma), `SchoolClass` (disciplinas/turmas/estimativa),
   `ClassSchedule`, `Department`, `Course` e `User::getVinculosFromReplicadoByCodpes`.
-  `getTelefonesFromReplicado`/`getSexo` continuam marcados como legado (`DEC-16`).
+  `getTelefonesFromReplicado` e `getSexo` foram removidos (`P1-C07`, `DEC-16`); `getPronounTreatment()` retorna tratamento neutro "Docente " sem consultar `sexpes`.
 
 Configuração: `config/replicado.php` lê `REPLICADO_HOST/PORT/DATABASE/...`,
 `REPLICADO_TIMEOUT`, `REPLICADO_RETRY` e `REPLICADO_CACHE_TTL`. Nenhum `env()`
@@ -942,7 +944,7 @@ Configuração: `config/replicado.php` lê `REPLICADO_HOST/PORT/DATABASE/...`,
 - **Vínculo mais recente:** a verificação considera todos os vínculos ativos/mais recentes (matrícula restabelecida, pós-graduação, transição aluno→docente), atualizando papéis sem prender a conta no perfil antigo.
 - **Nome social:** tem prioridade sobre o nome civil em telas, listas, e-mails e atestados.
 - **Identidade única:** `codpes` é chave única em `users`, `students` e `instructors`; mudança de nome atualiza o registro, sem duplicar.
-- **Minimização:** remover a exibição de telefone pessoal das listagens da Comissão (manter e-mail institucional) e eliminar a consulta de sexo (`sexpes`), com redação neutra.
+- **Minimização (`P1-C07`):** telefone pessoal removido das listagens da Comissão; consulta de sexo (`sexpes`) eliminada; redação neutra em e-mails, telas e atestados. Membros de Comissão ficam restritos ao próprio departamento; Presidente/Vice/Secretaria/Admin mantêm visão global.
 - **Configuração compatível com cache:** nenhuma chamada direta a `env()` fora de `config/*.php`; configurações críticas validadas no boot.
 
 > **Implementado (`P1-C03`, `DEC-12`/`TEC-10`):** adaptador centralizado, cache

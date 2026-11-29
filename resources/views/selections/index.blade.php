@@ -41,7 +41,7 @@
                                     {{ $horario->diasmnocp . ' ' . $horario->horent . ' ' . $horario->horsai }} <br/>
                                 @endforeach
                             </td>
-                            <td class="text-left" style="white-space: nowrap;">{{ $solicitacao->instructor->getPronounTreatment() . $solicitacao->instructor->nome_exibicao}}</td>
+                            <td class="text-left" style="white-space: nowrap;">{{ $solicitacao->instructor->nome_exibicao }}</td>
                             <td>{{$solicitacao->requested_number}}</td>
                             <td>{{count($solicitacao->schoolclass->enrollments)}}</td>
                             <td>{{$solicitacao->schoolclass->calcEstimadedEnrollment()}}</td>

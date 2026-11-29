@@ -45,6 +45,23 @@ class CspReportTest extends TestCase
             });
     }
 
+    public function test_endpoint_de_relatorio_csp_remove_userinfo_da_url(): void
+    {
+        Log::spy();
+
+        $this->postJson('/csp-report', [
+            'csp-report' => [
+                'document-uri' => 'https://usuario:senha@example.test/page?token=secret',
+                'violated-directive' => "script-src 'self'",
+            ],
+        ])->assertNoContent();
+
+        Log::shouldHaveReceived('warning')
+            ->once()
+            ->withArgs(fn ($message, $context) => $message === 'csp_report'
+                && ($context['report']['document-uri'] ?? null) === 'https://example.test/page');
+    }
+
     public function test_endpoint_de_relatorio_csp_ignora_payload_grande(): void
     {
         Log::spy();

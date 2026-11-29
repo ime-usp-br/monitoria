@@ -126,6 +126,7 @@
 
         <div class="row custom-form-group">
             <div class="col-lg">
+                    @include('partials.privacy-notice')
                     <label class="pb-1" >Comentários:</label>
                     <input class="custom-form-control" type="text" name="comments"
                         value="{{ old('comments') ?? $selection->instructorevaluation->comments ?? ''}}"

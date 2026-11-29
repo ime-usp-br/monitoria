@@ -41,7 +41,6 @@
                             <th>Disponibilidade de noite</th>
                             <th>Preferência pelo período</th>
                             <th>Outras<br>Bolsas</th>
-                            <th>Telefone</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -115,11 +114,6 @@
                                     @endphp
                                     @foreach($scholarships as $scholarship)
                                         {{ $scholarship }} <br/>
-                                    @endforeach
-                                </td>
-                                <td style="white-space: nowrap;">
-                                    @foreach($aluno->getTelefonesFromReplicado() as $tel)
-                                        {{ "+".$tel['codddi']." (".$tel['codddd'].") ".$tel['numtel'] }}<br>
                                     @endforeach
                                 </td>
                             </tr>

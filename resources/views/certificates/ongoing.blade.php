@@ -44,12 +44,11 @@
 
    \end{center}
    \hspace{2cm} Atestamos para os devidos fins que \textbf{{!! \App\Services\LatexEscaper::escape($selection->student->nome_exibicao) !!}}
-   é {!! $selection->student->getSexo() == "F" ? "aluna-monitora" : "aluno-monitor" !!}
+   é pessoa monitora
   do Instituto de Matemática, Estatística e Ciência da Computação da Universidade de São Paulo, sem vínculo
   empregatício, até o final do {!! \App\Services\LatexEscaper::escape($selection->schoolclass->schoolterm->period) !!} de {!! \App\Services\LatexEscaper::escape((string) $selection->schoolclass->schoolterm->year) !!}, 
   junto à disciplina “\textbf{{!! \App\Services\LatexEscaper::escape($selection->schoolclass->coddis) !!} - {!! \App\Services\LatexEscaper::escape($selection->schoolclass->nomdis) !!}}”, sob a responsabilidade 
-  {!! $selection->requisition->instructor->getPronounTreatment() == "Prof. Dr. " ? "do" : "da" !!}
-  {!! \App\Services\LatexEscaper::escape($selection->requisition->instructor->getPronounTreatment() . $selection->requisition->instructor->nome_exibicao) !!}.
+  de {!! \App\Services\LatexEscaper::escape($selection->requisition->instructor->nome_exibicao) !!}.
   \\[3cm]
 \begin{flushright}
   @php

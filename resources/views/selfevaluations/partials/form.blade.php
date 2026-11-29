@@ -90,6 +90,7 @@
 
         <div class="row custom-form-group">
             <div class="col-lg">
+                    @include('partials.privacy-notice')
                     <label class="pb-1" >Quais atividades você desempenhou além do atendimento aos alunos e correção das listas de exercícios?</label>
                     <input class="custom-form-control" type="text" name="secondary_activity"
                         value="{{ old('secondary_activity') ?? $selection->selfevaluation->secondary_activity ?? ''}}"
@@ -127,6 +128,7 @@
 
         <div class="row custom-form-group">
             <div class="col-lg">
+                    @include('partials.privacy-notice')
                     <label class="pb-1" >Comentários, reclamações ou sugestões:</label>
                     <input class="custom-form-control" type="text" name="comments"
                         value="{{ old('comments') ?? $selection->selfevaluation->comments ?? ''}}"

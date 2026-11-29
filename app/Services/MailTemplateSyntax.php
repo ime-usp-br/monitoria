@@ -79,12 +79,12 @@ class MailTemplateSyntax
 
             preg_match_all('/->([A-Za-z_][A-Za-z0-9_]*)\s*\(/', $expression, $methods);
             foreach ($methods[1] as $method) {
-                if (! in_array($method, ['getSexo', 'getPronounTreatment'], true)) {
+                if (! in_array($method, ['getPronounTreatment'], true)) {
                     $problems[] = 'método '.$method.'()';
                 }
             }
 
-            $clean = preg_replace('/\b(getSexo|getPronounTreatment)\s*\(\s*\)/', '', $expression);
+            $clean = preg_replace('/\bgetPronounTreatment\s*\(\s*\)/', '', $expression);
             $clean = preg_replace('/explode\(\s*([\'"])\s*\1\s*,\s*.*?\)\s*\[\s*0\s*\]/', '', $clean);
 
             preg_match_all('/\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/', $clean, $functions);
@@ -112,7 +112,6 @@ class MailTemplateSyntax
     {
         $expression = str_replace('->', '.', $expression);
         $expression = preg_replace('/\$(?=[A-Za-z_])/', '', $expression);
-        $expression = preg_replace('/\bgetSexo\s*\(\s*\)/i', 'sexo', $expression);
         $expression = preg_replace('/\bgetPronounTreatment\s*\(\s*\)/i', 'pronoun_treatment', $expression);
         $expression = preg_replace(
             '/explode\(\s*([\'"])\s*\1\s*,\s*([A-Za-z_][A-Za-z0-9_.]*?)\s*\.nompes\s*\)\s*\[\s*0\s*\]/',

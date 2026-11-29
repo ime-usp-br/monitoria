@@ -21,8 +21,8 @@ class MailTemplateContext
 
     public function build(array $context, string $template): array
     {
-        $includeSexo = str_contains($template, 'sexo');
-        $this->includePronoun = str_contains($template, 'pronoun');
+        $includeSexo = false;
+        $this->includePronoun = true;
 
         return array_map(
             fn ($value) => $this->value($value, $includeSexo),
@@ -94,12 +94,7 @@ class MailTemplateContext
             'primeiro_nome' => explode(' ', trim((string) $student->nome_exibicao))[0] ?? '',
             'codpes' => $student->codpes,
             'codema' => $student->codema,
-            'sexpes' => $student->sexpes,
         ];
-
-        if ($includeSexo) {
-            $data['sexo'] = $student->getSexo();
-        }
 
         return $data;
     }

@@ -36,6 +36,7 @@ use App\Http\Controllers\InstructorEvaluationController;
 
 // Público
 Route::get('/', [MainController::class, 'index'])->name('home');
+Route::view('/privacidade', 'privacy')->name('privacy');
 Route::post('/csp-report', CspReportController::class)->name('csp.report')->middleware('throttle:30,1');
 Route::post('/schoolterms/download', [SchoolTermController::class, 'download'])->name('schoolterms.download');
 Route::get('/reports/external', [ReportController::class, 'external'])->name('reports.external')->middleware('throttle:20,1');

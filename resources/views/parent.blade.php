@@ -76,6 +76,9 @@
               </li>
           @endcan
           <li>
+              <a href="{{ route('privacy') }}">Aviso de Privacidade</a>
+          </li>
+          <li>
               <form style="padding:0px;" action="{{ route('logout') }}" method="POST" id="logout_form2">
                   @csrf
                   <a href="#" id="logout-link">Sair</a>

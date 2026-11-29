@@ -109,3 +109,22 @@ def test_cen_schoolrecord_005_download_valida_storage(page_as, manifest):
         page, "POST", "/schoolrecords/download", {"schoolrecord_id": 99999}
     )
     assert response.status == 302
+
+
+@pytest.mark.p1
+def test_cen_privacy_download_membro_outro_departamento_403(page_as, manifest):
+    row = db.fetch_one(
+        "select sr.id from school_records sr "
+        "join enrollments e on e.student_id=sr.student_id "
+        "join school_classes c on c.id=e.school_class_id "
+        "where c.coddis like 'MAC%%' and sr.schoolterm_id=%s limit 1",
+        (manifest["terms"]["open"]["id"],),
+    )
+    assert row is not None
+
+    page = page_as("membro_comissao_mae")
+    page.goto(BASE_URL)
+    response = http.submit(
+        page, "POST", "/schoolrecords/download", {"schoolrecord_id": row["id"]}
+    )
+    assert response.status == 403

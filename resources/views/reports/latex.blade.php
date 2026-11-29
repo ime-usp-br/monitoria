@@ -134,8 +134,8 @@ A figura abaixo mostra a relação de monitorias dos departamentos ao longo do t
     {!! \App\Services\LatexEscaper::escape($row['coddis']) !!} &
     {!! \App\Services\LatexEscaper::escape($row['codtur']) !!} &
     {!! \App\Services\LatexEscaper::escape($row['nomdis']) !!} &
-    \href{mailto:{!! \App\Services\LatexEscaper::escape($row['instructor_email']) !!}}{{!! \App\Services\LatexEscaper::escape($row['instructor']) !!}} &
-    \makecell[l]{@foreach($row['selections'] as $selection) \href{mailto:{!! \App\Services\LatexEscaper::escape($selection['email']) !!}}{{!! \App\Services\LatexEscaper::escape($selection['name']) !!}} {!! $selection['voluntary'] ? "(Voluntário)" : "" !!}\\ @endforeach} &
+    {!! \App\Services\LatexEscaper::escape($row['instructor']) !!} &
+    \makecell[l]{@foreach($row['selections'] as $selection) {!! \App\Services\LatexEscaper::escape($selection['name']) !!} {!! $selection['voluntary'] ? "(Voluntário)" : "" !!}\\ @endforeach} &
     \makecell[l]{@foreach($row['selections'] as $selection) {!! \App\Services\LatexEscaper::escape($selection['course']) !!}\\ @endforeach}
     \\
     \midrule

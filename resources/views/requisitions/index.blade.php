@@ -129,9 +129,7 @@
                                             Editar
                                         </a>
                                     @else
-                                        Já foi solicitado {{ $turma->requisition->instructor->getPronounTreatment() == 'Prof. Dr. ' ? 'pelo' : 'pela' }}
-                                        {{ $turma->requisition->instructor->getPronounTreatment() }}
-                                        {{ $turma->requisition->instructor->nome_exibicao }}
+                                        Já foi solicitado pela pessoa docente {{ $turma->requisition->instructor->nome_exibicao }}
                                     @endif
                                 </td>
                             @else

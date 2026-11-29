@@ -16,8 +16,7 @@
                 <div class="col-12">
                     Caso você queira realizar uma operação condicional pode-se usar o <a href="https://en.wikipedia.org/wiki/Elvis_operator" target="_blank">Elvis Operator</a> 
                     envolvido entre chaves. <br>
-                    Por exemplo, escrever "monitora" se for do sexo feminino e "monitor" se for do sexo masculino: <br>
-                    <b>{{ "{"."{ $"."student->getSexo() == 'F' ? 'monitora' : 'monitor' "."}"."}" }}</b>.<br> 
+                    Adote redação neutra: "monitor(a)", "aluno(a)-monitor(a)" ou "pessoa monitora".<br>
                     Outro exemplo seria escrever "monitores" se houver mais de um
                     monitor eleito para mesma turma ou escrever "monitor" se apenas um foi eleito: <br>
                     <b>{{ "{"."{ "."count($"."schoolclass->selections) > 1 ? 'monitores' : 'monitor' "."}"."}" }} </b>
@@ -39,7 +38,6 @@
                     <b>$selection->student->nome_exibicao</b> - Nome do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
                     <b>$selection->student->codema</b> - E-mail do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
                     <b>$selection->student->codpes</b> - Número USP do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
-                    <b>$selection->student->getSexo()</b> - Sexo do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
                     <b>$instructor->nome_exibicao</b> - Nome do docente que solicitou a vaga<br>
                     <b>$instructor->codema</b> - E-mail do docente que solicitou a vaga<br>
                     <b>$instructor->codpes</b> - Número USP do docente que solicitou a vaga<br>
@@ -56,7 +54,6 @@
                     <b>$student->nome_exibicao</b> - Nome do monitor<br>
                     <b>$student->codema</b> - E-mail do monitor<br>
                     <b>$student->codpes</b> - Número USP do monitor<br>
-                    <b>$student->getSexo()</b> - Sexo do monitor<br>
                     <b>$schoolclass->requisition->instructor->nome_exibicao</b> - Nome do docente que solicitou a vaga<br>
                     <b>$schoolclass->requisition->instructor->codema</b> - E-mail do docente que solicitou a vaga<br>
                     <b>$schoolclass->requisition->instructor->codpes</b> - Número USP do docente que solicitou a vaga<br>
@@ -75,7 +72,6 @@
                     <b>$student->nome_exibicao</b> - Nome do monitor<br>
                     <b>$student->codema</b> - E-mail do monitor<br>
                     <b>$student->codpes</b> - Número USP do monitor<br>
-                    <b>$student->getSexo()</b> - Sexo do monitor<br>
                     <b>$instructor->nome_exibicao</b> - Nome do docente que solicitou a vaga<br>
                     <b>$instructor->codema</b> - E-mail do docente que solicitou a vaga<br>
                     <b>$instructor->codpes</b> - Número USP do docente que solicitou a vaga<br>
@@ -88,7 +84,6 @@
                     <b>$student->nome_exibicao</b> - Nome do monitor<br>
                     <b>$student->codema</b> - E-mail do monitor<br>
                     <b>$student->codpes</b> - Número USP do monitor<br>
-                    <b>$student->getSexo()</b> - Sexo do monitor<br>
                     <b>$schoolclass->coddis</b> - Código da disciplina<br>
                     <b>$schoolclass->nomdis</b> - Nome da disciplina<br>
                     <b>$schoolclass->codtur</b> - Código da turma<br>

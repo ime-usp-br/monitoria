@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 use App\Models\SchoolRecord;
 use App\Models\SchoolTerm;
 use App\Models\Student;
+use App\Models\Enrollment;
+use App\Services\DepartmentScope;
 use Session;
 use Auth;
 
@@ -155,6 +157,22 @@ class SchoolRecordController extends Controller
         $schoolRecord = SchoolRecord::findOrFail($request->validated()["schoolrecord_id"]);
 
         $this->authorize("download", $schoolRecord);
+
+        $user = Auth::user();
+        $globalRoles = ['Presidente de Comissão', 'Vice Presidente de Comissão', 'Secretaria', 'Administrador'];
+
+        if ($user->hasRole('Membro Comissão') && ! $user->hasAnyRole($globalRoles)) {
+            $departmentId = DepartmentScope::instructorDepartment($user)?->getKey();
+
+            $allowed = $departmentId !== null && Enrollment::where('student_id', $schoolRecord->student_id)
+                ->whereHas('schoolclass', function ($query) use ($schoolRecord, $departmentId) {
+                    $query->where('school_term_id', $schoolRecord->schoolterm_id)
+                        ->where('department_id', $departmentId);
+                })
+                ->exists();
+
+            abort_unless($allowed, 403);
+        }
 
         abort_unless(Storage::exists($schoolRecord->file_path), 404);
 

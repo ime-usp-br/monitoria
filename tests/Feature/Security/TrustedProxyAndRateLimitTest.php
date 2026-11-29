@@ -13,7 +13,7 @@ class TrustedProxyAndRateLimitTest extends TestCase
         Route::get('/__security/ip', fn (Request $request) => $request->ip());
 
         $this->withServerVariables([
-            'REMOTE_ADDR' => '10.1.2.3',
+            'REMOTE_ADDR' => '127.0.0.1',
             'HTTP_X_FORWARDED_FOR' => '203.0.113.7',
         ])->get('/__security/ip')->assertSee('203.0.113.7');
     }
@@ -36,18 +36,18 @@ class TrustedProxyAndRateLimitTest extends TestCase
         try {
             for ($i = 0; $i < 20; $i++) {
                 $this->withServerVariables([
-                    'REMOTE_ADDR' => '10.1.2.3',
+                    'REMOTE_ADDR' => '127.0.0.1',
                     'HTTP_X_FORWARDED_FOR' => '203.0.113.20',
                 ])->get('/login');
             }
 
             $this->withServerVariables([
-                'REMOTE_ADDR' => '10.1.2.3',
+                'REMOTE_ADDR' => '127.0.0.1',
                 'HTTP_X_FORWARDED_FOR' => '203.0.113.20',
             ])->get('/login')->assertStatus(429);
 
             $this->withServerVariables([
-                'REMOTE_ADDR' => '10.1.2.3',
+                'REMOTE_ADDR' => '127.0.0.1',
                 'HTTP_X_FORWARDED_FOR' => '203.0.113.21',
             ])->get('/login')->assertRedirect();
         } finally {

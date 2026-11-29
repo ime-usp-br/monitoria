@@ -13,6 +13,10 @@
                     vivência em ensino-aprendizagem através da assistência supervisionada a alunos e docentes nas disciplinas da graduação, 
                     fornecendo às turmas um canal acessível para atendimento de dúvidas.            </p>
 
+            <p class="text-muted">
+                <a href="{{ route('privacy') }}">Aviso de Privacidade</a> — saiba como seus dados são tratados.
+            </p>
+
             @auth
                 @php
                     $estudanteAutenticado = \App\Models\Student::where('codpes', Auth::user()->codpes)->first();

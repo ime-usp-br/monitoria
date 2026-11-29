@@ -129,8 +129,7 @@
                             <td class="text-left">
                                 @if($inscricao->selection)
                                     @if($inscricao->selection->sitatl == "Desligado")
-                                        {{ $inscricao->student->getSexo() == "F" ? "Esta aluna foi eleita monitora desta disciplina, mas foi desligada" : 
-                                            "Este aluno foi eleito monitor desta disciplina, mas foi desligado" }}
+                                        Esta pessoa foi eleita monitora desta disciplina, mas foi desligada
                                         {{ " em ".$inscricao->selection->dtafimvin." por ".$inscricao->selection->motdes."."}}<br>
                                     @endif
                                 @endif

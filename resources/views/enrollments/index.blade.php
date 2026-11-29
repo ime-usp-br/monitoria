@@ -9,6 +9,11 @@
         <div class="col-md-12">
             <h1 class='text-center mb-5'>Disciplinas com inscrições abertas</h1>
 
+            <p class="text-muted">
+                Seus dados são tratados para a seleção de monitoria. Consulte o
+                <a href="{{ route('privacy') }}">Aviso de Privacidade</a>.
+            </p>
+
             @if (count($turmas) > 0)
 
                 <form method='post' action="{{ route('schoolRecords.update', $estudante->getSchoolRecordFromOpenSchoolTerm()) }}" enctype='multipart/form-data' >

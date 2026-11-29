@@ -102,7 +102,6 @@ class ReportService
                     ->where('sitatl', '!=', 'Desligado')
                     ->map(fn (Selection $selection) => [
                         'name' => (string) ($selection->student?->nome_exibicao ?? ''),
-                        'email' => (string) ($selection->student?->codema ?? ''),
                         'voluntary' => (bool) ($selection->enrollment?->voluntario ?? false),
                         'course' => (string) ($coursesByStudent->get($selection->student_id)?->first()?->nomcur ?? 'Não Encontrado'),
                     ])
@@ -114,7 +113,6 @@ class ReportService
                     'codtur' => (string) $class->codtur,
                     'nomdis' => (string) $class->nomdis,
                     'instructor' => (string) ($class->requisition?->instructor?->getNomAbrev() ?? ''),
-                    'instructor_email' => (string) ($class->requisition?->instructor?->codema ?? ''),
                     'selections' => $selections,
                 ];
             })

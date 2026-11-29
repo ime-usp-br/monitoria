@@ -1790,14 +1790,35 @@ scenarios:
     test: tests/test_ui_legacy.py
     nodeid: "tests/test_ui_legacy.py::test_ui_legacy_modal_revogacao_define_action_do_form[chromium]"
     status: implemented
-# Resumo: 236/236 cenários CEN-* com destino executável (+10 CEN-UI-LEGACY-*).
+  - cen: CEN-PRIVACY-001
+    module: PRIVACY
+    type: ui
+    priority: p1
+    test: tests/test_privacy.py
+    nodeid: "tests/test_privacy.py::test_cen_privacy_001_pagina_publica[chromium]"
+    status: implemented
+  - cen: CEN-PRIVACY-002
+    module: PRIVACY
+    type: ui
+    priority: p1
+    test: tests/test_privacy.py
+    nodeid: "tests/test_privacy.py::test_cen_privacy_002_aviso_nos_campos_livres[chromium]"
+    status: implemented
+  - cen: CEN-PRIVACY-003
+    module: PRIVACY
+    type: non-ui
+    priority: p1
+    test: tests/Feature/Scenario/PrivacyMinimizationTest.php
+    nodeid: "tests/Feature/Scenario/PrivacyMinimizationTest.php::test_headers_de_privacidade_em_respostas_autenticadas"
+    status: implemented
+# Resumo: 239/239 cenários CEN-* com destino executável (+10 CEN-UI-LEGACY-*).
 # Auditoria (P0-C04): sem cenários de UI; verificada por PHPUnit em
 # tests/Feature/Scenario/AuditLogScenarioTest.php e tests/Unit/AuditLogTest.php.
 summary:
-  total: 236
-  e2e_playwright: 177
-  phpunit_scenario: 59
-  implemented: 236
+  total: 239
+  e2e_playwright: 179
+  phpunit_scenario: 60
+  implemented: 239
   planned: 0
   blocked: 0
   ui_legacy: 10

@@ -95,34 +95,12 @@ class Instructor extends Model
         return $requests;
     }
 
-    public function getSexo()
-    {
-        try {
-            $query = " SELECT P.sexpes";
-            $query .= " FROM PESSOA AS P";
-            $query .= " WHERE P.codpes = :codpes";
-            $param = [
-                'codpes' => $this->codpes,
-            ];
-
-            $res = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
-        } catch (\Throwable $e) {
-            report($e);
-            return null;
-        }
-
-        return !empty($res) ? $res[0]['sexpes'] : null;
-    }
-
+    /**
+     * Tratamento neutro, sem consultar sexo no Replicado (DEC-16).
+     */
     public function getPronounTreatment()
     {
-        $sexo = $this->getSexo();
-
-        if($sexo == 'F'){
-            return 'Profa. Dra. ';
-        }else{
-            return 'Prof. Dr. ';
-        }
+        return 'Docente ';
     }
 
     public static function getFromReplicadoBySchoolClass($schoolclass)

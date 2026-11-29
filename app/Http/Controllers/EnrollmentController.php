@@ -13,6 +13,7 @@ use App\Models\SchoolTerm;
 use App\Models\Scholarship;
 use App\Models\Selection;
 use App\Services\EnrollmentEligibility;
+use App\Services\DepartmentScope;
 use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -344,8 +345,27 @@ class EnrollmentController extends Controller
             return back();
         }
 
-        $alunos = Student::whereHas("enrollments.schoolclass", function($query)use($schoolterm){
-            $query->whereBelongsTo($schoolterm);})->get()->sortBy("nompes");
+        $user = Auth::user();
+        $globalRoles = ['Presidente de Comissão', 'Vice Presidente de Comissão', 'Secretaria', 'Administrador'];
+        $departmentId = null;
+
+        if ($user->hasRole('Membro Comissão') && ! $user->hasAnyRole($globalRoles)) {
+            $departmentId = DepartmentScope::instructorDepartment($user)?->getKey();
+
+            if ($departmentId === null) {
+                $alunos = collect();
+
+                return view('enrollments.showAll', compact(['alunos', 'schoolterm']));
+            }
+        }
+
+        $alunos = Student::whereHas("enrollments.schoolclass", function($query)use($schoolterm, $departmentId){
+            $query->whereBelongsTo($schoolterm);
+
+            if ($departmentId !== null) {
+                $query->where("department_id", $departmentId);
+            }
+        })->get()->sortBy("nompes");
 
         return view('enrollments.showAll', compact(['alunos', 'schoolterm']));
     }
