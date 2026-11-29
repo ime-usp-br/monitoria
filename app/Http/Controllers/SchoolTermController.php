@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\SchoolTermStatus;
 use App\Http\Requests\StoreSchoolTermRequest;
 use App\Http\Requests\UpdateSchoolTermRequest;
-use App\Http\Requests\DownloadPublicNoticeRequest;
 use Illuminate\Support\Facades\Storage;
 use App\Models\SchoolTerm;
 use App\Services\AuditLogger;
@@ -84,20 +83,6 @@ class SchoolTermController extends Controller
 
         Session::flash('alert-success', 'Período letivo cadastrado com sucesso.');
         return redirect('/schoolterms');
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Models\SchoolTerm  $schoolterm
-     * @return \Illuminate\Http\Response
-     */
-    public function show(SchoolTerm $schoolterm)
-    {
-        if(!Gate::allows('visualizar periodo letivo')){
-            abort(403);
-        }
-
     }
 
     /**
@@ -186,13 +171,16 @@ class SchoolTermController extends Controller
         return redirect('/schoolterms');
     }
 
-    public function download(DownloadPublicNoticeRequest $request)
+    public function publicNotice(SchoolTerm $schoolterm)
     {
-        $validated = $request->validated();
+        $path = $schoolterm->public_notice_file_path;
 
-        $isPublicNotice = SchoolTerm::where('public_notice_file_path', $validated['path'])->exists();
-        abort_unless($isPublicNotice, 404);
+        abort_if(empty($path) || !Storage::exists($path), 404);
 
-        return Storage::download($validated['path'], 'edital_monitoria.pdf');
+        $period = (string) $schoolterm->period;
+        $periodCode = str_starts_with($period, '1') ? '1' : (str_starts_with($period, '2') ? '2' : '');
+        $filename = 'edital_monitoria_'.$schoolterm->year.($periodCode !== '' ? '_'.$periodCode : '').'.pdf';
+
+        return Storage::download($path, $filename);
     }
 }

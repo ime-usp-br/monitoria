@@ -217,29 +217,33 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         $this->assertSame($oldPath, $term->public_notice_file_path);
     }
 
-    public function test_cen_schoolterm_014_baixar_edital_com_caminho_valido()
+    public function test_cen_schoolterm_014_baixar_edital_por_link_get_do_semestre()
     {
-        $this->createOpenTerm(['public_notice_file_path' => '20261/edital.pdf']);
+        $term = $this->createOpenTerm(['public_notice_file_path' => '20261/edital.pdf']);
         Storage::put('20261/edital.pdf', 'conteudo do edital');
 
-        $this->post('/schoolterms/download', ['path' => '20261/edital.pdf'])
-            ->assertDownload('edital_monitoria.pdf');
+        $this->get('/schoolterms/'.$term->id.'/edital')
+            ->assertDownload('edital_monitoria_'.$term->year.'_1.pdf');
     }
 
-    public function test_cen_schoolterm_015_baixar_edital_com_caminho_inexistente_falha()
+    public function test_cen_schoolterm_015_baixar_edital_com_arquivo_inexistente_falha()
     {
-        $this->from('/schoolterms')
-            ->post('/schoolterms/download', ['path' => '20261/nao-existe.pdf'])
-            ->assertSessionHasErrors('path');
+        $term = $this->createOpenTerm(['public_notice_file_path' => '20261/nao-existe.pdf']);
+
+        $this->get('/schoolterms/'.$term->id.'/edital')->assertNotFound();
     }
 
-    public function test_cen_schoolterm_017_download_rejeita_arquivo_que_nao_e_edital_publico()
+    public function test_cen_schoolterm_017_download_ignora_path_adulterado_e_exige_edital_do_semestre()
     {
-        $this->createOpenTerm(['public_notice_file_path' => '20261/edital.pdf']);
+        $term = $this->createOpenTerm(['public_notice_file_path' => '20261/edital.pdf']);
+        Storage::put('20261/edital.pdf', 'conteudo do edital');
         Storage::put('20261/segredo.pdf', 'conteudo privado');
 
-        $this->post('/schoolterms/download', ['path' => '20261/segredo.pdf'])
-            ->assertNotFound();
+        $this->get('/schoolterms/'.$term->id.'/edital?path=20261/segredo.pdf')
+            ->assertDownload('edital_monitoria_'.$term->year.'_1.pdf');
+
+        $withoutNotice = $this->createClosedTerm(['public_notice_file_path' => null]);
+        $this->get('/schoolterms/'.$withoutNotice->id.'/edital')->assertNotFound();
     }
 
     public function test_cen_schoolterm_016_deletar_periodo_com_historico_bloqueia_e_vazio_exclui()

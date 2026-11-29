@@ -93,17 +93,15 @@ class InstructorScenarioTest extends ScenarioTestCase
         $this->assertFalse($docentes->contains('id', $b->id));
     }
 
-    public function test_cen_instructor_006_metodos_crud_de_docente_sao_stubs_vazios()
+    public function test_cen_instructor_006_metodos_crud_sem_uso_foram_removidos_e_destroy_e_protegido()
     {
+        foreach (['instructors.create', 'instructors.store', 'instructors.show', 'instructors.edit', 'instructors.update'] as $route) {
+            $this->assertFalse(\Illuminate\Support\Facades\Route::has($route), "Rota {$route} deveria ter sido removida.");
+        }
+
         $secretaria = $this->secretaria();
         $instructor = $this->createInstructor();
 
-        $this->actingAs($secretaria)->get('/instructors/create')->assertStatus(200);
-        // store/update negados pelos Form Requests cujo authorize() retorna false
-        $this->actingAs($secretaria)->post('/instructors', ['codpes' => 1])->assertForbidden();
-        $this->actingAs($secretaria)->get('/instructors/'.$instructor->id)->assertStatus(200);
-        $this->actingAs($secretaria)->get('/instructors/'.$instructor->id.'/edit')->assertStatus(200);
-        $this->actingAs($secretaria)->put('/instructors/'.$instructor->id, ['codpes' => 2])->assertForbidden();
         // exclusão física exige permissão administrativa e depende do DeletionGuard
         $this->actingAs($secretaria)->delete('/instructors/'.$instructor->id)->assertForbidden();
         $this->assertDatabaseHas('instructors', ['id' => $instructor->id]);

@@ -29,10 +29,9 @@ class StudentSchoolRecordScenarioTest extends ScenarioTestCase
     {
         $response = $this->actingAs($this->docente())->getJson('/students?codpes=1234567');
 
-        $response->assertOk()->assertJson([
+        $response->assertOk()->assertExactJson([
             'codpes' => '1234567',
             'nompes' => 'Aluno Do Ime',
-            'codema' => 'aluno1234567@ime.usp.br',
         ]);
     }
 
@@ -71,21 +70,15 @@ class StudentSchoolRecordScenarioTest extends ScenarioTestCase
         $response->assertOk()->assertExactJson(['']);
     }
 
-    public function test_cen_student_004_metodos_de_criacao_edicao_sao_stubs()
+    public function test_cen_student_004_metodos_crud_sem_uso_foram_removidos_e_destroy_e_protegido()
     {
+        foreach (['students.create', 'students.store', 'students.show', 'students.edit', 'students.update'] as $route) {
+            $this->assertFalse(\Illuminate\Support\Facades\Route::has($route), "Rota {$route} deveria ter sido removida.");
+        }
+
         $aluno = $this->aluno();
-
-        $this->actingAs($aluno)->get('/students/create')->assertStatus(200);
-
-        // storage stub (StoreStudentRequest authorize() retorna false)
-        $count = Student::count();
-        $this->actingAs($aluno)->post('/students', ['codpes' => 1])->assertForbidden();
-        $this->assertSame($count, Student::count());
-
         $student = $this->createStudent();
-        $this->actingAs($aluno)->get('/students/'.$student->id)->assertStatus(200);
-        $this->actingAs($aluno)->get('/students/'.$student->id.'/edit')->assertStatus(200);
-        $this->actingAs($aluno)->put('/students/'.$student->id, ['codpes' => 2])->assertForbidden();
+
         // exclusão física exige permissão administrativa e depende do DeletionGuard
         $this->actingAs($aluno)->delete('/students/'.$student->id)->assertForbidden();
         $this->assertDatabaseHas('students', ['id' => $student->id]);

@@ -38,7 +38,7 @@ use App\Http\Controllers\InstructorEvaluationController;
 Route::get('/', [MainController::class, 'index'])->name('home');
 Route::view('/privacidade', 'privacy')->name('privacy');
 Route::post('/csp-report', CspReportController::class)->name('csp.report')->middleware('throttle:30,1');
-Route::post('/schoolterms/download', [SchoolTermController::class, 'download'])->name('schoolterms.download');
+Route::get('/schoolterms/{schoolterm}/edital', [SchoolTermController::class, 'publicNotice'])->name('schoolterms.publicNotice');
 Route::get('/reports/external', [ReportController::class, 'external'])->name('reports.external')->middleware('throttle:20,1');
 Route::get('/frequencies/{schoolclass}/{tutor}', [FrequencyController::class, 'show'])->name('frequencies.show')->middleware('throttle:public-frequency');
 Route::get('frequencies/{frequency}', [FrequencyController::class, 'confirm'])->name('frequencies.confirm')->middleware('throttle:public-frequency');
@@ -53,9 +53,9 @@ Route::post('/instructorevaluations', [InstructorEvaluationController::class, 's
 Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::get('/users/loginas', [UserController::class, 'loginas'])->name('users.loginas');
     Route::get('/users/search', [UserController::class, 'search'])->name('users.search');
-    Route::resource('users', UserController::class);
+    Route::resource('users', UserController::class)->only(['index', 'edit', 'update']);
 
-    Route::resource('schoolterms', SchoolTermController::class);
+    Route::resource('schoolterms', SchoolTermController::class)->except(['show']);
 
     Route::get('/schoolclasses/{schoolclass}/enrollments', [SchoolClassController::class, 'enrollments'])->name('schoolclasses.enrollments');
     Route::get('/schoolclasses/search', [SchoolClassController::class, 'search'])->name('schoolclasses.search');
@@ -66,13 +66,13 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::get('/instructors/evaluations', [InstructorEvaluationController::class, 'instructorIndex'])->name('instructorevaluations.instructorIndex');
     Route::get('/instructors/{instructor}/requisitions', [InstructorController::class, 'requisitions'])->name('instructors.requisitions');
     Route::get('/instructors/search', [InstructorController::class, 'search'])->name('instructors.search');
-    Route::resource('instructors', InstructorController::class);
+    Route::resource('instructors', InstructorController::class)->only(['index', 'destroy']);
 
     Route::patch('/requisitions/{requisition}/transfer', [RequisitionController::class, 'transfer'])->name('requisitions.transfer');
     Route::resource('requisitions', RequisitionController::class);
 
     Route::get('/students/selfevaluations', [SelfEvaluationController::class, 'studentIndex'])->name('selfevaluations.studentIndex');
-    Route::resource('students', StudentController::class)->middleware('throttle:30,1');
+    Route::resource('students', StudentController::class)->only(['index', 'destroy'])->middleware('throttle:30,1');
 
     Route::get('/enrollments/showAll', [EnrollmentController::class, 'showAll'])->name('enrollments.showAll');
     Route::resource('enrollments', EnrollmentController::class);
@@ -85,7 +85,7 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::post('/selections/{selection}/confirm', [SelectionController::class, 'confirmStore'])->name('selections.confirmStore');
     Route::post('/selections/{selection}/decline', [SelectionController::class, 'decline'])->name('selections.decline');
     Route::get('/selections/{schoolclass}/enrollments', [SelectionController::class, 'enrollments'])->name('selections.enrollments');
-    Route::resource('selections', SelectionController::class);
+    Route::resource('selections', SelectionController::class)->except(['update']);
 
     Route::get('/monitor/getimportschoolclassesjob', [MonitorController::class, 'getImportSchoolClassesJob']);
 

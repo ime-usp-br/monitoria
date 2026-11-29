@@ -50,7 +50,7 @@ Esta documentação define a suíte completa de testes baseados em cenários, de
 
 Para todos os cenários, assumir disponíveis:
 
-1. **Papéis (RolesAndPermissionsSeeder):** `Administrador`, `Secretaria`, `Docente`, `Aluno`, `Presidente de Comissão`, `Vice Presidente de Comissão`, `Membro Comissão` com as permissões da [Seção 15 da documentação técnica](#matriz-de-autorização). O papel legado `Monitor` **não existe** no desenho normativo (`DEC-11`; remoção física do seeder/policies na Fase 2).
+1. **Papéis (RolesAndPermissionsSeeder):** `Administrador`, `Secretaria`, `Docente`, `Aluno`, `Presidente de Comissão`, `Vice Presidente de Comissão`, `Membro Comissão` com as permissões da [Seção 15 da documentação técnica](#matriz-de-autorização). O papel legado `Monitor` **não existe** no desenho normativo (`DEC-11`); o seeder e as Policies foram limpos (`P1-C01`/`P2-C01`).
 2. **Atividades padrão:** `Atendimento a alunos`, `Correção de listas de exercícios`, `Fiscalização de provas`.
 3. **Departamentos (Replicado):** ao menos MAC, MAP, MAE, MAT com `codset`, `nomabvset`, `nomset`, `sglund`, `nomund`.
 4. **Período letivo padrão:** `year=2026`, `period="1° Semestre"`, `status="Em Andamento"` (`DEC-07B`), `max_enrollments=5`, janelas de datas coerentes:
@@ -185,14 +185,13 @@ Para todos os cenários, assumir disponíveis:
 ### CEN-SCHOOLTERM-014 — Baixar edital por link GET público e compartilhável
 - **Dado** um período com `public_notice_file_path` existente no storage
 - **Quando** um usuário acessa o **link `GET` público e estável pelo identificador do semestre**
-- **Então** o arquivo é baixado nomeado como `edital_monitoria.pdf`
-- **[Alvo Fase 2 — DEC-23]:** hoje o download usa `POST` + caminho de pasta; o alvo é o link `GET` direto por semestre.
+- **Então** o arquivo é baixado nomeado como `edital_monitoria_<ano>_<semestre>.pdf`
+- **E** o link não aceita `path` e funciona sem sessão autenticada (`DEC-23`)
 
-### CEN-SCHOOLTERM-015 — Baixar edital com caminho inexistente falha
-- **Dado** um período com `public_notice_file_path` que não existe no storage
+### CEN-SCHOOLTERM-015 — Baixar edital com id ou arquivo inexistente falha
+- **Dado** um período com `public_notice_file_path` que não existe no storage (ou um `id` inexistente)
 - **Quando** um usuário acessa o link `GET` do edital
-- **Então** a regra `StorageFileExists` falha
-- **E** a mensagem exibida é "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
+- **Então** a resposta é `404`, sem expor caminho interno de storage
 
 ### CEN-SCHOOLTERM-016 — Exclusão bloqueada por histórico e cadastro vazio auditado
 - **Dado** um período com turmas/seleções/históricos/cursos vinculados
@@ -396,9 +395,10 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o usuário com `visualizar docente` busca por um `codpes`
 - **Então** apenas o docente correspondente é exibido
 
-### CEN-INSTRUCTOR-006 — Destroy bloqueia histórico e exige permissão
+### CEN-INSTRUCTOR-006 — Métodos CRUD sem uso removidos e destroy protegido
 - **Dado** o controller `InstructorController`
-- **Quando** são acessados `create/store/show/edit/update`, permanecem stubs
+- **Quando** são verificadas as rotas `create/store/show/edit/update`
+- **Então** elas não existem (foram removidas no `P2-C01`/`DEC-23`)
 - **Quando** um usuário sem `deletar docente` tenta `destroy`
 - **Então** o acesso é negado (403)
 - **Quando** um Admin exclui docente com solicitações/monitorias, o `DeletionGuard` bloqueia; docente vazio é excluído com auditoria
@@ -550,10 +550,11 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** a busca não encontra nenhum aluno
 - **Então** a resposta JSON é `""`
 
-### CEN-STUDENT-004 — Criação/edição continuam stubs e destroy é protegido
+### CEN-STUDENT-004 — Métodos CRUD sem uso removidos e destroy protegido
 - **Dado** o controller `StudentController`
-- **Quando** um usuário com papel `Aluno` acessa `create/store` (stubs) e `show/edit/update`
-- **Então** nenhuma operação de persistência é realizada
+- **Quando** são verificadas as rotas `create/store/show/edit/update`
+- **Então** elas não existem (foram removidas no `P2-C01`/`DEC-23`)
+- **E** a busca JSON retorna DTO mínimo `{codpes, nompes}`
 - **Quando** o Aluno tenta `destroy`
 - **Então** o acesso é negado (403)
 - **Quando** Admin/Secretaria exclui aluno vazio, o `DeletionGuard` permite com auditoria; aluno com histórico é bloqueado
@@ -1458,10 +1459,11 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele acessa `users.loginas`
 - **Então** a view "logar como" é renderizada (UI auxiliar de impersonação)
 
-### CEN-USER-007 — Métodos remanescentes são stubs
+### CEN-USER-007 — Métodos remanescentes foram removidos
 - **Dado** o controller `UserController`
-- **Quando** são acessados `create/store/show/destroy`
-- **Então** nenhuma operação é realizada (stubs vazios)
+- **Quando** são verificadas as rotas `create/store/show/destroy`
+- **Então** elas não existem (foram removidas no `P2-C01`/`DEC-23`)
+- **E** o recurso expõe apenas `index`, `edit` e `update`
 
 ### CEN-USER-008 — Save sincroniza papéis Aluno/Docente pelos vínculos [N/D]
 - **Dado** um usuário com `codpes` que possui vínculos `ALUNOGR`/`ALUNOPOS`/`ALUNOPOSESP` no Replicado

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreSelectionRequest;
-use App\Http\Requests\UpdateSelectionRequest;
 use App\Http\Requests\SelectUnenrolledSelectionRequest;
 use App\Http\Requests\IndexSelectionEnrollmentRequest;
 use Illuminate\Support\Facades\Auth;
@@ -167,18 +166,6 @@ class SelectionController extends Controller
      * @return \Illuminate\Http\Response
      */
     public function edit(Selection $selection)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \App\Http\Requests\UpdateSelectionRequest  $request
-     * @param  \App\Models\Selection  $selection
-     * @return \Illuminate\Http\Response
-     */
-    public function update(UpdateSelectionRequest $request, Selection $selection)
     {
         //
     }

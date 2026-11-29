@@ -45,16 +45,17 @@
                             <td>{{ $periodo->status }}</td>
                             <td>{{ $periodo->max_enrollments }}</td>
                             <td>
-                                <form method="POST" action="{{ route('schoolterms.download') }}" target="_blank">
-                                    @csrf
-                                    <input type='hidden' name='path' value="{{ $periodo->public_notice_file_path }}">
-                                    <button class="btn btn-link"
+                                @if($periodo->public_notice_file_path)
+                                    <a class="btn btn-link"
+                                        href="{{ route('schoolterms.publicNotice', $periodo) }}" target="_blank" rel="noopener"
                                         data-toggle="tooltip" data-placement="top"
                                         title="Baixar Edital" aria-label="Baixar Edital"
                                     >
                                         Download
-                                    </button>
-                                </form>                            
+                                    </a>
+                                @else
+                                    <span class="text-muted">—</span>
+                                @endif
                             </td>
                             <td>{{ $periodo->started_at }}</td>
                             <td>{{ $periodo->finished_at }}</td>

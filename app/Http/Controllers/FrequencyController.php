@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreFrequencyRequest;
 use App\Http\Requests\UpdateFrequencyRequest;
 use App\Models\Frequency;
 use App\Models\Selection;
@@ -73,17 +72,6 @@ class FrequencyController extends Controller
      * @return \Illuminate\Http\Response
      */
     public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \App\Http\Requests\StoreFrequencyRequest  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(StoreFrequencyRequest $request)
     {
         //
     }

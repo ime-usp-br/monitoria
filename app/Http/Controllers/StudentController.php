@@ -2,11 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreStudentRequest;
-use App\Http\Requests\UpdateStudentRequest;
 use App\Http\Requests\IndexStudentRequest;
 use App\Models\Student;
-use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
 use Illuminate\Support\Facades\DB;
@@ -37,21 +34,19 @@ class StudentController extends Controller
         }
 
         $validated = $request->validated();
-        
+
         if($request->expectsJson()){
             if(array_key_exists('codpes', $validated)){
-                $codpes = $validated['codpes'];
+                $estudante = Student::getFromReplicadoByCodpes($validated['codpes']);
 
-                $estudante = Student::getFromReplicadoByCodpes($codpes);
                 if($estudante){
-                    return response()->json($estudante);
+                    return response()->json($this->summary($estudante));
                 }
             }elseif(array_key_exists('nompes', $validated)){
-                $nompes = $validated['nompes'];
+                $estudantes = Student::getFromReplicadoByNompes($validated['nompes']);
 
-                $estudante = Student::getFromReplicadoByNompes($nompes);
-                if($estudante){
-                    return response()->json($estudante);
+                if($estudantes){
+                    return response()->json(array_map(fn ($estudante) => $this->summary($estudante), $estudantes));
                 }
             }
 
@@ -60,62 +55,15 @@ class StudentController extends Controller
     }
 
     /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
+     * DTO mínimo consumido pelos modais de busca (DEC-23/TEC-08): apenas os
+     * campos usados na tela, sem nome social, e-mail ou demais dados brutos.
      */
-    public function create()
+    private function summary(array $estudante): array
     {
-        if(!Auth::user()->hasRole('Aluno')){
-            abort(403);
-        }
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \App\Http\Requests\StoreStudentRequest  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(StoreStudentRequest $request)
-    {
-        if(!Auth::user()->hasRole('Aluno')){
-            abort(403);
-        }
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Models\Student  $student
-     * @return \Illuminate\Http\Response
-     */
-    public function show(Student $student)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Models\Student  $student
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(Student $student)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \App\Http\Requests\UpdateStudentRequest  $request
-     * @param  \App\Models\Student  $student
-     * @return \Illuminate\Http\Response
-     */
-    public function update(UpdateStudentRequest $request, Student $student)
-    {
-        //
+        return [
+            'codpes' => (string) ($estudante['codpes'] ?? ''),
+            'nompes' => $estudante['nompes'] ?? null,
+        ];
     }
 
     /**

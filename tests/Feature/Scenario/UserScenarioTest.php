@@ -142,15 +142,14 @@ class UserScenarioTest extends ScenarioTestCase
         $resp->assertOk();
     }
 
-    public function test_cen_user_007_metodos_remanescentes_sao_stubs()
+    public function test_cen_user_007_metodos_remanescentes_foram_removidos()
     {
+        foreach (['users.create', 'users.store', 'users.show', 'users.destroy'] as $route) {
+            $this->assertFalse(\Illuminate\Support\Facades\Route::has($route), "Rota {$route} deveria ter sido removida.");
+        }
+
         $admin = $this->admin();
         $target = $this->createUser('Aluno');
-
-        // stubs não alteram banco nem retornam 500
-        $this->actingAs($admin)->get('/users/create')->assertOk();
-        $this->actingAs($admin)->get('/users/'.$target->id)->assertOk();
-        $this->actingAs($admin)->delete('/users/'.$target->id);
 
         $this->assertDatabaseHas('users', ['id' => $target->id]);
     }

@@ -46,18 +46,15 @@
             @endauth
 
             @php $schoolterm = app(\App\Services\SchoolTermLocator::class)->forStage('selecao'); @endphp
-            @if($schoolterm)
-                <form method="POST" action="{{ route('schoolterms.download') }}" target="_blank">
-                    @csrf
-                    <input type='hidden' name='path' value="{{ $schoolterm->public_notice_file_path }}">
-                    <button class="btn btn-link"
-                        data-toggle="tooltip" data-placement="top"
-                        title="Baixar Edital" aria-label="Baixar Edital"
-                    >
-                        Edital de Seleção - Monitoria {{ $schoolterm->period . " " . $schoolterm->year }} - Período de inscrição 
-                        de {{ $schoolterm->start_date_enrollments }} até {{ $schoolterm->end_date_enrollments }}
-                    </button>
-                </form>       
+            @if($schoolterm && $schoolterm->public_notice_file_path)
+                <a class="btn btn-link"
+                    href="{{ route('schoolterms.publicNotice', $schoolterm) }}" target="_blank" rel="noopener"
+                    data-toggle="tooltip" data-placement="top"
+                    title="Baixar Edital" aria-label="Baixar Edital"
+                >
+                    Edital de Seleção - Monitoria {{ $schoolterm->period . " " . $schoolterm->year }} - Período de inscrição 
+                    de {{ $schoolterm->start_date_enrollments }} até {{ $schoolterm->end_date_enrollments }}
+                </a>
             @endif
         </div>
     </div>

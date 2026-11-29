@@ -27,6 +27,10 @@ por teclado, rótulos associados, contraste legível, foco visível, tabelas com
 cabeçalho, modais com `role="dialog"`, mensagens de erro por campo e páginas de
 erro em português (`DEC-22`, `TEC-11`).
 
+O edital de cada período letivo fica em um **link `GET` estável e
+compartilhável por semestre** (`/schoolterms/{schoolterm}/edital`), sem `POST`
+com caminho de pasta e sem expor o caminho interno do storage (`DEC-23`).
+
 <br />
 
 ## Deploy (dev, homologação e produção)

@@ -303,18 +303,17 @@ def test_cen_schoolterm_014_baixar_edital_com_caminho_valido(page_as, manifest):
         .filter(has_text=str(term["year"]))
     )
     with page.expect_download() as download_info:
-        row.get_by_role("button", name="Baixar Edital").click()
+        row.get_by_role("link", name="Baixar Edital").click()
     download = download_info.value
-    assert download.suggested_filename == "edital_monitoria.pdf"
+    period_code = "1" if term["period"].startswith("1") else "2"
+    assert download.suggested_filename == f"edital_monitoria_{term['year']}_{period_code}.pdf"
 
 
 @pytest.mark.p1
 def test_cen_schoolterm_015_baixar_edital_com_caminho_inexistente_falha(page_as):
     page = page_as("admin")
-    page.goto(f"{BASE_URL}/schoolterms")
-    response = http.submit(page, "POST", "/schoolterms/download", {"path": "99999/inexistente.pdf"})
-    http.goto_response(page, response)
-    assert "O arquivo não foi encontrado no servidor" in page.locator("body").inner_text()
+    response = page.goto(f"{BASE_URL}/schoolterms/999999/edital")
+    assert response.status == 404
 
 
 @pytest.mark.p1

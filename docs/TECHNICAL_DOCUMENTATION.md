@@ -49,10 +49,10 @@ O sistema integra-se com o **Replicado** (banco acadêmico central da USP) para 
 
 A autorização é implementada com **Spatie Permission** e verificada nos controllers via `Gate::allows('<permissão>')` ou diretamente com `Auth::user()->hasRole(...)`. Existem **6 Policies reais** registradas em `AuthServiceProvider`: `EnrollmentPolicy`, `InstructorEvaluationPolicy`, `RequisitionPolicy`, `SchoolClassPolicy`, `SchoolRecordPolicy` e `SelfEvaluationPolicy`. A autorização principal continua inline nos controllers, e as Policies cobrem regras complementares de propriedade e permissão (Seção 15).
 
-> **[Alvo Fase 2 — DEC-23]:** existem hoje 4 Policies sem uso efetivo
+> **Implementado no `P2-C01` (`DEC-23`):** as 4 Policies sem uso efetivo
 > (`FrequencyPolicy`, `RecommendationPolicy`, `SelectionPolicy`, `StudentPolicy`)
-> que serão removidas junto com os stubs correspondentes. A documentação da
-> Seção 15 passa a ser a matriz normativa única (`DEC-11`).
+> foram removidas junto com os stubs correspondentes. A documentação da
+> Seção 15 é a matriz normativa única (`DEC-11`).
 
 ### 2.1 Papéis
 
@@ -267,8 +267,8 @@ A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em long
 
 ## 5. Arquitetura e Fluxo de Requisições
 
-- **Rotas:** todas as rotas da aplicação estão em `routes/web.php` (grupo de middleware web). Existe uma única rota `/api/user` protegida por Sanctum em `routes/api.php`. Uma rota de console `inspire` (closure) em `routes/console.php`. Há também `POST /csp-report` (`CspReportController`, com `throttle:30,1`), que registra relatórios de CSP sanitizados.
-- **Remoção prevista:** o endpoint `/api/user` e o canal de broadcast morto saem na Fase 2 (`DEC-23`).
+- **Rotas:** todas as rotas da aplicação estão em `routes/web.php` (grupo de middleware web). Não há grupo de API nem `/api/user`; o canal de broadcast e o `BroadcastServiceProvider` foram removidos (`DEC-23`). Uma rota de console `inspire` (closure) em `routes/console.php`. Há também `POST /csp-report` (`CspReportController`, com `throttle:30,1`), que registra relatórios de CSP sanitizados.
+- **Edital (`DEC-23`):** o download é um link `GET /schoolterms/{schoolterm}/edital` (`schoolterms.publicNotice`), público, estável e compartilhável por semestre, sem parâmetro de caminho.
 - **Controllers** validam via Form Requests, verificam autorização via `Gate::allows`/`hasRole` e renderizam views Blade ou retornam JSON.
 - **Views** ficam em `resources/views`, baseadas em `parent.blade.php` (laravel-usp-theme). Subpastas espelham os recursos.
 - **Jobs** para operações longas (importação de turmas) com monitoramento de progresso via queue-monitor. A importação do banco antigo foi **removida** (`DEC-09`).
@@ -281,9 +281,9 @@ A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em long
 | GET | `/` | MainController@index | home |
 | GET | `/users/loginas` | UserController@loginas | users.loginas |
 | GET | `/users/search` | UserController@search | users.search |
-| RES | `/users` | UserController | users |
-| RES | `/schoolterms` | SchoolTermController | schoolterms |
-| POST | `/schoolterms/download` | SchoolTermController@download | schoolterms.download (alvo Fase 2: `GET` público por semestre — `DEC-23`) |
+| RES | `/users` | UserController (index/edit/update) | users |
+| RES | `/schoolterms` | SchoolTermController (exceto show) | schoolterms |
+| GET | `/schoolterms/{schoolterm}/edital` | SchoolTermController@publicNotice | schoolterms.publicNotice |
 | GET | `/schoolclasses/{schoolclass}/enrollments` | SchoolClassController@enrollments | schoolclasses.enrollments |
 | GET | `/schoolclasses/search` | SchoolClassController@search | schoolclasses.search |
 | PATCH | `/schoolclasses/import` | SchoolClassController@import | schoolclasses.import |
@@ -292,10 +292,10 @@ A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em long
 | GET | `/instructors/evaluations` | InstructorEvaluationController@instructorIndex | instructorevaluations.instructorIndex |
 | GET | `/instructors/{instructor}/requisitions` | InstructorController@requisitions | instructors.requisitions |
 | GET | `/instructors/search` | InstructorController@search | instructors.search |
-| RES | `/instructors` | InstructorController | instructors |
+| RES | `/instructors` | InstructorController (index/destroy) | instructors |
 | RES | `/requisitions` | RequisitionController | requisitions |
 | GET | `/students/selfevaluations` | SelfEvaluationController@studentIndex | selfevaluations.studentIndex |
-| RES | `/students` | StudentController | students |
+| RES | `/students` | StudentController (index/destroy) | students |
 | GET | `/enrollments/showAll` | EnrollmentController@showAll | enrollments.showAll |
 | RES | `/enrollments` | EnrollmentController | enrollments |
 | POST | `/schoolrecords/download` | SchoolRecordController@download | schoolrecords.download |
@@ -305,7 +305,7 @@ A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em long
 | POST | `/selections/{selection}/confirm` | SelectionController@confirmStore | selections.confirmStore |
 | POST | `/selections/{selection}/decline` | SelectionController@decline | selections.decline |
 | GET | `/selections/{schoolclass}/enrollments` | SelectionController@enrollments | selections.enrollments |
-| RES | `/selections` | SelectionController | selections |
+| RES | `/selections` | SelectionController (exceto update) | selections |
 | GET | `/monitor/getimportschoolclassesjob` | MonitorController@getImportSchoolClassesJob | — |
 | GET | `/emails` | EmailController@index | emails.index |
 | GET | `/emails/selections` | EmailController@indexSelections | emails.indexSelections |
@@ -420,13 +420,13 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `edit` | `editar periodo letivo` | Formulário de edição com seletor dos 3 estados e campo de justificativa. |
 | `update` | `editar periodo letivo` | Atualiza via `SchoolTermService`, validando transições e slots; reabertura/ajuste exige Administrador + justificativa; registra `school_term.updated` com antes/depois. Se nova `public_notice` for enviada, substitui o caminho. |
 | `destroy` | `deletar periodo letivo` | Exclusão real via `DeletionGuard`: cadastro vazio é removido em transação com `AuditLogger::emptyRecordDeleted`; período com turmas, seleções, históricos ou cursos é bloqueado com o motivo exibido (`DEC-05`). |
-| `download` | qualquer (validado por `DownloadPublicNoticeRequest`) | Hoje baixa o edital via `POST` + `path`; alvo é link `GET` público e compartilhável por semestre (`DEC-23`). |
+| `publicNotice` | público | `GET /schoolterms/{schoolterm}/edital` (`schoolterms.publicNotice`): resolve o período por `id`, exige `public_notice_file_path` existente no storage e baixa o PDF como `edital_monitoria_<ano>_<semestre>.pdf`. Link estável e compartilhável por semestre, sem parâmetro de caminho (`DEC-23`). |
 
 > **Implementado no `P0-C07`:** o singleton "Aberto/Fechado" foi substituído
 > pelos 3 estados com `status_slot` único; `(ano, semestre)` duplicado é
 > rejeitado no `store` (edição só explícita via `update`, com auditoria). O
-> download do edital segue como `POST` até o `P1-C01`/`DEC-23` trocar por link
-> `GET` estável.
+> download do edital foi convertido em link `GET` estável no `P2-C01`
+> (`DEC-23`).
 
 ### 6.2 Turmas — `SchoolClassController`
 
@@ -675,7 +675,9 @@ Regras normativas (`DEC-13`, `DEC-14`):
 | `update` | `editar usuario` | Em `DB::transaction`, desanexa todos os papéis, atribui os papéis validados (`exists:roles,name`) e atualiza o usuário; audita `rolesChanged` com papéis antes/depois. Secretaria não atribui/remove `Administrador`. A sincronização automática é suspensa durante a operação para preservar a decisão do operador. |
 | `search` | `editar usuario` | Filtra por nome (like), codpes e papéis. |
 | `loginas` | `editar usuario` | Renderiza a view "logar como" (UI auxiliar de impersonação). |
-| create/store/show/destroy | — | Stubs vazios. |
+
+> Os métodos `create/store/show/destroy` foram removidos no `P2-C01`
+> (`DEC-23`); o recurso expõe apenas `index`, `edit` e `update`.
 
 ### 6.17 Importação do Banco Antigo — removida (`DEC-09`)
 
@@ -708,14 +710,16 @@ Regras normativas (`DEC-13`, `DEC-14`):
   ou stack trace (`TEC-08`). Aluno/Docente recebem `403`.
 - O consultor do job de importação legada foi removido junto com `OldDB`.
 
-### 6.20 Controllers autônomos de Departamento / Atividade / Recomendação
-Esses controllers de recurso existem, mas **todos os métodos são stubs vazios**; departamentos são criados implicitamente pelos fluxos de importação de turmas, atividades pelas solicitações e recomendações pelas solicitações.
+### 6.20 Controllers autônomos removidos (`DEC-23`)
 
-> **[Alvo Fase 2 — DEC-23]:** remover as rotas, controllers e métodos vazios
-> (`Activity`, `Recommendation`, `Department`, métodos CRUD vazios de
-> `Student`/`Instructor`/`User`/`SchoolTerm`), os 12 Form Requests permanentemente
-> bloqueados, as 4 Policies desligadas e os testes que só validavam esses stubs,
-> preservando a gestão de solicitações definida na `DEC-12B`.
+Os controllers `ActivityController`, `DepartmentController` e
+`RecommendationController`, os 12 Form Requests permanentemente bloqueados e as
+4 Policies não registradas foram removidos no `P2-C01`. Departamentos continuam
+sendo criados implicitamente pelos fluxos de importação de turmas, atividades
+pelas solicitações e recomendações pelas solicitações, preservando a gestão
+definida na `DEC-12B`. As rotas de `Student`/`Instructor`/`User`/`SchoolTerm`
+foram reduzidas às operações reais (`index`, `destroy`, `edit`, `update` e
+`publicNotice` conforme o recurso).
 
 ---
 
@@ -1006,7 +1010,7 @@ Configuração: `config/replicado.php` lê `REPLICADO_HOST/PORT/DATABASE/...`,
 
 ## 14. Referência de Validação (Form Requests)
 
-Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em `authorize()` (retornam literal `true`/`false`).** Regras de validação principais:
+Todos os 47 Form Requests foram inspecionados. **Nenhum realiza autorização em `authorize()` (retornam literal `true`/`false`).** Regras de validação principais:
 
 **SchoolTerm** (`Store`/`Update`): `year` numérico; `period` em `1° Semestre,2° Semestre`; `status` atualmente aceita o legado `Aberto,Fechado` (alvo Fase 2: `Em Preparação,Em Andamento,Encerrado` — `DEC-07B`); `max_enrollments` numérico >0; `public_notice` PDF ≤1000KB (`sometimes` no update); todas as datas `date_format:d/m/Y` com restrições `before` pareadas.
 
@@ -1024,10 +1028,10 @@ Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em
 
 > **Implementado no `P0-C10` (`TEC-03`):** `store()` aplica as mesmas regras do `create()` (vínculo do docente, janela aberta, `max_enrollments` por disciplina e histórico escolar), com `exists` nos `school_class_id`.
 >
-> **[Alvo Fase 2 — DEC-23 / TEC-08]:** remover os 12 Form Requests
-> permanentemente bloqueados; exigir `exists`/`email` nos requests de
-> disparo/relatório/teste; alinhar validações de `ano`/`periodo` do relatório
-> externo a regras estritas.
+> **Implementado no `P2-C01` (`DEC-23`):** os 12 Form Requests permanentemente
+> bloqueados foram removidos. O endurecimento dos requests de
+> disparo/relatório/teste (`exists`/`email`, `ano`/`periodo` estritos) foi
+> concluído nos commits de `TEC-08`/`P1`.
 
 ---
 
