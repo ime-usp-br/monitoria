@@ -40,11 +40,13 @@ class KernelScenarioTest extends ScenarioTestCase
     {
         $env = $this->seedEnvironment();
         $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]); // Ativo
+        $this->finishTermToday($env['term']);
 
-        // busca o agendamento de fechamento e roda o callback
-        $this->runCloseTermCallback($env['term']);
+        // chama o método real do agendador (sem reimplementar o loop no teste)
+        app(\App\Console\ScheduledTasks::class)->closeFinishedTerms();
 
-        $this->assertSame('Concluido', $selection->fresh()->sitatl);
+        $this->assertSame(\App\Enums\SelectionStatus::Concluido->value, $selection->fresh()->sitatl);
+        $this->assertSame(\App\Enums\SchoolTermStatus::Encerrado->value, $env['term']->fresh()->status);
     }
 
     public function test_cen_kernel_006_fechamento_nao_afeta_selecoes_desligado()
@@ -57,10 +59,12 @@ class KernelScenarioTest extends ScenarioTestCase
         $otherEnrollment = $this->createEnrollment(['student_id' => $env['student']->id, 'school_class_id' => $otherClass->id]);
         $desligado = $this->createSelection(['enrollment_id' => $otherEnrollment->id, 'sitatl' => 'Desligado']);
 
-        $this->runCloseTermCallback($env['term']);
+        $this->finishTermToday($env['term']);
 
-        $this->assertSame('Concluido', $ativo->fresh()->sitatl);
-        $this->assertSame('Desligado', $desligado->fresh()->sitatl);
+        app(\App\Console\ScheduledTasks::class)->closeFinishedTerms();
+
+        $this->assertSame(\App\Enums\SelectionStatus::Concluido->value, $ativo->fresh()->sitatl);
+        $this->assertSame(\App\Enums\SelectionStatus::Desligado->value, $desligado->fresh()->sitatl);
     }
 
     public function test_cen_kernel_007_emails_de_frequencia_usam_urls_assinadas()
@@ -148,17 +152,9 @@ class KernelScenarioTest extends ScenarioTestCase
         $tasks->runScheduledEmails();
     }
 
-    private function runCloseTermCallback(SchoolTerm $term): void
+    private function finishTermToday(SchoolTerm $term): void
     {
-        $selection = Selection::find($term->id) ?? null;
-        // converte diretamente o mesmo comportamento do Kernel
-        $selections = Selection::whereHas('schoolclass', function ($query) use ($term) {
-            $query->whereBelongsTo($term);
-        })->where('sitatl', 'Ativo')->get();
-
-        foreach ($selections as $sel) {
-            $sel->sitatl = 'Concluido';
-            $sel->save();
-        }
+        $term->finished_at = now()->format('d/m/Y');
+        $term->save();
     }
 }

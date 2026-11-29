@@ -805,6 +805,7 @@ Laravel 12 é o mínimo suportado hoje (EOL 2027-02-24). Se o tempo apertar, est
 4. `redis:8.2-alpine` pinado por digest (já aplicado).
 5. `python:3.12-slim` no E2E (ou 3.14) com digest; fixar transitivas.
 6. Trivy/Grype sem vulnerabilidades critical/high não mitigadas.
+7. **Containers finais da aplicação (`P0-C15`):** `app` (php-fpm), `worker` (`queue:work`, `stop_grace_period: 60s`) e `scheduler` dedicado (`CONTAINER_ROLE=scheduler`, `schedule:work`, heartbeat e healthcheck próprio), além de `web` (nginx). `RUN_MIGRATIONS=false` é o padrão de produção; worker e scheduler nunca migram.
 
 **Resultado da execução (2026-11-23):** nginx 1.30.7-alpine pinado; Redis 8.2-alpine pinado; frontend migrado para Vite 8.3.8, `package-lock.json` versionado, `public/build` gerado e código legado recuperado; pytest 9.2.0 e Playwright 1.65.2; **`npm audit` completo = 0**; **31 E2E verdes** com Vite e nginx 1.30.7. MariaDB 10.5 mantido por decisão de negócio (seção 10). A imagem Node ainda usa a tag 22.x do NodeSource (pinar digest é opcional).
 

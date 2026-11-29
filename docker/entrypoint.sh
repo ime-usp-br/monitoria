@@ -10,6 +10,8 @@
 #                           aquece cache e inicia php-fpm.
 # CONTAINER_ROLE=worker  -> espera o banco e inicia a fila. Nunca migra,
 #                           nunca semeia e não usa a rede `web`.
+# CONTAINER_ROLE=scheduler -> espera o banco/web pronto e inicia o
+#                           `schedule:work` (catch-up idempotente). Nunca migra.
 # ---------------------------------------------------------------------------
 set -eu
 
@@ -188,8 +190,13 @@ case "$ROLE" in
         echo "[entrypoint] iniciando worker de fila"
         exec php artisan queue:work --tries=3 --timeout=120 --max-time=3600 --sleep=3
         ;;
+    scheduler)
+        wait_for_web_ready
+        echo "[entrypoint] iniciando scheduler (schedule:work)"
+        exec php artisan schedule:work
+        ;;
     *)
-        echo "ERRO: CONTAINER_ROLE inválido: '$ROLE'. Use web|worker." >&2
+        echo "ERRO: CONTAINER_ROLE inválido: '$ROLE'. Use web|worker|scheduler." >&2
         exit 1
         ;;
 esac

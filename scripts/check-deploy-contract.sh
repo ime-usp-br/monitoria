@@ -102,6 +102,50 @@ else
     pass "sem name hardcoded"
 fi
 
+# Scheduler dedicado (P0-C15/DEC-07) e política explícita de migrations (DEC-08).
+if content | grep -nE '^[[:space:]]{2}scheduler:' >/dev/null; then
+    pass "serviço scheduler presente"
+else
+    fail "serviço scheduler ausente no compose"
+fi
+
+scheduler_block="$(
+    awk '
+        /^  [a-zA-Z0-9_-]+:[[:space:]]*$/ { in_service = ($0 ~ /^  scheduler:[[:space:]]*$/) }
+        in_service { print }
+    ' "$COMPOSE_FILE"
+)"
+
+if printf '%s\n' "$scheduler_block" | grep -nE '^[[:space:]]+CONTAINER_ROLE:[[:space:]]*scheduler' >/dev/null; then
+    pass "scheduler usa CONTAINER_ROLE=scheduler"
+else
+    fail "scheduler sem CONTAINER_ROLE=scheduler"
+fi
+
+if printf '%s\n' "$scheduler_block" | grep -nE '^[[:space:]]+stop_grace_period:[[:space:]]*60s' >/dev/null; then
+    pass "scheduler com stop_grace_period: 60s"
+else
+    fail "scheduler sem stop_grace_period: 60s"
+fi
+
+if grep -qE '^[[:space:]]*scheduler\)' docker/entrypoint.sh; then
+    pass "entrypoint aceita CONTAINER_ROLE=scheduler"
+else
+    fail "entrypoint não aceita CONTAINER_ROLE=scheduler"
+fi
+
+if content | grep -nE 'RUN_MIGRATIONS:[[:space:]]*\$\{RUN_MIGRATIONS:-false\}' >/dev/null; then
+    pass "RUN_MIGRATIONS default=false no compose"
+else
+    fail "RUN_MIGRATIONS deve usar default false no compose"
+fi
+
+if grep -qE '^RUN_MIGRATIONS=false$' .env.example; then
+    pass ".env.example usa RUN_MIGRATIONS=false"
+else
+    fail ".env.example deve usar RUN_MIGRATIONS=false como padrão"
+fi
+
 # Domínio do banco no contrato de variáveis.
 if grep -nE '^DB_HOST=' .env.example | grep -qiE '=(db|mysql|mariadb|postgres|postgresql|localhost|127\.0\.0\.1)([:/]|$)'; then
     fail "DB_HOST no .env.example não é um domínio externo"

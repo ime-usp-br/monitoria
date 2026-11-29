@@ -16,18 +16,20 @@ Serviço `web` (nginx dedicado, imagem monitoria-web)
    │  fastcgi 9000 (rede interna do compose)
    ▼
 Serviço `app` (php-fpm, imagem monitoria-app) ── worker (mesma imagem)
-   │                                          └─ scheduler (alvo Fase 2 — DEC-07)
+   │                                          └─ scheduler (mesma imagem)
    │  DNS/TCP
    ▼
 Banco externo por domínio (db-dev / db-homolog / db.<dominio>)
 ```
 
-**Serviço `scheduler` (`DEC-07`):** a stack deve incluir um serviço dedicado
-responsável por `schedule:work`, com trava contra execução duplicada e
-recuperação de atrasos (catch-up) do fechamento de semestre. O
-`docker-compose.yml` atual ainda **não** declara esse serviço; a inclusão é alvo
-da Fase 2. O worker de fila tem timeout alinhado aos jobs e `stop_grace_period`
-ampliado (`DEC-20`).
+**Serviço `scheduler` (`DEC-07`, `P0-C15`):** o `docker-compose.yml` declara um
+serviço dedicado com `CONTAINER_ROLE=scheduler`, `schedule:work`,
+`withoutOverlapping(10)`/`onOneServer()` e trava `Cache::lock`. O
+`SchoolTermClosureService` faz catch-up idempotente de semestres vencidos,
+convertendo `Ativo`→`Concluído` e auditando. O healthcheck do scheduler lê o
+heartbeat `storage/framework/scheduler.last-run` via
+`php artisan monitoria:health --scheduler-only`. O worker de fila tem timeout
+alinhado aos jobs e `stop_grace_period` ampliado (`DEC-20`).
 
 Princípios:
 
@@ -244,8 +246,10 @@ Migrations (`DEC-08`):
 - **Reconciliação inicial:** conferir no banco real quais das 42 migrations já
   estão aplicadas; testar as pendentes (incluindo a atualização da tabela
   `queue_monitor`) em homologação; aplicar em janela rápida combinada.
-- O worker nunca roda migrations nem seeders.
-- Em dev/homologação, o `app` pode migrar no boot enquanto `RUN_MIGRATIONS=true`.
+- O worker e o `scheduler` nunca rodam migrations nem seeders.
+- O padrão do `.env.example` é `RUN_MIGRATIONS=false`. Em dev local, defina
+  `RUN_MIGRATIONS=true` apenas no `.env` da máquina; nunca no Portainer de
+  homologação/produção.
 - Para rodar manualmente (com backup e ensaio prévios):
   ```sh
   make migrate
@@ -275,9 +279,16 @@ docker compose exec -T web sh /usr/local/bin/healthcheck.sh
 
 O endpoint real é `/up` (Laravel). O healthcheck do compose consulta
 `http://127.0.0.1:${WEB_PORT}/up` dentro do nginx; isso valida nginx + php-fpm +
-aplicação. Além do `/up` leve, a operação deve oferecer uma **verificação interna
-de saúde** para banco, fila e armazenamento, usada no diagnóstico rápido
-(`DEC-20`).
+aplicação. A verificação interna é feita por:
+
+```sh
+docker compose exec -T app php artisan monitoria:health --deep
+docker compose exec -T scheduler php artisan monitoria:health --scheduler-only
+```
+
+`monitoria:health` valida banco, storage e heartbeat; `--deep` inclui a fila.
+O `scripts/healthcheck.sh` aceita `--deep` para chamar o comando no container
+que tenha PHP, mantendo o `/up` leve para o nginx (`DEC-20`, `P0-C16`).
 
 Smoke test mínimo após deploy:
 
@@ -391,7 +402,7 @@ Não trate a produção temporária como produção canônica.
 | Permissão em `storage` | volume com dono incorreto | Conferir o volume `app-storage`; o container roda como `www-data`. |
 | Configuração antiga após trocar variável | cache de config do Laravel | Reiniciar `app`, `worker` e `scheduler` (com `WARM_CACHE=true` o cache é regerado). |
 | Worker não processa | fila/DB ou worker parado | `docker compose logs worker`; validar `QUEUE_CONNECTION`. |
-| Agendador não executou | `scheduler` parado ou sem trava | Conferir logs do `scheduler`, `schedule:list` e alerta de ausência diária (`DEC-20`). |
+| Agendador não executou | `scheduler` parado, heartbeat velho ou sem trava | `docker compose ps scheduler`; `php artisan monitoria:health --scheduler-only`; conferir `storage/framework/scheduler.last-run` e logs do `scheduler` (`DEC-20`). |
 
 ### 12.1 Guia rápido de diagnóstico e resposta a incidentes
 

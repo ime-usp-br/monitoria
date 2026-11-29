@@ -32,16 +32,13 @@ Portainer. Não há `.env` no servidor, banco ou Redis dentro da stack, portas
 publicadas ou bind mount de código.
 
 A operação é oficialmente em **servidor único** (`DEC-10`). A stack inclui um
-serviço `web` (nginx), um serviço `app` (php-fpm), um `worker` de fila e, a
-partir da Fase 2, um serviço **`scheduler` dedicado** (`DEC-07`) responsável por
-executar o agendador do Laravel com trava contra execução duplicada e
-recuperação automática de atrasos (catch-up). O fechamento de semestre não pode
-depender de um `cron` externo nem de um único container acumulando papéis.
-
-> **[Alvo Fase 2 — DEC-07]:** o `docker-compose.yml` atual ainda não declara o
-> serviço `scheduler`; hoje o agendamento depende de `schedule:work`/`cron` fora
-> do compose. A Fase 2 adiciona o serviço dedicado com `restart: unless-stopped`,
-> healthcheck e trava de execução única.
+serviço `web` (nginx), um serviço `app` (php-fpm), um `worker` de fila e um
+serviço **`scheduler` dedicado** (`DEC-07`, `P0-C15`) que executa
+`php artisan schedule:work` com `withoutOverlapping`, `onOneServer` e trava
+`Cache::lock`. O `SchoolTermClosureService` faz **catch-up idempotente**: um
+semestre vencido enquanto o serviço esteve fora é encerrado no próximo ciclo,
+convertendo monitorias `Ativo` em `Concluído` e registrando a auditoria. O
+healthcheck do scheduler usa o heartbeat `storage/framework/scheduler.last-run`.
 
 - Contrato operacional: [`docs/deploy/README.md`](docs/deploy/README.md)
 - Variáveis (copiável para o Portainer): [`.env.example`](.env.example)
@@ -53,8 +50,9 @@ Comandos locais:
 ```bash
 cp .env.example .env      # opcional, apenas para uso local
 make config               # valida o compose com .env.example
-make up                   # sobe app + worker + web (scheduler entra na Fase 2)
+make up                   # sobe app + worker + scheduler + web
 make health               # valida /up através do nginx
+make scheduler-status     # status/logs do serviço scheduler
 make test                 # suíte PHPUnit com banco efêmero isolado
 make backup-db            # backup do banco externo do ambiente atual
 ```
@@ -178,6 +176,15 @@ Instale os pacotes LaTeX para gerar os relatórios
     sudo apt install texlive texlive-latex-extra texlive-lang-portuguese
 
 ## Comandos Artisan
+
+### Saúde operacional
+
+    php artisan monitoria:health
+    php artisan monitoria:health --deep
+    php artisan monitoria:health --scheduler-only
+
+Valida banco, storage e heartbeat do scheduler; `--deep` também testa a fila.
+O `--scheduler-only` é usado pelo healthcheck do serviço `scheduler`.
 
 ### Comparação de Turmas
 

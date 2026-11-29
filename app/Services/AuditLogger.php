@@ -21,6 +21,7 @@ class AuditLogger
     public const SELECTION_REFUSED = 'selection.refused';
     public const SELECTION_PRETERIDED = 'selection.preterided';
     public const SELECTION_DISMISSED = 'selection.dismissed';
+    public const SELECTION_CONCLUDED = 'selection.concluded';
     public const FREQUENCY_CHANGED = 'frequency.changed';
     public const CERTIFICATE_REQUESTED = 'certificate.requested';
     public const SCHOOL_TERM_CREATED = 'school_term.created';
@@ -100,6 +101,21 @@ class AuditLogger
             Selection::class,
             $selection->getKey(),
             ['sitatl' => SelectionStatus::Ativo->value],
+            $this->selectionSnapshot($selection),
+            $actor
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     */
+    public function selectionConcluded(Selection $selection, array $before, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::SELECTION_CONCLUDED,
+            Selection::class,
+            $selection->getKey(),
+            $this->selectionSnapshotFrom($before),
             $this->selectionSnapshot($selection),
             $actor
         );
@@ -259,7 +275,16 @@ class AuditLogger
      */
     private function selectionSnapshot(Selection $selection): array
     {
-        return Arr::only($selection->getAttributes(), [
+        return $this->selectionSnapshotFrom($selection->getAttributes());
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function selectionSnapshotFrom(array $attributes): array
+    {
+        return Arr::only($attributes, [
             'student_id',
             'school_class_id',
             'school_term_id',

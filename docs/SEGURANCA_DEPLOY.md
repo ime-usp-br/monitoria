@@ -71,8 +71,9 @@ nas telas autenticadas com dados pessoais.
 Em **produção**, `RUN_MIGRATIONS=false` no boot (`DEC-08`). Deploys de código são
 diretos; alterações de esquema/índices seguem o rito de 3 passos: backup
 verificado → ensaio em homologação → execução explícita com trava de execução
-única. O worker nunca migra nem semeia. Faça backup e teste o rollback antes de
-aplicar. Não use `migrate --force || true`.
+única. O worker e o `scheduler` (serviço dedicado `DEC-07`) nunca migram nem
+semeiam. Faça backup e teste o rollback antes de aplicar. Não use
+`migrate --force || true`.
 
 **Integridade referencial (`P0-C05`):** as migrations que endurecem FKs
 (`harden_referential_integrity`) executam o diagnóstico
@@ -92,11 +93,14 @@ de restauração** em homologação. Detalhes em `docs/deploy/README.md`.
 
 Alertas automáticos leves (`DEC-20`) para erros 500, `failed_jobs` e ausência de
 execução do agendador, via Sentry/GlitchTip com `send_default_pii = false` (sem
-PII e sem valores de SQL) ou e-mail técnico. `/up` permanece como probe de
-container, acompanhado de verificação interna de saúde de banco, fila e
-armazenamento; logs têm rotação de 30 a 90 dias, identificador de correlação por
-requisição e não gravam dados pessoais sensíveis. O guia rápido de diagnóstico e
-resposta a incidentes está em `docs/deploy/README.md` (seção 12.1).
+PII e sem valores de SQL) ou e-mail técnico. O serviço `scheduler` tem
+healthcheck próprio via `php artisan monitoria:health --scheduler-only`, que
+falha quando o heartbeat `storage/framework/scheduler.last-run` fica mais de
+300s sem atualização. `/up` permanece como probe de container, acompanhado de
+`monitoria:health --deep` (banco, fila e armazenamento); logs têm rotação de 30 a
+90 dias, identificador de correlação por requisição e não gravam dados pessoais
+sensíveis. O guia rápido de diagnóstico e resposta a incidentes está em
+`docs/deploy/README.md` (seção 12.1).
 
 **Auditoria imutável (`DEC-05`):** eventos críticos (seleção, frequência,
 período, solicitação, papéis, exclusão de cadastro vazio e downloads de
@@ -109,9 +113,9 @@ rotina parametrizável de limpeza, incluindo logs técnicos de 30 a 90 dias.
 
 ## Rotação de segredos
 
-Atualize o valor no Portainer, reinicie `app`, `worker` e `scheduler` (quando o
-serviço dedicado da Fase 2 existir) e valide login, fila, e-mail, agendamento,
-relatório externo e healthcheck. Consulte `docs/SEGREDOS_ROTACAO.md`.
+Atualize o valor no Portainer, reinicie `app`, `worker` e `scheduler` e valide
+login, fila, e-mail, agendamento, relatório externo e healthcheck. Consulte
+`docs/SEGREDOS_ROTACAO.md`.
 
 ## Dependências e riscos residuais aceitos
 

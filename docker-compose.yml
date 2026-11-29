@@ -166,6 +166,36 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: ${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    working_dir: /var/www
+    environment:
+      <<: *app-environment
+      CONTAINER_ROLE: scheduler
+    volumes:
+      - app-storage:/var/www/storage
+    networks:
+      - default
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "php artisan monitoria:health --scheduler-only"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   web:
     build:
       context: .

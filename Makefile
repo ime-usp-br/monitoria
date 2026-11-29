@@ -10,7 +10,7 @@ DEPLOY_COMPOSE = $(COMPOSE) -p $(COMPOSE_PROJECT_NAME) -f $(COMPOSE_FILE)
 TEST_COMPOSE = $(COMPOSE) -f $(TEST_COMPOSE_FILE)
 
 .PHONY: help build up down ps logs migrate seed test health config config-test \
-        prod-check shell db-check backup-db restore-db
+        prod-check shell db-check backup-db restore-db scheduler-logs scheduler-status
 
 help:
 	@echo "Alvos disponíveis:"
@@ -29,6 +29,8 @@ help:
 	@echo "  make db-check     Valida a conexão com o banco externo"
 	@echo "  make backup-db    Executa scripts/backup-db.sh"
 	@echo "  make restore-db   Executa scripts/restore-db.sh (FILE=...)"
+	@echo "  make scheduler-logs   Acompanha logs do serviço scheduler"
+	@echo "  make scheduler-status Status/health do serviço scheduler"
 	@echo ""
 	@echo "Variáveis: CONFIG_ENV_FILE=.env para validar o ambiente local."
 
@@ -85,3 +87,10 @@ backup-db:
 restore-db:
 	@if [ -z "$(FILE)" ]; then echo "Uso: make restore-db FILE=storage/backups/arquivo.sql.gz" >&2; exit 2; fi
 	$(DEPLOY_COMPOSE) exec app bash scripts/restore-db.sh "$(FILE)"
+
+scheduler-logs:
+	$(DEPLOY_COMPOSE) logs -f --tail=200 scheduler
+
+scheduler-status:
+	$(DEPLOY_COMPOSE) ps scheduler
+	$(DEPLOY_COMPOSE) exec -T scheduler php artisan monitoria:health --scheduler-only

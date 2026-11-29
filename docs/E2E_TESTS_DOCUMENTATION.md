@@ -160,18 +160,14 @@ A aplicação continua usando `uspdev/senhaunica-socialite` e as consultas reais
 | `web` | `nginx` (pinado) + `docker/e2e/nginx.conf` | Entrada HTTP + assets do volume `e2e_public` | `app` |
 | `seed` | mesma imagem do `app` | One-shot `migrate:fresh` + `php artisan e2e:seed`; grava manifesto e fixture do Replicado | `db` |
 | `e2e` | `e2e/Dockerfile` | Python + Playwright + Chromium; executa o pytest | `web` saudável, `seed` concluído, `mailpit` |
-| `worker` | **não existe hoje no compose** | Alvo Fase 2: `queue:work` real para cenários P0 de fila | `db`, `app` |
-| `scheduler` | **não existe hoje no compose** | Alvo Fase 2: `schedule:work`/`schedule:run` real para cenários P0 do Kernel | `db`, `app` |
+| `worker` | **não existe no compose E2E** | Fila é exercitada com `QUEUE_CONNECTION=sync`; produção usa `worker` dedicado | `db`, `app` |
+| `scheduler` | **não existe no compose E2E** | Produção usa `scheduler` dedicado (`P0-C15`); E2E chama os métodos reais do agendador no container `app` | `db`, `app` |
 
 Observações:
 
-- **Importante (`TEC-14`):** o `docker-compose.e2e.yml` real **não declara** `worker` nem `scheduler`. Não há profiles `async`/`scheduler` implementados. O comportamento atual é `QUEUE_CONNECTION=sync` e `php artisan schedule:run`/`queue:work --once` executados no container `app`.
+- **E2E (`TEC-14`):** o `docker-compose.e2e.yml` mantém `QUEUE_CONNECTION=sync` e não declara `worker`/`scheduler`; os cenários de Kernel chamam `ScheduledTasks::closeFinishedTerms()`/`SchoolTermClosureService` diretamente, sem reimplementar o loop. A stack de produção (`docker-compose.yml`) possui `worker` e `scheduler` dedicados (`P0-C15`).
 - `seed` deve terminar com sucesso antes do `e2e` (`condition: service_completed_successfully`).
 - O `replicado-init` deve ser idempotente e falhar de forma explícita se o schema não for aplicado.
-
-> **[Alvo Fase 2 — DEC-21]:** adicionar `worker` e `scheduler` reais ao compose
-> E2E e executar com eles o subconjunto crítico (fechamento de semestre, avisos
-> de frequência e importação de turmas), proibindo `skip` nos fluxos P0.
 
 ### 4.3 Volumes e descarte
 
@@ -250,7 +246,7 @@ O serviço `seed` é o único responsável pelo schema: ele valida `APP_ENV=test
 | `DB_USERNAME` / `DB_PASSWORD` | `e2e` / `e2e` | Credenciais descartáveis. |
 | `CACHE_DRIVER` | `file` | Evita cache compartilhado com o ambiente local. |
 | `SESSION_DRIVER` | `file` | Sessão no volume dedicado. |
-| `QUEUE_CONNECTION` | `sync` | Padrão; `database` só em cenário explícito de fila (não há serviço `worker` no compose atual). |
+| `QUEUE_CONNECTION` | `sync` | E2E executa jobs no processo; produção usa `database` + serviço `worker`. |
 | `FILESYSTEM_DRIVER` | `local` | Storage no volume dedicado. |
 | `MAIL_MAILER` | `smtp` | — |
 | `MAIL_HOST` / `MAIL_PORT` | `mailpit` / `1025` | — |
@@ -903,7 +899,7 @@ Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 
 - Criar modelos com `sending_date`/`sending_hour` iguais ao minuto corrente e executar `php artisan schedule:run` no container `app`.
 - Para fechamento de período, a data final deve ser hoje e o teste precisa rodar às 23:59; caso contrário, usar relógio congelado/`libfaketime` ou marcar como `non-ui`.
-- Na Fase 2 (`DEC-21`), os fluxos P0 de agendamento usam o serviço `scheduler` real, com catch-up.
+- Os fluxos P0 de agendamento chamam os métodos reais (`ScheduledTasks::closeFinishedTerms()` e `SchoolTermClosureService`) no container `app`; a stack de produção usa o serviço `scheduler` dedicado com catch-up (`P0-C15`).
 - Sempre limpar e-mails antes de validar o disparo agendado.
 
 ### 12.6 Importação do banco antigo — removida

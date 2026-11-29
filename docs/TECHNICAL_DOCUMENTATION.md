@@ -755,7 +755,7 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
    - `Mensal`: quando `now.day == sending_date` e `now == sending_hour` (dia 31 ajustado para o último dia válido do mês).
    - `Inicio do período de avaliação`: para cada período com `start_date_evaluations >= now - sending_date`, envia em `start_date_evaluations + sending_date` dias.
    - `Final do período de avaliação`: para cada período com `end_date_evaluations >= now + sending_date`, envia em `end_date_evaluations - sending_date` dias.
-2. **Fechamento automático do período**: `ScheduledTasks::closeFinishedTerms()` percorre os períodos vencidos e, na data final às 23:59, transforma as seleções `Ativo` em `Concluído`. As consultas usam `SchoolClass::whereInOpenSchoolTerm()` (agora estritamente `Em Andamento`) e as janelas de avaliação usam `CalendarWindow` até 23:59:59 do último dia.
+2. **Fechamento automático do período (`P0-C15`)**: `ScheduledTasks::closeFinishedTerms()` delega ao `SchoolTermClosureService`, que busca todos os períodos `Em Andamento` com `finished_at <= now` (catch-up), trava a linha com `lockForUpdate`, muda o período para `Encerrado`, converte seleções `Ativo` em `Concluído` e grava `school_term.updated`/`selection.concluded` em `audit_logs`. Períodos já `Encerrado` não são reprocessados. As janelas de avaliação usam `CalendarWindow` até 23:59:59 do último dia.
 
 `sendEmail(MailTemplate)` despacha por `mail_class` (as mesmas classes de e-mail do EmailController) usando os mesmos filtros de consulta; e-mails de frequência incluem URLs assinadas para as rotas de exibição.
 
@@ -766,9 +766,12 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
 - O agendador expõe sinal de saúde; a ausência de execução diária gera alerta ao desenvolvedor. Além do probe `/up`, há verificação interna de saúde de **banco, fila e armazenamento** (`DEC-20`).
 - Logs têm **rotação temporal automática (30 a 90 dias)**, identificador de correlação por requisição e não gravam dados pessoais sensíveis (`DEC-20`).
 
-> **[Alvo Fase 2 — DEC-07 / DEC-20]:** adicionar o serviço `scheduler` ao
-> `docker-compose.yml` (hoje ele não existe), implementar catch-up explícito no
-> fechamento e alinhar timeouts/`stop_grace_period` do worker.
+**Implementado no `P0-C15`:** o compose declara `scheduler` com a mesma imagem,
+`CONTAINER_ROLE=scheduler`, `stop_grace_period: 60s` e healthcheck
+`monitoria:health --scheduler-only`; o entrypoint executa `schedule:work`. Os
+eventos usam `name(...)->withoutOverlapping(10)->onOneServer()` e o fechamento
+tem `Cache::lock('scheduler:close-terms', 300)`. O heartbeat
+`storage/framework/scheduler.last-run` é atualizado a cada execução.
 
 ---
 
@@ -785,7 +788,13 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
 > remover vínculos manuais da Secretaria. Falhas passam a ser exibidas de forma
 > explícita na tela.
 
-### 9.2 `ProcessImportOldDB` (removido — `DEC-09`)
+### 9.2 Serviço `scheduler` (`P0-C15`)
+- Container próprio (`CONTAINER_ROLE=scheduler`) executa `php artisan schedule:work`; não migra, não semeia e não usa a rede `web`.
+- `ScheduledTasks::register()` agenda e-mails e fechamento com `name`, `withoutOverlapping(10)` e `onOneServer()`.
+- `ScheduledTasks::closeFinishedTerms()` adquire `Cache::lock('scheduler:close-terms', 300)` e delega ao `SchoolTermClosureService`; grava o heartbeat `storage/framework/scheduler.last-run`.
+- `php artisan monitoria:health --scheduler-only` falha se o heartbeat tiver mais de 300s; `--deep` valida banco, fila e storage.
+
+### 9.3 `ProcessImportOldDB` (removido — `DEC-09`)
 - O job web de importação do banco antigo foi removido junto com
   `OldDBController`, `ImportOldDBRequest`, rotas, view e item de menu. Não há
   despacho por HTTP nem consulta de progresso desse job.
@@ -1119,12 +1128,12 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 - [ ] `sync:class-instructors` JSON de dry-run vs transação commitada; garantia de só-aditivo; rollback em falha.
 
 ### 16.16 Agendamento
-- [ ] E-mails por cada tipo de frequência (Única/Mensal/Inicio/Final da avaliação).
+- [x] E-mails por cada tipo de frequência (Única/Mensal/Inicio/Final da avaliação) via `ScheduledTasks`.
 - [ ] Ajuste do dia 31 para o último dia válido do mês.
-- [ ] Fechamento automático: na data final 23:59 transforma `Ativo` → `Concluído`.
-- [ ] Serviço `scheduler` dedicado com trava contra execução duplicada.
-- [ ] Catch-up: reinício no horário final conclui períodos vencidos na volta.
-- [ ] Alerta quando o agendador diário não executa.
+- [x] Fechamento automático: períodos vencidos são encerrados e `Ativo` → `Concluído`.
+- [x] Serviço `scheduler` dedicado com `withoutOverlapping`/`onOneServer` e `Cache::lock`.
+- [x] Catch-up: `SchoolTermClosureService` fecha períodos vencidos mesmo após indisponibilidade.
+- [x] Alerta/healthcheck quando o agendador não executa (heartbeat de 300s).
 
 ### 16.17 Verificação automática (`DEC-21`)
 

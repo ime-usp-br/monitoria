@@ -2,7 +2,6 @@
 
 namespace App\Console;
 
-use App\Enums\SelectionStatus;
 use App\Mail\NotifyInstructorAboutAttendanceRecord;
 use App\Mail\NotifyInstructorAboutEvaluation;
 use App\Mail\NotifyInstructorAboutSelectAssistant;
@@ -13,22 +12,30 @@ use App\Models\MailTemplate;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
+use App\Services\SchoolTermClosureService;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 
 class ScheduledTasks
 {
+    public const CLOSE_TERMS_LOCK = 'scheduler:close-terms';
+
     public function register(Schedule $schedule): void
     {
         $schedule->call(fn () => $this->runScheduledEmails())
+            ->name('monitoria:scheduled-emails')
             ->everyMinute()
-            ->name('monitoria:scheduled-emails');
+            ->withoutOverlapping(10)
+            ->onOneServer();
 
         $schedule->call(fn () => $this->closeFinishedTerms())
+            ->name('monitoria:close-finished-terms')
             ->everyMinute()
-            ->name('monitoria:close-finished-terms');
+            ->withoutOverlapping(10)
+            ->onOneServer();
     }
 
     public function runScheduledEmails(): void
@@ -70,22 +77,29 @@ class ScheduledTasks
 
     public function closeFinishedTerms(): void
     {
-        $schoolterms = SchoolTerm::where('finished_at', '>=', now())->get();
+        $lock = Cache::lock(self::CLOSE_TERMS_LOCK, 300);
 
-        foreach ($schoolterms as $st) {
-            if (! $this->isDueOnDate($st->finished_at, '23:59')) {
-                continue;
-            }
-
-            $selections = Selection::whereHas('schoolclass', function ($query) use ($st) {
-                $query->whereBelongsTo($st);
-            })->where('sitatl', 'Ativo')->get();
-
-            foreach ($selections as $selection) {
-                $selection->sitatl = SelectionStatus::Concluido->value;
-                $selection->save();
-            }
+        if (! $lock->get()) {
+            return;
         }
+
+        try {
+            app(SchoolTermClosureService::class)->closeFinishedTerms();
+            $this->touchHeartbeat();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function touchHeartbeat(): void
+    {
+        $path = storage_path('framework/scheduler.last-run');
+
+        if (! is_dir(dirname($path))) {
+            @mkdir(dirname($path), 0775, true);
+        }
+
+        @file_put_contents($path, now()->toIso8601String());
     }
 
     public function sendEmail(MailTemplate $mailtemplate): void
