@@ -1,12 +1,14 @@
 
 <div class="d-flex justify-content-center">
 <div class="col-12 col-lg-8 my-3">
-<table class="table table-bordered table-striped table-hover" style="font-size:15px;">
+<table aria-label="Tabela: Dados" class="table table-bordered table-striped table-hover" style="font-size:15px;">
+    <thead>
     <tr>
-        <th>Sigla da Disciplina</th>
-        <th>Nome da Disciplina</th>
+        <th scope="col">Sigla da Disciplina</th>
+        <th scope="col">Nome da Disciplina</th>
     </tr>
 
+    </thead>
     <tr>
         <td style="text-align: center">{{ $turma->coddis ?? $inscricao->schoolclass->coddis }}</td>
         <td style="text-align: center">{{ $turma->nomdis ?? $inscricao->schoolclass->nomdis }}</td>
@@ -22,7 +24,7 @@
     </div>
     <div class="col-12 col-md-6">
         <div>
-            <input class="checkbox" type="checkbox" name="disponibilidade_diurno"
+            <input class="checkbox" type="checkbox" name="disponibilidade_diurno" id="disponibilidade_diurno"
             value="1" {{ isset($inscricao) ? ($inscricao->disponibilidade_diurno ? 'checked' : '') : 
                 ($estudante->hasEnrollmentinEnrollmentPeriod() ? ($estudante->getEnrollmentsInEnrollmentPeriod()[0]->disponibilidade_diurno ? 'checked' : '') : '')  }}/>
         </div>
@@ -35,7 +37,7 @@
     </div>
     <div class="col-12 col-md-6">
         <div>
-            <input class="checkbox" type="checkbox" name="disponibilidade_noturno"
+            <input class="checkbox" type="checkbox" name="disponibilidade_noturno" id="disponibilidade_noturno"
             value="1" {{ isset($inscricao) ? ($inscricao->disponibilidade_noturno ? 'checked' : '') : 
                 ($estudante->hasEnrollmentinEnrollmentPeriod() ? ($estudante->getEnrollmentsInEnrollmentPeriod()[0]->disponibilidade_noturno ? 'checked' : '') : '') }}/>
         </div>
@@ -65,7 +67,7 @@
     </div>
     <div class="col-12 col-md-6">
         <div>
-            <input class="checkbox" type="checkbox" name="voluntario"
+            <input class="checkbox" type="checkbox" name="voluntario" id="voluntario"
             value="1" {{ isset($inscricao) ? ($inscricao->voluntario ? 'checked' : '') : ($estudante->hasEnrollmentinEnrollmentPeriod() ? ($estudante->getEnrollmentsInEnrollmentPeriod()[0]->voluntario ? 'checked' : '') : '') }}/>
         </div>
     </div>
@@ -74,15 +76,15 @@
 
 <div class="row custom-form-group justify-content-center">
     <div class="col-12 col-md-6 text-md-right">
-        <label for="voluntario">Se inscreveu em outros programas de monitoria?<br> Em caso afirmativo, informe quais.</label>
+        <span class="font-weight-bold">Se inscreveu em outros programas de monitoria?<br> Em caso afirmativo, informe quais.</span>
     </div>
     <div class="col-12 col-md-6">
         <div>
             @foreach(App\Models\Scholarship::all() as $scholarship)
                 <div>
-                    <input class="checkbox" type="checkbox" name="scholarships[]"
-                    value={{ $scholarship->id }} {{ isset($inscricao) ? ($inscricao->others_scholarships()->where("id",$scholarship->id)->exists() ? 'checked' : '') : ($estudante->hasEnrollmentinEnrollmentPeriod() ? ($estudante->getEnrollmentsInEnrollmentPeriod()[0]->others_scholarships()->where("id",$scholarship->id)->exists() ? 'checked' : '') : '') }}/>
-                    <a>{{ $scholarship->name }}</a>
+                    <input class="checkbox" type="checkbox" name="scholarships[]" id="scholarship-{{ $scholarship->id }}"
+                    value="{{ $scholarship->id }}" {{ isset($inscricao) ? ($inscricao->others_scholarships()->where("id",$scholarship->id)->exists() ? 'checked' : '') : ($estudante->hasEnrollmentinEnrollmentPeriod() ? ($estudante->getEnrollmentsInEnrollmentPeriod()[0]->others_scholarships()->where("id",$scholarship->id)->exists() ? 'checked' : '') : '') }}/>
+                    <label for="scholarship-{{ $scholarship->id }}">{{ $scholarship->name }}</label>
                 </div>
             @endforeach
         </div>
@@ -96,7 +98,7 @@
     <div class="col-12 col-md-6">
         <div>
             @include('partials.privacy-notice')
-            <textarea class="custom-form-control" type="checkbox" name="observacoes" style="max-width:400px;height:200px">{{ isset($inscricao) ? $inscricao->observacoes : '' }}</textarea>
+            <textarea class="custom-form-control" name="observacoes" id="observacoes" maxlength="1000" style="max-width:400px;height:200px">{{ isset($inscricao) ? $inscricao->observacoes : '' }}</textarea>
         </div>
     </div>
 </div>

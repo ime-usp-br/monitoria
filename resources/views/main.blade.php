@@ -52,7 +52,7 @@
                     <input type='hidden' name='path' value="{{ $schoolterm->public_notice_file_path }}">
                     <button class="btn btn-link"
                         data-toggle="tooltip" data-placement="top"
-                        title="Baixar Edital"
+                        title="Baixar Edital" aria-label="Baixar Edital"
                     >
                         Edital de Seleção - Monitoria {{ $schoolterm->period . " " . $schoolterm->year }} - Período de inscrição 
                         de {{ $schoolterm->start_date_enrollments }} até {{ $schoolterm->end_date_enrollments }}

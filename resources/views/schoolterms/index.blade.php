@@ -18,24 +18,26 @@
 
 
             @if (count($periodos) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:15px;">
+                <table aria-label="Tabela: Período Letivo" class="table table-bordered table-striped table-hover" style="font-size:15px;">
+                    <thead>
                     <tr>
-                        <th>Ano</th>
-                        <th>Período</th>
-                        <th>Estado</th>
-                        <th>Maxímo de<br> inscrições por<br> aluno</th>
-                        <th>Edital</th>
-                        <th>Data inícial</th>
-                        <th>Data final</th>
-                        <th>Data inícial<br> de avaliação</th>
-                        <th>Data final<br> de avaliação</th>
-                        <th>Data inicial<br> dos pedidos<br> pelos docentes</th>
-                        <th>Data final<br> dos pedidos<br> pelos docentes</th>
-                        <th>Data inicial<br> das inscrições<br> pelos alunos</th>
-                        <th>Data final<br> das inscrições<br> pelos alunos</th>
-                        <th></th>
+                        <th scope="col">Ano</th>
+                        <th scope="col">Período</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Máximo de<br> inscrições por<br> aluno</th>
+                        <th scope="col">Edital</th>
+                        <th scope="col">Data inicial</th>
+                        <th scope="col">Data final</th>
+                        <th scope="col">Data inicial<br> de avaliação</th>
+                        <th scope="col">Data final<br> de avaliação</th>
+                        <th scope="col">Data inicial<br> dos pedidos<br> pelos docentes</th>
+                        <th scope="col">Data final<br> dos pedidos<br> pelos docentes</th>
+                        <th scope="col">Data inicial<br> das inscrições<br> pelos alunos</th>
+                        <th scope="col">Data final<br> das inscrições<br> pelos alunos</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
 
+                        </thead>
                     @foreach($periodos as $periodo)
                         <tr class="text-center">
                             <td>{{ $periodo->year }}</td>
@@ -48,7 +50,7 @@
                                     <input type='hidden' name='path' value="{{ $periodo->public_notice_file_path }}">
                                     <button class="btn btn-link"
                                         data-toggle="tooltip" data-placement="top"
-                                        title="Baixar Edital"
+                                        title="Baixar Edital" aria-label="Baixar Edital"
                                     >
                                         Download
                                     </button>
@@ -65,7 +67,7 @@
                             <td>
                                 <a class="text-dark text-decoration-none"
                                     data-toggle="tooltip" data-placement="top"
-                                    title="Editar"
+                                    title="Editar" aria-label="Editar"
                                     href="{{ route('schoolterms.edit', $periodo) }}"
                                 >
                                     <i class="fas fa-edit"></i>
@@ -77,7 +79,7 @@
                                         <a class="text-danger text-decoration-none ml-2"
                                             data-toggle="modal"
                                             data-target="#deleteSchoolTermModal{{ $periodo->id }}"
-                                            title="Excluir cadastro vazio"
+                                            title="Excluir cadastro vazio" aria-label="Excluir cadastro vazio"
                                             href="{{ route('schoolterms.destroy', $periodo) }}"
                                         >
                                             <i class="fas fa-trash-alt"></i>
@@ -89,7 +91,7 @@
                                             'dependencies' => $decision['dependencies'],
                                         ])
                                     @else
-                                        <span class="text-muted ml-2" title="{{ $decision['reason'] }}">
+                                        <span class="text-muted ml-2" title="{{ $decision['reason'] }}" aria-label="{{ $decision['reason'] }}">
                                             <i class="fas fa-trash-alt"></i>
                                         </span>
                                     @endif

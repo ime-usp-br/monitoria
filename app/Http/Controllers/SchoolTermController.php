@@ -82,6 +82,7 @@ class SchoolTermController extends Controller
 
         app(SchoolTermService::class)->create($validated);
 
+        Session::flash('alert-success', 'Período letivo cadastrado com sucesso.');
         return redirect('/schoolterms');
     }
 
@@ -153,6 +154,7 @@ class SchoolTermController extends Controller
 
         app(SchoolTermService::class)->update($schoolterm, $validated);
 
+        Session::flash('alert-success', 'Período letivo atualizado com sucesso.');
         return redirect('/schoolterms');
     }
 

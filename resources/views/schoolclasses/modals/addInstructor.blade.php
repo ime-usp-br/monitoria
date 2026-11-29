@@ -1,8 +1,8 @@
-<div class="modal fade" id="addInstructorModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="addInstructorModal" role="dialog" aria-modal="true" aria-labelledby="addInstructorModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Adicionar professor(a)</h4>
+                <h4 class="modal-title" id="addInstructorModalLabel">Adicionar professor(a)</h4>
             </div>
             <div class="modal-body">
                 <div class="row custom-form-group align-items-center">

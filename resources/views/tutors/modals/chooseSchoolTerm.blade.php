@@ -1,8 +1,8 @@
-<div class="modal fade" id="chooseSchoolTermModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="chooseSchoolTermModal" role="dialog" aria-modal="true" aria-labelledby="chooseSchoolTermModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Escolher outro Semestre</h4>
+                <h4 class="modal-title" id="chooseSchoolTermModalLabel">Escolher outro Semestre</h4>
             </div>
             <form id="chooseSchoolTermForm" action="{{ route('tutors.index') }}" method="GET"
             enctype="multipart/form-data"

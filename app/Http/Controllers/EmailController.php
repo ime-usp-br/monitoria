@@ -120,7 +120,7 @@ class EmailController extends Controller
             if(in_array($validated['month'], $months)){
                 $month = $validated["month"];
             }else{
-                Session::flash('alert-warning', 'Mês invalido para o '.$schoolterm->period.'.');
+                Session::flash('alert-warning', 'Mês inválido para o '.$schoolterm->period.'.');
                 return back();
             }
         }else{

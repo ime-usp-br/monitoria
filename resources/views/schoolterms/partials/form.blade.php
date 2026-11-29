@@ -69,7 +69,7 @@
 
 <div class="row custom-form-group align-items-center">
     <div class="col-12 col-md-6 text-md-right">
-        <label for="max_enrollments">Maxímo de inscrições por aluno *</label>
+        <label for="max_enrollments">Máximo de inscrições por aluno *</label>
     </div>
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="max_enrollments" id="max_enrollments"
@@ -85,7 +85,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="started_at" id="started_at" autocomplete="off"
+            type="text" name="started_at" id="started_at" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('started_at') ?? $periodo->started_at ?? ''}}"
         />
     </div>
@@ -98,7 +98,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="finished_at" id="finished_at" autocomplete="off"
+            type="text" name="finished_at" id="finished_at" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{  old('finished_at') ?? $periodo->finished_at ?? ''}}"
         />
     </div>
@@ -111,7 +111,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="start_date_evaluations" id="start_date_evaluations" autocomplete="off"
+            type="text" name="start_date_evaluations" id="start_date_evaluations" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('start_date_evaluations') ?? $periodo->start_date_evaluations ?? ''}}"
         />
     </div>
@@ -124,7 +124,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="end_date_evaluations" id="end_date_evaluations" autocomplete="off"
+            type="text" name="end_date_evaluations" id="end_date_evaluations" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{  old('end_date_evaluations') ?? $periodo->end_date_evaluations ?? ''}}"
         />
     </div>
@@ -137,7 +137,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="start_date_requisitions" id="start_date_requisitions" autocomplete="off"
+            type="text" name="start_date_requisitions" id="start_date_requisitions" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('start_date_requisitions') ?? $periodo->start_date_requisitions ?? ''}}"
         />
     </div>
@@ -150,7 +150,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="end_date_requisitions" id="end_date_requisitions" autocomplete="off"
+            type="text" name="end_date_requisitions" id="end_date_requisitions" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{  old('end_date_requisitions') ?? $periodo->end_date_requisitions ?? ''}}"
         />
     </div>
@@ -163,7 +163,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="start_date_enrollments" id="start_date_enrollments" autocomplete="off"
+            type="text" name="start_date_enrollments" id="start_date_enrollments" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('start_date_enrollments') ?? $periodo->start_date_enrollments ?? ''}}"
         />
     </div>
@@ -171,12 +171,12 @@
 
 <div class="row custom-form-group align-items-center">
     <div class="col-12 col-md-6 text-md-right">
-        <label for="end_date_student_registration">Data final das inscrições pelos alunos *</label>
+        <label for="end_date_enrollments">Data final das inscrições pelos alunos *</label>
     </div>
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="end_date_enrollments" id="end_date_enrollments" autocomplete="off"
+            type="text" name="end_date_enrollments" id="end_date_enrollments" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{  old('end_date_enrollments') ?? $periodo->end_date_enrollments ?? ''}}"
         />
     </div>
@@ -184,11 +184,12 @@
 
 <div class="row custom-form-group align-items-center">
     <div class="col-12 col-md-6 text-md-right">
-        <label>Edital em pdf *</label>
+        <label for="public_notice_file">Edital em PDF (até 1 MB) *</label>
     </div>
 
     <div class="col-12 col-md-6">
-        <input id="public_notice_file" class="custom-form-input2" type='file' name='public_notice' value="{{  old('public_notice_file') ?? $periodo->public_notice_file_path ?? ''}}">
+        <input id="public_notice_file" class="custom-form-input2" type='file' name='public_notice' accept="application/pdf" value="{{  old('public_notice_file') ?? $periodo->public_notice_file_path ?? ''}}">
+        <small class="form-text text-muted">Arquivo PDF de até 1 MB.</small>
     </div>
 </div>
 

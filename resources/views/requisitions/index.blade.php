@@ -42,7 +42,7 @@
                         <a class="btn btn-outline-primary"
                             data-toggle="modal"
                             data-target="#addSchoolClassModal"
-                            title="Cadastrar" 
+                            title="Cadastrar" aria-label="Cadastrar" 
                         >
                             <i class="fas fa-plus-circle"></i>
                             Cadastrar Nova Turma
@@ -52,19 +52,21 @@
 
             @if (count($turmas) > 0)
 
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Solicitação de Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr class="text-center">
-                        <th>Sigla da Disciplina</th>
-                        <th>Código da Turma</th>
-                        <th>Nome da Disciplina</th>
-                        <th>Horários</th>
-                        <th>N.° da Solicitação</th>
-                        <th>Data da Solicitação</th>
-                        <th>N.° de Monitores</th>
-                        <th>Alunos Indicados</th>
-                        <th></th>
+                        <th scope="col">Sigla da Disciplina</th>
+                        <th scope="col">Código da Turma</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">Horários</th>
+                        <th scope="col">N.° da Solicitação</th>
+                        <th scope="col">Data da Solicitação</th>
+                        <th scope="col">N.° de Monitores</th>
+                        <th scope="col">Alunos Indicados</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
 
+                        </thead>
                     @foreach($turmas as $turma)
                         <tr style="font-size:12px;" class="text-center">
                             <td>{{ $turma->coddis }}</td>
@@ -103,7 +105,7 @@
                                 <td class="text-center" style="max-width:260px">
                                     @if(Auth::user()->hasAnyRole(['Secretaria', 'Administrador']))
                                         <a class="btn btn-outline-dark btn-sm"
-                                            title="Editar Solicitação"
+                                            title="Editar Solicitação" aria-label="Editar Solicitação"
                                             href="{{ route('requisitions.edit', $turma->requisition) }}"
                                         >
                                             Editar
@@ -123,7 +125,7 @@
                                         </div>
                                     @elseif($turma->requisition->instructor->codpes == Auth::user()->codpes)
                                         <a class="btn btn-outline-dark btn-sm"
-                                            title="Editar Solicitação"
+                                            title="Editar Solicitação" aria-label="Editar Solicitação"
                                             href="{{ route('requisitions.edit', $turma->requisition) }}"
                                         >
                                             Editar
@@ -136,7 +138,7 @@
                                 <td class="text-center" style="white-space: nowrap;">
                                     <form method="GET" action="{{ route('requisitions.create') }}">
                                         <input type="hidden" name="school_class_id" value="{{ $turma->id }}">
-                                        <button class="btn btn-outline-dark btn-sm" type="submit" title="Solicitar Monitor">
+                                        <button class="btn btn-outline-dark btn-sm" type="submit" title="Solicitar Monitor" aria-label="Solicitar Monitor">
                                             Solicitar
                                         </button>
                                     </form> 
@@ -148,13 +150,13 @@
             @if(Auth::user()->hasAnyRole(['Secretaria', 'Administrador']))
                 @foreach($turmas as $turma)
                     @if($turma->requisition)
-                        <div class="modal fade" id="transferRequisitionModal{{ $turma->requisition->id }}" tabindex="-1" role="dialog" aria-hidden="true">
+                        <div class="modal fade" id="transferRequisitionModal{{ $turma->requisition->id }}" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="transferRequisitionModal{{ $turma->requisition->id }}Label" aria-hidden="true">
                             <div class="modal-dialog" role="document">
                                 <form method="POST" action="{{ route('requisitions.transfer', $turma->requisition) }}" class="modal-content">
                                     @csrf
                                     @method('PATCH')
                                     <div class="modal-header">
-                                        <h5 class="modal-title">Transferir docente responsável</h5>
+                                        <h5 class="modal-title" id="transferRequisitionModal{{ $turma->requisition->id }}Label">Transferir docente responsável</h5>
                                         <button type="button" class="close" data-dismiss="modal" aria-label="Fechar">
                                             <span aria-hidden="true">&times;</span>
                                         </button>

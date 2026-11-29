@@ -27,7 +27,7 @@ def _requisition_payload(class_id, **overrides):
 
 def _new_requisition(manifest, temp):
     class_id = state.add_class(
-        manifest, temp, coddis="MAC0994", codtur="20990011", requisition=False
+        manifest, temp, coddis="MAC0994", requisition=False
     )
     return class_id
 
@@ -169,12 +169,12 @@ def test_cen_requisition_012_validacao_do_formulario(page_as, manifest):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "school class id must be a number" in body
-    assert "requested number must be greater than 0" in body
-    assert "selected priority is invalid" in body
-    assert "selected activities.0 is invalid" in body
-    assert "recommendations.0.codpes must be a number" in body
-    assert "selected scholarships.0 is invalid" in body
+    assert "turma deve ser um número" in body
+    assert "número de monitores solicitados deve ser maior que 0" in body
+    assert "prioridade é inválido" in body
+    assert "em atividades é inválido" in body
+    assert "número USP da recomendação deve ser um número" in body
+    assert "em bolsas é inválido" in body
 
 
 @pytest.mark.p0

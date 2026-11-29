@@ -99,6 +99,7 @@ não é usado no deploy.
 | `APP_PROJECT` | sim | `monitoria` | `monitoria` | `monitoria` | não | Prefixo do alias e dos backups. |
 | `DEPLOY_ENV` | sim | `dev` | `homolog` | `prod` | não | Usado por scripts, labels e retenção. |
 | `APP_ENV` | sim | `local` | `production` | `production` | não | Nativo do Laravel. |
+| `APP_LOCALE` / `APP_FALLBACK_LOCALE` | não | `pt_BR` | `pt_BR` | `pt_BR` | não | Idioma único (`DEC-22`); não há infraestrutura multilíngue. |
 | `APP_DEBUG` | sim | `true` | `false` | `false` | não | Nunca `true` em homolog/prod. |
 | `APP_KEY` | sim | própria do dev | própria de homolog | própria de prod | **sim** | `php artisan key:generate --show`. |
 | `APP_URL` | sim | `https://dev.<dominio>` | `https://homolog.<dominio>` | `https://monitoria.ime.usp.br` | não | URL pública com HTTPS. |
@@ -321,11 +322,11 @@ O endpoint real é `/up` (Laravel). O healthcheck do compose consulta
 aplicação. A verificação interna é feita por:
 
 ```sh
-docker compose exec -T app php artisan monitoria:health --deep
+docker compose exec -T app php artisan monitoria:health
 docker compose exec -T scheduler php artisan monitoria:health --scheduler-only
 ```
 
-`monitoria:health` valida banco, storage e heartbeat; `--deep` inclui a fila.
+`monitoria:health` valida banco, fila, storage, heartbeat e `failed_jobs` (o `--deep` continua aceito por compatibilidade).
 O `scripts/healthcheck.sh` aceita `--deep` para chamar o comando no container
 que tenha PHP, mantendo o `/up` leve para o nginx (`DEC-20`, `P0-C16`).
 
@@ -334,6 +335,8 @@ Smoke test mínimo após deploy:
 ```sh
 curl -fsS https://<dominio-publico>/up
 curl -fsSI https://<dominio-publico>/ | head
+docker compose exec -T app php artisan queue:failed
+docker compose exec -T app php artisan monitoria:alerts --dry-run
 ```
 
 ## 8. Backup e restore
@@ -358,7 +361,7 @@ O `backup-full.sh` cria `${BACKUP_DIR}/<projeto>-<env>-<timestamp>/` com
 `manifest.json` (SHA-256 e tamanho de cada artefato), `storage-app.tar.gz`,
 `env.backup` e o dump do banco. O `restore-full.sh` valida todos os checksums
 antes de escrever, restaura o banco, extrai os arquivos, valida a assinatura
-`%PDF` de um PDF e roda `monitoria:health --deep`. Use `--dry-run` para validar
+`%PDF` de um PDF e roda `monitoria:health`. Use `--dry-run` para validar
 sem alterar nada e `--files-only` para restaurar apenas arquivos/`.env`.
 
 Regras e política oficial (`DEC-10`):

@@ -13,7 +13,7 @@
             <p class="text-right">
                 <a class="btn btn-outline-primary"
                     data-toggle="tooltip" data-placement="top"
-                    title="Voltar"
+                    title="Voltar" aria-label="Voltar"
                     href="{{ route('instructors.index') }}"
                 >
                     <i class="fas fa-arrow-left"></i>
@@ -22,20 +22,22 @@
             </p>
 
             @if (count($docente->getRequests()) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Solicitações de Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr class="text-center">
-                        <th>Sigla da Disciplina</th>
-                        <th>Código da Turma</th>
-                        <th>Nome da Disciplina</th>
-                        <th>N.° de Monitores</th>
-                        <th>Atividades atribuidas</th>
-                        <th>Prioridade</th>
-                        <th>Alunos indicados</th>
-                        <th>Comentários</th>
-                        <th>Inscritos</th>
-                        <th>Monitores eleitos</th>
+                        <th scope="col">Sigla da Disciplina</th>
+                        <th scope="col">Código da Turma</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">N.° de Monitores</th>
+                        <th scope="col">Atividades atribuídas</th>
+                        <th scope="col">Prioridade</th>
+                        <th scope="col">Alunos indicados</th>
+                        <th scope="col">Comentários</th>
+                        <th scope="col">Inscritos</th>
+                        <th scope="col">Monitores eleitos</th>
                     </tr>
 
+                        </thead>
                     @foreach($docente->getRequests() as $solicitacao)
                         <tr>
                             <td class="text-center">{{ $solicitacao->schoolclass->coddis }}</td>

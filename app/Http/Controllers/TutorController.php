@@ -126,12 +126,12 @@ class TutorController extends Controller
             Frequency::where('student_id', $selection->student_id)
                 ->where('school_class_id', $selection->school_class_id)
                 ->where('registered', false)
-                ->where('month', '>', (int)date('m'))
+                ->where('month', '>', (int) now()->month)
                 ->delete();
 
             $selection->sitatl = SelectionStatus::Desligado->value;
             $selection->motdes = $validated["motdes"];
-            $selection->dtafimvin = date("d/m/Y");
+            $selection->dtafimvin = now()->format('d/m/Y');
 
             $selection->update();
 

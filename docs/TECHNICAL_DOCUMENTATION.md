@@ -375,6 +375,18 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 > versionado.
 - **Privacidade (`DEC-16`, `DEC-17`):** minimização de dados; remoção de telefone pessoal das listagens e da consulta de sexo; aviso preventivo nos campos livres (*"Evite inserir dados médicos ou informações pessoais sensíveis"*); no relatório interno em PDF mantêm-se nomes e cursos, **removendo a exposição de e-mails na listagem impressa**; **Aviso de Privacidade** curto no rodapé e na inscrição, informando finalidade, quem acessa, cookies essenciais e retenção, e esclarecendo que dados cadastrais oficiais vêm do Júpiter/Replicado e devem ser retificados junto à Secretaria de Graduação. Atendimento a titulares pelo canal `monitoria@ime.usp.br`; dados e arquivos restritos à infraestrutura institucional USP, **sem armazenamento externo (ex.: Amazon S3)**; Sentry/GlitchTip com `send_default_pii = false` e sem valores de SQL.
 - **Idioma e acessibilidade (`DEC-22`, `TEC-11`):** sistema oficialmente **monolíngue em `pt-BR`**, sem infraestrutura de tradução; conformidade prática **WCAG 2.1/2.2 Nível AA** nos fluxos principais (teclado, rótulos, contraste e zoom), mantendo o tema institucional USP/Bootstrap. Inclui `<html lang="pt-BR">`, `locale = 'pt_BR'` e traduções do Laravel em português, IDs únicos, `<label for>` associados, `<main>`/`<nav>`/`<thead scope>`, `role="dialog"`, `role="alert"`/`aria-live`, nomes acessíveis em botões de ícone, trava contra duplo clique e páginas 403/404/500 em português. Limites de formulário visíveis, feedback de sucesso/erro por campo e alerta ao sair de formulário longo sem salvar.
+
+> **Implementado (`P1-C10`, `DEC-22`/`TEC-10`/`TEC-11`):** `pt_BR` como
+> locale/fallback/faker (`APP_LOCALE` documentado), `resources/lang/pt_BR`
+> completo, tema com `<html lang="pt-BR">`, skip-link, `<main>` e `<nav>`;
+> IDs duplicados corrigidos (`menulateral`, `periodoId` por modal, `revokeForm`
+> por linha, checkboxes de e-mail), `label for` e `role="dialog"`/`aria-labelledby`
+> nos modais, tabelas com `<thead>`/`scope`, `aria-label` em ícones e foco
+> `:focus-visible`. Formulários exibem o erro real do campo, “Salvo com sucesso”,
+> limite de comentários 1000 (fonte única `config('monitoria.forms')`),
+> “PDF até 1 MB”, `dd/mm/aaaa`, trava de duplo envio, `beforeunload` e tratamento
+> de erro/timeout no polling AJAX. `periodoId` está no modal de relatório e a
+> busca usa filtros do servidor. Páginas 403/404/419/429/500/503 em português.
 - **Correções técnicas pontuais (`TEC-10`):** classe de e-mail correta no teste de avaliação do docente; leitura apenas de atributos existentes em `MailTemplateContext`; `periodoId` incluído no modal de busca de turmas; falha explícita no atestado sem `CERTIFICATE_SECRETARIA_EMAIL`; nomes de gráficos sem colisão e `create_graphs.py` robusto a `courses` vazio; `ShouldBeUnique` real e proteção contra divisão por zero em jobs; `CspReportController` sem `user:pass@`; `school_term_id` obrigatório nas buscas de turma em `store`/importação.
 - **Configuração de runtime (`TEC-09`):** `config/monitoria.php` é a fonte única de `unidade`, `is_supervisor`, `force_https`, `trusted_proxies`, `log_as_administrator`, `e2e.*`, `replicado.pathlog`, `report.python_cmd`, `backup.*`, `alerts.*` (`TECH_ALERT_EMAIL`, deduplicação e janela de `failed_jobs`) e `health.*`. Nenhum arquivo de `app/`, `routes/`, `resources/` ou `bootstrap/` chama `env()`; o `bootstrap/app.php` carrega a mesma fonte diretamente porque o repositório de configuração ainda não está vinculado naquele ponto. Em `APP_ENV=production`, o `AppServiceProvider@boot` valida `APP_DEBUG=false`, `APP_KEY` não vazia, `CERTIFICATE_SECRETARIA_EMAIL` e `EXTERNAL_REPORT_TOKEN`, falhando com mensagem clara. Não há redirecionamento global de e-mail: `Mailpit` é usado apenas em desenvolvimento/teste.
 > **Implementado (`P1-C09`, `DEC-20`):** logs `daily` (60 dias) e canal `alerts`;
@@ -870,6 +882,16 @@ Sincronização aditiva de professores do Replicado nas turmas locais.
 
 ---
 
+### 10.5 Qualidade, Larastan e CI (`P1-C11`, `DEC-21`/`TEC-06`/`TEC-13`)
+- **PHPStan/Larastan nível 5** configurado em `phpstan.neon`, com `phpstan-baseline.neon` para o legado. O CI roda `vendor/bin/phpstan analyse --memory-limit=1G --no-progress`; a meta é zero erros fora da baseline (evita novos 500 por nulos/tipos).
+- **Factories** preenchidas para `Activity`, `ClassSchedule`, `Department`, `Enrollment`, `Frequency`, `Instructor`, `Recommendation`, `Requisition`, `SchoolRecord`, `SchoolTerm`, `SchoolClass`, `Selection` e `Student`; `FactoryFulfillmentTest` cria cada registro e valida as chaves.
+- **Fila/agendador reais:** `QueueSchedulerIntegrationTest` troca para `queue=database`, processa `QueueProbeJob` com `queue:work --once` e executa `schedule:run` com `Carbon::setTestNow`, conferindo fechamento e heartbeat. `TutorScenarioTest` também congela o relógio para não depender de dezembro.
+- **Sem testes tautológicos ou `skip` P0:** `ExampleTest` e o caso “replicado dependente” foram removidos; `ComposeSchedulerTest` roda no container (o `.dockerignore` inclui os compose files); os skips de frequência no Playwright viraram asserções sobre a fixture congelada.
+- **`FictitiousMonitorSeeder`** recusa execução em `production` (guarda de ambiente) e não cria dados fictícios.
+- **Relação `BelongsToThrough`:** o pacote é `staudenmeir/belongs-to-through`, mas o namespace público da trait permanece `Znck\Eloquent\Traits\BelongsToThrough` (confirmado em `vendor/staudenmeir/belongs-to-through/src/Traits/BelongsToThrough.php`). Os models importam a trait diretamente (`use BelongsToThrough;`) e não usam FQCN inline.
+- **CI:** Node fixado por digest no `.github/workflows/ci.yml` (`TEC-06`), na mesma versão do `Dockerfile`; Larastan roda antes do PHPUnit.
+
+
 ## 11. Sistema de E-mails (Modelos e Disparos)
 
 ### 11.1 Classes de e-mail (objetos Mailable)
@@ -994,7 +1016,7 @@ Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em
 
 **Enrollment** (`Store`): `school_class_id` numérico **e existente**; booleanos; `preferencia_horario` obrigatória; `observacoes` max 65500; `scholarships.*` exists. Além disso, `EnrollmentEligibility` aplica no servidor o limite por `coddis` e o histórico escolar obrigatório, com dispensa auditada apenas pela Secretaria. (`Update` idêntico, sem school_class_id.)
 
-**SchoolRecord**: arquivo obrigatório, PDF, ≤1000KB. **Selection**: `enrollment_id` numérico (store); `school_class_id`+`codpes` numéricos e `dispensar_historico`/`motivo_dispensa` opcionais (selectUnenrolled). **Frequency** `UpdateFrequencyRequest`: regras vazias (autorização tratada no controller). **SelfEvaluation** store: exige `selection_id`, `selection_hash`, `student_amount`,`homework_amount`,`workload` inteiros, opcionais `secondary_activity`/`workload_reason`/`comments`. **InstructorEvaluation** store: `ease_of_contact`,`efficiency`,`reliability`,`overall` em `0,1,2`; `comments` ≤65536 (update ≤512).
+**SchoolRecord**: arquivo obrigatório, PDF, ≤1000KB. **Selection**: `enrollment_id` numérico (store); `school_class_id`+`codpes` numéricos e `dispensar_historico`/`motivo_dispensa` opcionais (selectUnenrolled). **Frequency** `UpdateFrequencyRequest`: regras vazias (autorização tratada no controller). **SelfEvaluation** store/update: exige `selection_id`, `selection_hash`, `student_amount`,`homework_amount`,`workload` inteiros, opcionais `secondary_activity`/`workload_reason`/`comments`; `comments` ≤1000. **InstructorEvaluation** store/update: `ease_of_contact`,`efficiency`,`reliability`,`overall` em `0,1,2`; `comments` ≤1000 nos dois sentidos (`config('monitoria.forms.comments_max')`, exibido na tela com `maxlength`).
 
 **MailTemplate**: `name` obrigatória; `subject` ≤256; `body` ≤8192; `sending_date`/`sending_hour` obrigatórios exceto `Manual`; `SafeMailTemplate` bloqueia diretivas PHP e `AllowedMailTemplatePlaceholders` rejeita variáveis fora do catálogo da `mail_class` (`P1-C04`). **User** `UserRequest`: `email` única (respeita o `id` atual); `roles` array min 1. O request da importação do banco antigo foi removido junto com o fluxo web (`DEC-09`). **Trigger requests**: arrays de IDs.
 
@@ -1216,11 +1238,11 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 
 ### 16.17 Verificação automática (`DEC-21`)
 
-- [ ] Subconjunto crítico (fechamento de semestre, avisos de frequência, importação de turmas) rodando com **fila e agendador reais**, sem `skip` em fluxos P0.
-- [ ] Larastan/PHPStan no CI com baseline, impedindo novos erros 500 por nulos.
-- [ ] Factories preenchidas e verificação automática básica de acessibilidade nas telas principais.
-- [ ] Testes de regressão para troca de docente na turma, eleito sem inscrição visível na frequência, bloqueio entre departamentos, preservação de estado após 403 e falha do Replicado.
-- [ ] Higiene de testes (`TEC-13`): `FictitiousMonitorSeeder` com guarda de ambiente; relógio congelado (`Carbon::setTestNow`) nos testes temporais, incluindo o cálculo sazonal de dezembro; `KernelScenarioTest` chamando o método real `ScheduledTasks::closeFinishedTerms()`; namespace direto do pacote `BelongsToThrough`.
+- [x] Subconjunto crítico rodando com **fila e agendador reais** (`QueueSchedulerIntegrationTest`), sem `skip` em fluxos P0.
+- [x] Larastan/PHPStan no CI com baseline, impedindo novos erros 500 por nulos.
+- [x] Factories preenchidas e verificação automática de acessibilidade nas telas principais.
+- [x] Testes de regressão para troca de docente na turma, eleito sem inscrição visível na frequência, bloqueio entre departamentos, preservação de estado após 403 e falha do Replicado.
+- [x] Higiene de testes (`TEC-13`): guarda de ambiente no `FictitiousMonitorSeeder`; relógio congelado (`Carbon::setTestNow`) em `TutorScenarioTest`; `KernelScenarioTest` executa `schedule:run` real; trait importada de `Znck\Eloquent\Traits\BelongsToThrough` (namespace do pacote `staudenmeir`).
 
 ---
 

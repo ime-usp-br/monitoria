@@ -40,6 +40,7 @@ return [
         'replicado_fake' => filter_var(env('E2E_REPLICADO_FAKE', false), FILTER_VALIDATE_BOOLEAN),
         'frozen_now' => env('E2E_FROZEN_NOW'),
         'replicado_fixture' => env('E2E_REPLICADO_FIXTURE', '/e2e-artifacts/replicado.json'),
+        'disable_rate_limit' => filter_var(env('E2E_DISABLE_RATE_LIMIT', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'replicado' => [
@@ -78,5 +79,19 @@ return [
         'queue_max_age_seconds' => (int) env('HEALTH_QUEUE_MAX_AGE', 3600),
         'failed_jobs_window_minutes' => (int) env('HEALTH_FAILED_JOBS_WINDOW', 1440),
         'probe_path' => env('HEALTH_PROBE_PATH', 'storage/framework/health-probe.txt'),
+    ],
+
+    /*
+    |----------------------------------------------------------------------
+    | Formulários (DEC-22)
+    |----------------------------------------------------------------------
+    |
+    | Tetos de caracteres exibidos na tela e validados no servidor. A fonte
+    | única evita divergência entre criação e edição.
+    |
+    */
+    'forms' => [
+        'comments_max' => 1000,
+        'text_max' => 1000,
     ],
 ];

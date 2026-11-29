@@ -221,7 +221,7 @@ scenarios:
     type: hibrido
     priority: p1
     test: tests/Feature/Scenario/SchoolClassScenarioTest.php
-    nodeid: "tests/Feature/Scenario/SchoolClassScenarioTest.php::test_cen_schoolclass_008_import_sincrono_quando_is_supervisor_config_falso"
+    nodeid: "tests/Feature/Scenario/SchoolClassScenarioTest.php::test_cen_schoolclass_008_import_sempre_enfileirado"
     status: implemented
     justification: "Regra de controller/HTTP sem tela própria para o micro-fluxo; verificado por teste de cenário PHPUnit através da pilha HTTP. A superfície de UI do módulo é coberta pelos testes Playwright correspondentes."
   - cen: CEN-SCHOOLCLASS-009
@@ -1832,14 +1832,22 @@ scenarios:
     test: tests/Feature/Scenario/QueryBudgetTest.php
     nodeid: "tests/Feature/Scenario/QueryBudgetTest.php::test_listagem_de_inscritos_nao_cresce_com_o_numero_de_alunos"
     status: implemented
-# Resumo: 242/242 cenários CEN-* com destino executável (+10 CEN-UI-LEGACY-*).
+  - cen: CEN-A11Y-001
+    module: A11Y
+    type: ui
+    priority: p1
+    test: tests/test_accessibility.py
+    nodeid: "tests/test_accessibility.py::test_cen_a11y_001_html_landmarks_e_idioma[chromium]"
+    status: implemented
+
+# Resumo: 243/243 cenários CEN-* com destino executável (+10 CEN-UI-LEGACY-*).
 # Auditoria (P0-C04): sem cenários de UI; verificada por PHPUnit em
 # tests/Feature/Scenario/AuditLogScenarioTest.php e tests/Unit/AuditLogTest.php.
 summary:
-  total: 242
-  e2e_playwright: 179
+  total: 253
+  e2e_playwright: 180
   phpunit_scenario: 63
-  implemented: 242
+  implemented: 253
   planned: 0
   blocked: 0
   ui_legacy: 10

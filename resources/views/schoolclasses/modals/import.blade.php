@@ -1,8 +1,8 @@
-<div class="modal fade" id="importSchoolClassModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="importSchoolClassModal" role="dialog" aria-modal="true" aria-labelledby="importSchoolClassModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Importar turmas</h4>
+                <h4 class="modal-title" id="importSchoolClassModalLabel">Importar turmas</h4>
             </div>
             <form id="importSchoolClassesForm" action="{{ route('schoolclasses.import') }}" method="POST"
             enctype="multipart/form-data"
@@ -13,11 +13,11 @@
             <div class="modal-body">
                 <div class="row custom-form-group align-items-center">
                     <div class="col-12 col-lg-6 text-lg-right">
-                        <label for="periodoId">Período letivo</label>   
+                        <label for="periodoId-import">Período letivo</label>   
                     </div> 
                     <div class="col-12 col-md-5">
 
-                        <select id="periodoId" name="periodoId" class="custom-form-control">
+                        <select id="periodoId-import" name="periodoId" class="custom-form-control">
                                 <option value="" selected></option>
                             @foreach(App\Models\SchoolTerm::all()->sortBy(["year","period"])->reverse() as $st)
                                 <option value={{ $st->id }}>{{ $st->year . " " . $st->period }}</option>

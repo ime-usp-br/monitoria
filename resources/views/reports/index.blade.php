@@ -18,7 +18,7 @@
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#makeReportModal"
-                    title="Gerar Relatório" 
+                    title="Gerar Relatório" aria-label="Gerar Relatório" 
                 >
                     <i class="icon-file-text"></i>
                     Gerar Relatório

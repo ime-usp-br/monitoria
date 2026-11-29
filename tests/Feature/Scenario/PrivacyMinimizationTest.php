@@ -23,10 +23,24 @@ class PrivacyMinimizationTest extends ScenarioTestCase
         $membro->assertOk();
         $this->assertSame([$env['student']->id], $membro->viewData('alunos')->pluck('id')->values()->all());
 
+        $dual = $this->createStudent(['nompes' => 'Aluno MAC e MAT']);
+        $this->createEnrollment(['student_id' => $dual->id, 'school_class_id' => $env['class']->id]);
+        $this->createEnrollment(['student_id' => $dual->id, 'school_class_id' => $env['class_mat']->id]);
+
+        $response = $this->actingAs($env['membro'])->get('/enrollments/showAll');
+        $response->assertOk();
+
+        $loaded = $response->viewData('alunos')->firstWhere('id', $dual->id);
+        $this->assertNotNull($loaded);
+        $this->assertSame(
+            [$env['class']->id],
+            $loaded->enrollments->pluck('school_class_id')->unique()->values()->all()
+        );
+
         foreach ([$env['presidente'], $env['secretaria'], $env['admin']] as $user) {
             $global = $this->actingAs($user)->get('/enrollments/showAll');
             $global->assertOk();
-            $this->assertCount(2, $global->viewData('alunos'));
+            $this->assertCount(3, $global->viewData('alunos'));
         }
     }
 

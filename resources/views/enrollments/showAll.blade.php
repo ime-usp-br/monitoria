@@ -20,7 +20,7 @@
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseSchoolTermModal"
-                    title="Escolher Semestre" 
+                    title="Escolher Semestre" aria-label="Escolher Semestre" 
                 >
                     Escolher Semestre
                 </a>
@@ -29,7 +29,7 @@
 
             <form method="GET" action="{{ route('enrollments.showAll') }}" class="form-inline justify-content-center mb-3">
                 <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
-                <input class="form-control mr-2" type="search" name="search"
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
                     value="{{ request('search') }}" placeholder="Nome, N.º USP ou e-mail">
                 <button class="btn btn-outline-dark" type="submit">Buscar</button>
             </form>
@@ -39,15 +39,15 @@
                 <table id="tabela-inscritos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
                     <thead>
                         <tr>
-                            <th>N USP</th>
-                            <th>Nome</th>
-                            <th>E-mail</th>
-                            <th>Histórico Escolar</th>
-                            <th>Inscrito nas Disciplinas</th>
-                            <th>Disponibilidade de dia</th>
-                            <th>Disponibilidade de noite</th>
-                            <th>Preferência pelo período</th>
-                            <th>Outras<br>Bolsas</th>
+                            <th scope="col">N USP</th>
+                            <th scope="col">Nome</th>
+                            <th scope="col">E-mail</th>
+                            <th scope="col">Histórico Escolar</th>
+                            <th scope="col">Inscrito nas Disciplinas</th>
+                            <th scope="col">Disponibilidade de dia</th>
+                            <th scope="col">Disponibilidade de noite</th>
+                            <th scope="col">Preferência pelo período</th>
+                            <th scope="col">Outras<br>Bolsas</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -63,7 +63,7 @@
                                             <input type='hidden' name='schoolrecord_id' value="{{ $aluno->schoolrecords->first()->id }}">
                                             <button class="btn btn-link"
                                                 data-toggle="tooltip" data-placement="top"
-                                                title="Baixar Histórico Escolar"
+                                                title="Baixar Histórico Escolar" aria-label="Baixar Histórico Escolar"
                                             >
                                                 Download
                                             </button>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Valida a matriz E2E: 236 CEN-*, todos implemented, e cada nodeid executável.
+# Valida a matriz E2E: 243 CEN-*, todos implemented, e cada nodeid executável.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,13 +14,13 @@ fi
 total="$(grep -c '^  - cen: CEN-' "$coverage" || true)"
 legacy="$(grep -c '^  - cen: CEN-UI-LEGACY-' "$coverage" || true)"
 core=$((total - legacy))
-legacy_nodeids="$(awk '/^  - cen: CEN-UI-LEGACY-/ { cen=$3 } /^    nodeid: "/ { if (cen ~ /^CEN-UI-LEGACY-/) print cen }' "$coverage" | wc -l)"
+legacy_nodeids="$(awk '/^  - cen: / { cen=$3 } /^    nodeid: "/ { if (cen ~ /^CEN-UI-LEGACY-/) print cen }' "$coverage" | wc -l)"
 implemented="$(grep -c '^    status: implemented$' "$coverage" || true)"
 planned="$(grep -c '^    status: planned$' "$coverage" || true)"
 
 echo "CENs: $core; UI legada: $legacy (nodeids: $legacy_nodeids); implemented: $implemented; planned: $planned"
-if [[ "$core" -ne 236 ]]; then
-  echo "ERRO: esperados 236 CENs, encontrados $core" >&2
+if [[ "$core" -ne 243 ]]; then
+  echo "ERRO: esperados 243 CENs, encontrados $core" >&2
   errors=$((errors + 1))
 fi
 if [[ "$legacy" -ne 10 ]]; then
@@ -79,4 +79,4 @@ if [[ "$errors" -ne 0 ]]; then
   exit 1
 fi
 
-echo "OK: 236 CENs com nodeids executáveis."
+echo "OK: 243 CENs com nodeids executáveis."

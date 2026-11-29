@@ -4,10 +4,10 @@
 **Stack alvo:** Playwright + Python (`pytest-playwright`)
 **Documentos de referência:**
 - `docs/TECHNICAL_DOCUMENTATION.md`
-- `docs/SCENARIO_TESTS_DOCUMENTATION.md` (236 cenários `CEN-*`)
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` (243 cenários `CEN-*`)
 
 **Data:** 2026-11-23 (última revisão de conformidade: 2026-11-28)
-**Status:** cobertura concluída. Os 236 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 177 via Playwright (UI/híbrido) e 59 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **207 testes**, cobrindo os **177 cenários `CEN-*`** mapeados para Playwright, os **10 `CEN-UI-LEGACY-*`** e testes auxiliares de regressão/permissão, executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **265 testes** (236 `CEN-*` + auxiliares, 0 skips). Há **2 skips reais** em `e2e/tests/test_frequencies.py` (regra do dia 20 e mês futuro), documentados na seção 11.6.
+**Status:** cobertura concluída. Os 243 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 180 via Playwright (UI/híbrido) e 63 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **218 testes**, cobrindo os **180 cenários `CEN-*`** mapeados para Playwright, os **10 `CEN-UI-LEGACY-*`** e testes auxiliares de regressão/permissão, executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **265 testes** (243 `CEN-*` + auxiliares, 0 skips). Não há `skip` em fluxos P0: as fixtures de frequência usam o relógio congelado (`E2E_FROZEN_NOW`) e asserções explícitas.
 
 ### O que já está implementado
 
@@ -16,9 +16,9 @@
 - `docker/e2e/Dockerfile.app`, entrypoints, nginx e imagem `e2e/Dockerfile` com Chromium.
 - `php artisan e2e:seed`, manifesto `seed.json` e fixtures do Replicado em `replicado.json`.
 - Fallback de Replicado por `E2E_REPLICADO_FAKE=true` (ver seção 7.5), necessário porque o ASE do `asedocker` sofre SIGSEGV no kernel deste ambiente.
-- Suíte `e2e/tests` com **207 testes** Playwright P0/P1/P2, incluindo os 177 cenários `CEN-*` mapeados para Playwright, os 10 de regressão da UI legada e testes auxiliares de regressão/permissão.
-- `e2e/coverage.yaml` com os 236 `CEN-*` mapeados, `status: implemented` e `nodeid` verificável, além dos 10 `CEN-UI-LEGACY-*`.
-- Suíte PHPUnit `tests/Feature/Scenario` com **265 testes** (236 `CEN-*` + auxiliares), incluindo os cenários de KERNEL e CMD.
+- Suíte `e2e/tests` com **218 testes** Playwright P0/P1/P2, incluindo os 180 cenários `CEN-*` mapeados para Playwright, os 10 de regressão da UI legada e testes auxiliares de regressão/permissão.
+- `e2e/coverage.yaml` com os 243 `CEN-*` mapeados, `status: implemented` e `nodeid` verificável, além dos 10 `CEN-UI-LEGACY-*`.
+- Suíte PHPUnit `tests/Feature/Scenario` com **265 testes** (243 `CEN-*` + auxiliares), incluindo os cenários de KERNEL e CMD.
 - `scripts/run_e2e.sh` e documentação de execução.
 - **Situação atual do compose:** o `docker-compose.e2e.yml` **não declara** os serviços `worker` nem `scheduler`. A fila padrão é `sync` e o agendador é exercitado por `php artisan schedule:run` no container `app`. A inclusão de fila/agendador reais nos testes P0 é alvo da Fase 2 (`DEC-21`).
 
@@ -36,7 +36,7 @@
 8. [Banco local, seed e fixtures](#8-banco-local-seed-e-fixtures)
 9. [Estrutura da suíte no repositório](#9-estrutura-da-suíte-no-repositório)
 10. [Convenções de teste e seletores](#10-convenções-de-teste-e-seletores)
-11. [Cobertura dos 236 cenários](#11-cobertura-dos-236-cenários)
+11. [Cobertura dos 243 cenários](#11-cobertura-dos-243-cenários)
 12. [Casos especiais](#12-casos-especiais)
 13. [Execução, scripts e CI](#13-execução-scripts-e-ci)
 14. [Critérios de aceite da implementação](#14-critérios-de-aceite-da-implementação)
@@ -87,7 +87,7 @@ Esta documentação define como os testes E2E de navegador do Sistema de Monitor
 | D7 | Seed dedicado com manifesto JSON | Os testes não dependem de IDs fixos nem de `docker.sock`; o seed publica os IDs em um volume compartilhado. |
 | D8 | Seed e testes executados em containers próprios | A aplicação testada é imutável (código na imagem), reduzindo diferenças entre máquina local e CI. |
 | D9 | `QUEUE_CONNECTION=sync` por padrão | Jobs e e-mails executam no processo, simplificando a maioria dos cenários. O compose atual **não tem** serviço `worker`; cenários de fila são exercitados por `queue:work --once` no container `app`. Fila/agendador reais nos testes P0 entram na Fase 2 (`DEC-21`). |
-| D10 | Todos os 236 cenários entram na matriz | Cada `CEN-*` é classificado como UI, híbrido ou não-UI; nenhum fica sem destino. |
+| D10 | Todos os 243 cenários entram na matriz | Cada `CEN-*` é classificado como UI, híbrido ou não-UI; nenhum fica sem destino. |
 
 ### 2.1 Alternativas descartadas
 
@@ -674,6 +674,15 @@ Preferência:
 3. `get_by_text` para mensagens e títulos;
 4. `data-testid` para elementos ambíguos.
 
+**Acessibilidade (`P1-C10`, `DEC-22`/`TEC-11`):** como a interface é monolíngue
+`pt-BR`, os testes usam nomes acessíveis em português (`get_by_role("button",
+name="Cadastrar")`). `test_accessibility.py` cobre `html[lang="pt-BR"]`,
+skip-link, `<main id="main-content">`, `<nav aria-label>`, `<thead>`/`scope`,
+`role="dialog"`/`aria-modal`/`aria-labelledby`, ícones com `aria-label` e
+mensagens de validação reais. Não usar texto em inglês nem IDs duplicados como
+seletor; `periodoId` é único por modal (`periodoId-add`, `periodoId-import`,
+`periodoId-choose`), e o formulário de relatório mantém `id="periodoId"`.
+
 Adicionar `data-testid` somente onde o HTML atual não oferece um seletor estável. Candidatos:
 
 - linhas de tabela que precisam ser localizadas por `coddis`/`codpes`;
@@ -729,7 +738,7 @@ A opção 1 exige uma pequena alteração nas views ou no layout para usar `asse
 
 ---
 
-## 11. Cobertura dos 236 cenários
+## 11. Cobertura dos 243 cenários
 
 ### 11.1 Classificação
 
@@ -737,7 +746,7 @@ A opção 1 exige uma pequena alteração nas views ou no layout para usar `asse
 - **HÍBRIDO:** a pré-condição é criada por seed/console/banco e a ação/asserção principal passa pelo navegador.
 - **NÃO-UI:** não há superfície de navegador; permanece em PHPUnit/console e é referenciado na matriz E2E.
 
-Todos os 236 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz `e2e/coverage.yaml`. Um cenário só pode ficar sem teste E2E se tiver justificativa e um teste não-UI associado.
+Todos os 243 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz `e2e/coverage.yaml`. Um cenário só pode ficar sem teste E2E se tiver justificativa e um teste não-UI associado.
 
 ### 11.2 Distribuição por módulo
 
@@ -764,7 +773,10 @@ Todos os 236 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz 
 | `INSTRUCTOR` | 6 | 5 | 1 | Busca JSON, index e requisições; stubs no PHPUnit. |
 | `STUDENT` | 4 | 3 | 1 | Busca JSON; stubs no PHPUnit. |
 | `JOB` | 2 | 0 | 2 | Fila, timeout e monitor do job de turmas. |
-| **Total** | **236** | **177** | **59** | Nenhum `CEN-*` sem destino. |
+| `PRIVACY` | 3 | 2 | 1 | Página pública, aviso em campos livres e headers de minimização. |
+| `PERF` | 3 | 0 | 3 | Paginação/busca no servidor, índices e orçamento de queries. |
+| `A11Y` | 1 | 1 | 0 | Idioma `pt-BR`, landmarks, tabelas/modais acessíveis e validação real. |
+| **Total** | **243** | **180** | **63** | Nenhum `CEN-*` sem destino. |
 
 ### 11.3 Jornadas críticas (P0)
 
@@ -808,21 +820,22 @@ Formato atual de `e2e/coverage.yaml`:
 Regras:
 
 - `type: ui|hibrido|non-ui`.
-- `status: planned|implemented|blocked`. Todos os 236 estão `implemented`.
+- `status: planned|implemented|blocked`. Todos os 243 estão `implemented`.
 - Todo `nodeid` é executável: `tests/...py::teste[chromium]` para Playwright ou `tests/Feature/Scenario/...php::teste` para PHPUnit.
 - `justification` é obrigatória quando o destino é PHPUnit.
-- `./scripts/validate_e2e_coverage.sh` confirma 236/236, `planned=0` e que cada `nodeid` aponta para arquivo e função existentes. O script deve rodar no CI antes do Playwright.
+- `./scripts/validate_e2e_coverage.sh` confirma 243/243, `planned=0` e que cada `nodeid` aponta para arquivo e função existentes. O script deve rodar no CI antes do Playwright.
 - **Exclusões (`P0-C06`):** `CEN-SCHOOLTERM-016`, `CEN-SCHOOLCLASS-007`, `CEN-REQUISITION-017`, `CEN-STUDENT-004`, `CEN-INSTRUCTOR-006` e `CEN-SELECTION-012` passam a apontar para os testes PHPUnit de `DeletionGuard`/`SelectionStatusMachine`; a confirmação por botão do modal `partials.deleteConfirm` é verificada em `DeletionGuardScenarioTest`, sem digitação de `EXCLUIR`.
 - **Períodos (`P0-C07`):** `CEN-SCHOOLTERM-004` e `CEN-SCHOOLTERM-011` apontam para os testes PHPUnit reescritos de duplicidade/transição; os cenários E2E de criação/edição usam apenas `Em Preparação`, `Em Andamento` e `Encerrado`, com o aviso de slot único.
 - **Janelas/escopo (`P0-C08`):** `CEN-SCHOOLCLASS-013` aponta para o teste PHPUnit de `SchoolTermLocator`; `CEN-SCHOOLTERM-020/021/022` validam 23:59:59 em `America/Sao_Paulo` e `SchoolClassTermScopeTest` cobre a mesma `codtur/coddis` em dois semestres.
 - **Ciclo de confirmação (`P0-C11`):** `CEN-SELECTION-009` passa a `test_cen_selection_009_confirmacao_cria_frequencias` (eleição sem frequências + confirmação do aluno dono); `CEN-SELECTION-015` verifica `Aguardando Confirmação`/`selecionado_sem_inscricao=1`; o teste complementar `test_selection_recusa_libera_aluno` cobre a recusa.
 - **Preterir × Desligar (`P0-C12`):** `CEN-SELECTION-004` vira `test_cen_selection_004_store_nao_apaga_monitoria_vigente`; `CEN-TUTOR-007` vira `test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro`; `CEN-SELECTION-012` usa seleção `Aguardando Confirmação` (sem frequências).
-- **Frequência/retificação (`P0-C13`):** `CEN-FREQUENCY-006/010` validam o `PATCH` com `registered` explícito e a confirmação do estado alvo; o complemento PHPUnit `FrequencyRetroactiveTest` cobre retroativo em `Em Andamento`, bloqueio em `Encerrado`, auditoria antes/depois e acesso da Secretaria sem acrescentar novo `CEN-*` à matriz de 236.
+- **Frequência/retificação (`P0-C13`):** `CEN-FREQUENCY-006/010` validam o `PATCH` com `registered` explícito e a confirmação do estado alvo; o complemento PHPUnit `FrequencyRetroactiveTest` cobre retroativo em `Em Andamento`, bloqueio em `Encerrado`, auditoria antes/depois e acesso da Secretaria sem acrescentar novo `CEN-*` à matriz de 243.
 - **Atestado (`P0-C14`):** `CEN-CERTIFICATE-005/006/007` passam a exercitar `POST .../generate` e `POST .../request`; o aluno vê "Solicitar Atestado" e a Secretaria "Gerar Atestado"; o teste adicional `test_cen_certificate_008_aluno_solicita_atestado_com_protocolo` verifica o protocolo em `certificate_requests`.
 - **Permissões (`P1-C01`):** o papel `Monitor` não existe mais; Presidente seleciona em todos os departamentos e Vice apenas observa (`test_selections.py`); `/instructors?codpes=` retorna o DTO `{codpes, nompes}` e exige `visualizar docente` antes de consultar o Replicado (`test_instructors.py`); `/monitor/*` e `electedTutors` são cobertos por `InternalEndpointsSecurityTest` (PHPUnit, `non-ui`).
 - **Autonomia da Secretaria (`P1-C02`):** `CEN-REQUISITION-016` vira `test_cen_requisition_016_docente_propria_e_secretaria_gerencia` e verifica que a Secretaria vê as ações de transferência/edição; a transferência, exclusão vazia e auditoria são exercitadas em `SecretaryRequisitionManagementTest` (PHPUnit); a frequência de docentes atuais é revalidada após troca de instrutor.
 - **Replicado central (`P1-C03`):** o E2E continua usando `FakeReplicadoDb`/JSON apenas como substituição do pacote; os modos `ok`/`unavailable`/`not_found`, vínculo recente, nome social e `codpes` único são cobertos por `ReplicadoResilienceTest` e `UniqueCodpesTest` (PHPUnit). A falha de indisponibilidade não revoga papéis.
 - **Caixa de saída (`P1-C04`):** `activate`/`deactivate` passam a ser submetidos por `PATCH` com CSRF (`test_mailtemplates.py`); todos os envios vão para `mail_outbox` e continuam chegando ao Mailpit (no E2E `QUEUE_CONNECTION=sync`, então o envio é processado na mesma requisição). O reenvio seletivo e os placeholders são cobertos por `MailOutboxScenarioTest` (PHPUnit).
+- **Idioma/acessibilidade (`P1-C10`):** `CEN-A11Y-001` aponta para `test_accessibility.py`; `AccessibilityStaticTest` cobre IDs/labels/tabelas/modais/ícones e `test_accessibility.py` valida `lang="pt-BR"`, landmarks, `thead`/`scope`, `role=dialog` e mensagens reais. Seletores usam nomes acessíveis em português; `periodoId` é único por modal e o relatório mantém `id="periodoId"`.
 
 ### 11.5 Cenários que não fazem sentido no navegador
 
@@ -832,12 +845,12 @@ Regras:
 - `CEN-REPLICADO-*`: models e SQL; validação contra os stubs de Replicado.
 - Partes de `CEN-SCHOOLCLASS-*`, `CEN-FREQUENCY-*`, `CEN-USER-*` e `CEN-SCHOOLTERM-*` que testam processamento interno, helpers ou stubs, sem tela própria.
 
-Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados pela suíte PHPUnit de cenário.
+Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados pela suíte PHPUnit de cenário.
 
 ### 11.6 Limitações conhecidas e alternativas
 
 - **Faker e identidade local:** o `senhaunica-faker` devolve nome/e-mail aleatórios no callback OAuth e o `senhaunica-socialite` regrava o usuário local. O helper `e2e/support/auth.py::restore_identity` restaura nome/e-mail do manifesto após o login; sem isso, a busca de usuários e a unicidade de e-mail ficariam não determinísticas. A alternativa seria fixar identidades no faker, o que exigiria trocar a imagem pinada.
-- **2 skips reais em `e2e/tests/test_frequencies.py`:** (a) `CEN-FREQUENCY-009` — a regra do dia 20 não é exercitável fora da janela corrente, então o teste Playwright é pulado quando não há mês passado/liberado; (b) `CEN-FREQUENCY-008` — o seed cria uma frequência para `min(12, mês_atual + 1)` e, em dezembro, não existe mês posterior dentro do 2º semestre. Nos dois casos o `pytest.skip` é explícito, a regra fica coberta pelo PHPUnit com relógio congelado e o skip **não mascara falha**. Reduzir esses skips a zero depende de congelamento de relógio/seed determinístico na Fase 2 (`DEC-21`).
+- **Sem skips de data:** os dois `pytest.skip` de `test_frequencies.py` foram removidos (`P1-C11`); a fixture usa `E2E_FROZEN_NOW` e o teste falha com mensagem clara se o mês esperado não existir. `TutorScenarioTest` e `QueueSchedulerIntegrationTest` usam `Carbon::setTestNow`.
 - **`CEN-FREQUENCY-007`:** usa seleção `Concluido` e frequência futura para provar o bloqueio por status; é non-ui porque a URL assinada de update precisa ser gerada pelo backend.
 - **`CEN-SELECTION-002`:** o texto do cenário cita Secretaria/Admin/Presidente, mas o seeder **atual** não concede `Selecionar monitor` ao Presidente. O teste Playwright cobre Admin/Secretaria (comportamento real) e o PHPUnit registra a negação ao Docente. Na Fase 2, `DEC-11` concede ao **Presidente** permissão efetiva de seleção em todos os departamentos e `DEC-16` dá a Presidente/Vice visão global de inscritos/históricos. O **Vice-Presidente não seleciona**: ele apenas visualiza inscritos/históricos pelas telas próprias; o cenário de seleção deve ser atualizado para cobrir o Presidente, sem incluir o Vice.
 - **`CEN-EMAIL-012/014/015`:** o corpo do e-mail só contém a URL assinada porque o seed inclui `@isset($link)` no template. A asserção valida o link no Mailpit, não apenas o assunto.
@@ -861,7 +874,7 @@ Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
          cp /src/phpunit.xml /var/www/phpunit.xml && \
          php -d memory_limit=512M vendor/bin/phpunit tests/Feature/Scenario --colors=never"
   ```
-  Resultado do último ciclo documentado: **265 testes de cenário** (PHPUnit 12, **0 skips**). Os únicos `pytest.skip` de data são os **2** de `e2e/tests/test_frequencies.py`, ambos da suíte Playwright e documentados na seção 11.6. A alternativa definitiva é uma imagem de CI com `composer install` (incluindo dev) e `tests/` copiados.
+  Resultado do último ciclo documentado: **265 testes de cenário** (PHPUnit 12, **0 skips**). Não há `skip` de data na suíte Playwright; a fixture é determinística por `E2E_FROZEN_NOW`. A alternativa definitiva é uma imagem de CI com `composer install` (incluindo dev) e `tests/` copiados.
 
 
 ---
@@ -897,16 +910,16 @@ Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 
 ### 12.4 Filas e jobs
 
-- Padrão atual: `QUEUE_CONNECTION=sync`; o job executa no request.
-- O compose atual **não tem** serviço `worker`; para validar fila, use `QUEUE_CONNECTION=database` e execute `php artisan queue:work --once` no container `app`, aguardando o monitor (`/monitor/getimportschoolclassesjob`).
-- Na Fase 2 (`DEC-21`), os fluxos P0 de fila passam a usar `worker` real.
+- Padrão do E2E: `QUEUE_CONNECTION=sync`; o job executa no request.
+- **Fila real (PHPUnit):** `QueueSchedulerIntegrationTest` troca para `queue=database`, faz dispatch de `QueueProbeJob` e executa `queue:work --once`, verificando `jobs=0` e `failed_jobs=0`.
+- Para validar fila no navegador, use `QUEUE_CONNECTION=database` e execute `php artisan queue:work --once` no container `app`, aguardando o monitor (`/monitor/getimportschoolclassesjob`).
 - O teste não deve depender de tempo indefinido; usar timeout e mensagem clara.
 
 ### 12.5 Kernel/agendador
 
 - Criar modelos com `sending_date`/`sending_hour` iguais ao minuto corrente e executar `php artisan schedule:run` no container `app`.
-- Para fechamento de período, a data final deve ser hoje e o teste precisa rodar às 23:59; caso contrário, usar relógio congelado/`libfaketime` ou marcar como `non-ui`.
-- Os fluxos P0 de agendamento chamam os métodos reais (`ScheduledTasks::closeFinishedTerms()` e `SchoolTermClosureService`) no container `app`; a stack de produção usa o serviço `scheduler` dedicado com catch-up (`P0-C15`).
+- Para fechamento de período, a data final deve ser hoje e o teste precisa rodar às 23:59; o complemento PHPUnit usa `Carbon::setTestNow` (`QueueSchedulerIntegrationTest`, `TutorScenarioTest`) em vez de `skip`.
+- Os fluxos P0 de agendamento executam `schedule:run` real no container `app` (`QueueSchedulerIntegrationTest`), cobrindo `closeFinishedTerms` e heartbeat; a stack de produção usa o serviço `scheduler` dedicado com catch-up (`P0-C15`).
 - Sempre limpar e-mails antes de validar o disparo agendado.
 
 ### 12.6 Importação do banco antigo — removida
@@ -936,7 +949,7 @@ Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 ### 13.2 Comandos
 
 ```bash
-# valida a matriz de rastreabilidade (236 CEN-*)
+# valida a matriz de rastreabilidade (243 CEN-*)
 ./scripts/validate_e2e_coverage.sh
 
 # execução completa (limpa, sobe, semeia, roda e derruba)
@@ -1003,7 +1016,7 @@ Pipeline previsto (GitHub Actions ou equivalente):
 4. `down -v` preventivo;
 5. `up -d --build --wait`;
 6. executar a suíte PHPUnit de cenário (265 testes; 0 skips);
-7. executar `pytest` completo (207 testes, Chromium) — há 2 skips reais de data em `test_frequencies.py`;
+7. executar `pytest` completo (218 testes, Chromium, sem skips);
 8. publicar `e2e/artifacts` como artifact em sucesso/falha;
 9. `down -v` sempre;
 10. timeout do job (ex.: 60 min) e timeout por teste.
@@ -1021,13 +1034,13 @@ A implementação futura será considerada concluída quando:
 - [x] O Replicado falso responde a todas as consultas usadas pelas jornadas cobertas.
 - [x] O login via `senhaunica-faker` funciona para todos os papéis da seção 6.3.
 - [x] O seed grava o manifesto e nenhum teste hardcodeia IDs.
-- [x] Todos os 236 `CEN-*` estão em `e2e/coverage.yaml` com tipo, prioridade, `status: implemented` e `nodeid` verificável; os 10 `CEN-UI-LEGACY-*` também estão mapeados.
-- [x] A suíte completa tem 207 testes Playwright (177 cenários `CEN-*` mapeados para Playwright, 10 da UI legada e testes auxiliares de regressão/permissão), em Chromium; a suíte PHPUnit de cenário tem 265 testes (0 skips) e há 2 skips reais de data em `test_frequencies.py`.
+- [x] Todos os 243 `CEN-*` estão em `e2e/coverage.yaml` com tipo, prioridade, `status: implemented` e `nodeid` verificável; os 10 `CEN-UI-LEGACY-*` também estão mapeados.
+- [x] A suíte completa tem 218 testes Playwright (180 cenários `CEN-*` mapeados para Playwright, 10 da UI legada e testes auxiliares de regressão/permissão), em Chromium; a suíte PHPUnit de cenário tem 265 testes (0 skips) e a suíte Playwright também não tem skips.
 - [ ] Nenhum teste faz chamada a `replicado.ime.usp.br` ou `dev.uspdigital.usp.br` (o Replicado é substituído). As telas de autoavaliação/avaliação ainda carregam o TinyMCE por CDN, mas nenhum teste depende dele; a validação usa HTTP autenticado.
 - [x] E-mails são validados pelo Mailpit, incluindo links assinados.
 - [x] PDFs de atestado, relatório e histórico são baixados/validados.
 - [x] Cenários de fila e Kernel têm estratégia explícita (PHPUnit/`schedule:run` no container `app`) e não dependem de espera arbitrária.
-- [ ] Fase 2 (`DEC-21`): fluxos P0 passam a rodar com `worker` e `scheduler` reais, sem `skip`; análise estática Larastan/PHPStan com baseline e verificação automática básica de acessibilidade.
+- [x] Fase 2 (`DEC-21`): fluxos P0 rodam com fila `database` e `schedule:run` reais, sem `skip`; Larastan/PHPStan nível 5 com baseline; factories preenchidas e acessibilidade automatizada.
 - [x] `scripts/run_e2e.sh` derruba a stack e os volumes ao final, inclusive em falha.
 - [x] Artefatos de falha (trace, screenshot, vídeo, logs) são publicados.
 - [x] A suíte Playwright completa executa em 279–296 s (~4 min 39 s a 4 min 56 s); PHPUnit de cenário em 53 s.
@@ -1047,7 +1060,7 @@ A implementação futura será considerada concluída quando:
 | CDNs externas quebram a UI offline | Alto | Vendorizar assets ou interceptar no Playwright; validar CI sem egress. |
 | Datas dependentes do dia corrente (dia 20, 23:59) | Médio | Seed relativo, cenários condicionais e `libfaketime` opcional. |
 | Geração de PDF/LaTeX lenta ou instável | Médio | Timeout maior, imagens com TeX já instalado, poucos casos P0. |
-| 236 cenários geram manutenção alta | Alto | P0 primeiro, matriz de rastreabilidade automatizada e revisão por módulo. |
+| 243 cenários geram manutenção alta | Alto | P0 primeiro, matriz de rastreabilidade automatizada e revisão por módulo. |
 | Fila/agendador em processos separados | Médio | Hoje `sync` por padrão e `queue:work --once`/`schedule:run` no `app`; a Fase 2 adiciona `worker`/`scheduler` reais e asserts por efeito no banco/Mailpit. |
 | Sessões/cookies entre papéis | Médio | Um `browser_context` por papel; não compartilhar storage state em testes de autorização. |
 | Testes paralelos colidindo no banco | Médio | Primeira versão serial; se paralelizar, banco/schema por worker e dados com sufixo. |
@@ -1127,4 +1140,4 @@ A implementação futura será considerada concluída quando:
 
 ---
 
-**Próxima etapa (Fase 2 — `DEC-21`):** evoluir a suíte existente com `worker` e `scheduler` reais nos fluxos P0, eliminar os 2 skips de data, adicionar Larastan/PHPStan com baseline, preencher as factories e incluir verificação automática básica de acessibilidade, mantendo a execução apenas em Chromium (`DEC-25`).
+**Implementado (`P1-C11`, `DEC-21`):** fila `database` e `schedule:run` reais nos fluxos P0, skips de data eliminados, Larastan/PHPStan nível 5 com baseline, factories preenchidas e acessibilidade automatizada, mantendo a execução apenas em Chromium (`DEC-25`).

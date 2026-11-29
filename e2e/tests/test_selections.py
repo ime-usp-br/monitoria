@@ -20,6 +20,11 @@ def _class_with_enrollment(manifest, temp, *, student="160004", coddis="MAC0990"
     requisition_id = db.scalar(
         "select id from requisitions where school_class_id=%s", (class_id,)
     )
+
+    temp.append(("delete from requisitions where school_class_id=%s", (class_id,)))
+    temp.append(("delete from frequencies where school_class_id=%s", (class_id,)))
+    temp.append(("delete from selections where school_class_id=%s", (class_id,)))
+
     return class_id, enrollment_id, requisition_id
 
 

@@ -70,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         RateLimiter::for('authenticated', function (Request $request) {
-            $maxAttempts = app()->environment('testing') ? 1000 : 60;
+            $maxAttempts = app()->environment('testing') || config('monitoria.e2e.disable_rate_limit') ? 1000 : 60;
 
             return Limit::perMinute($maxAttempts)->by($request->user()?->id ?: $request->ip());
         });
@@ -78,7 +78,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('public-evaluation', function (Request $request) {
             $selection = $request->input('selectionID', $request->input('selection_id', ''));
 
-            return Limit::perMinute(10)->by($request->ip().'|'.$selection);
+            $maxAttempts = config('monitoria.e2e.disable_rate_limit') ? 1000 : 10;
+
+            return Limit::perMinute($maxAttempts)->by($request->ip().'|'.$selection);
         });
 
         RateLimiter::for('public-frequency', function (Request $request) {

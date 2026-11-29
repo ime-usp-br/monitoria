@@ -17,20 +17,22 @@
             <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
 
             @if (count($solicitacoes) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Seleção de Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr class="text-center">
-                        <th>Sigla da Disciplina</th>
-                        <th>Código da Turma</th>
-                        <th>Nome da Disciplina</th>
-                        <th>Horários</th>
-                        <th>Professor(a) Solicitante</th>
-                        <th>N.° de Monitores Solicitados</th>
-                        <th>N.° de Inscritos na(s) vaga(s)</th>
-                        <th>N.° de Inscritos na turma</th>
-                        <th>Monitores Eleitos</th>
-                        <th></th>
+                        <th scope="col">Sigla da Disciplina</th>
+                        <th scope="col">Código da Turma</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">Horários</th>
+                        <th scope="col">Professor(a) Solicitante</th>
+                        <th scope="col">N.° de Monitores Solicitados</th>
+                        <th scope="col">N.° de Inscritos na(s) vaga(s)</th>
+                        <th scope="col">N.° de Inscritos na turma</th>
+                        <th scope="col">Monitores Eleitos</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
 
+                        </thead>
                     @foreach($solicitacoes as $solicitacao)
                         <tr class="text-center">
                             <td>{{ $solicitacao->schoolclass->coddis }}</td>
@@ -53,7 +55,7 @@
                             <td>
                                 <a class='btn btn-outline-dark btn-sm'
                                     data-toggle="tooltip" data-placement="top"
-                                    title="Inscritos"
+                                    title="Inscritos" aria-label="Inscritos"
                                     href="{{ route('selections.enrollments', $solicitacao->schoolclass) }}"
                                 >
                                     Selecionar Monitores

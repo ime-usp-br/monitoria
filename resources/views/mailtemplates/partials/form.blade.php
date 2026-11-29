@@ -1,7 +1,7 @@
 
 <div class="custom-form-group align-items-center">
     <div class="col-md-12 text-lg-left">
-        <label for="body">Nome do Modelo*:</label>
+        <label for="name">Nome do Modelo*:</label>
     </div>
     <div class="col-md-12">
         <input class="custom-form-control" type="text" name="name" id="name"
@@ -12,10 +12,10 @@
 
 <div class="custom-form-group align-items-center">
     <div class="col-md-12 text-lg-left">
-        <label for="body">Aplicação*:</label>
+        <label for="description_and_mail_class">Aplicação*:</label>
     </div>
     <div class="col-md-12">
-        <select class="custom-form-control" type="text" name="description_and_mail_class"
+        <select class="custom-form-control" type="text" name="description_and_mail_class" id="description_and_mail_class"
         >
                 <option value="" {{ ($mailtemplate->mail_class) ? '' : 'selected'}}></option>
 
@@ -62,28 +62,28 @@
                 <label for="sending_date">Data*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" autocomplete="off" value="{{ $mailtemplate->sending_date }}">
+                <input  class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" autocomplete="off" id="sending_date" value="{{ $mailtemplate->sending_date }}">
             </div>
         @elseif($mailtemplate->sending_frequency == "Mensal")
             <div class="col-12 text-left">
                 <label for="sending_date">Dia*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" name="sending_date" value="{{ $mailtemplate->sending_date }}">
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" name="sending_date" id="sending_date" value="{{ $mailtemplate->sending_date }}">
             </div>
         @elseif($mailtemplate->sending_frequency == "Inicio do período de avaliação")
             <div class="col-12 text-left">
                 <label for="sending_date">Dias após o inicio do período*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" value="{{ $mailtemplate->sending_date }}">
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="{{ $mailtemplate->sending_date }}">
             </div>
         @elseif($mailtemplate->sending_frequency == "Final do período de avaliação")
             <div class="col-12 text-left">
                 <label for="sending_date">Dias antes do final do período*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" value="{{ $mailtemplate->sending_date }}">
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="{{ $mailtemplate->sending_date }}">
             </div>
         @endif
     </div>
@@ -93,7 +93,7 @@
                 <label for="sending_hour">Hora*:</label>
             </div>
             <div class="col-12">
-                <input class="custom-form-control" style="max-width:100px" name="sending_hour" type="time" value="{{ $mailtemplate->sending_hour }}">
+                <input class="custom-form-control" style="max-width:100px" name="sending_hour" type="time" id="sending_hour" value="{{ $mailtemplate->sending_hour }}">
             </div>
         @endif
     </div>
@@ -101,7 +101,7 @@
 
 <div class="custom-form-group align-items-center">
     <div class="col-md-12 text-lg-left">
-        <label for="body">Assunto*:</label>
+        <label for="subject">Assunto*:</label>
     </div>
     <div class="col-md-12">
         <input class="custom-form-control" type="text" name="subject" id="subject"
@@ -112,11 +112,11 @@
 
 <div class="custom-form-group align-items-center">
     <div class="col-md-12 text-lg-left">
-        <label for="body">Corpo*:</label>
+        <label for="bodymailtemplate">Corpo*:</label>
         <a  class="link" style="cursor: pointer;"
             data-toggle="modal"
             data-target="#instructionsForUseModal"
-            title="Instruções de uso do e-mail" 
+            title="Instruções de uso do e-mail" aria-label="Instruções de uso do e-mail" 
         >
             <i class="icon-code"></i>
             Instruções de Uso

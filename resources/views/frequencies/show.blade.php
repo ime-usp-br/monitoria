@@ -20,13 +20,15 @@
             @if ( !is_null($monitor->frequencies) && count($monitor->frequencies) > 0)
                 <div class="row justify-content-center">
                     <div class="col-md-6">
-                        <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                        <table aria-label="Tabela: Registro de Frequência" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                            <thead>
                             <tr class="text-center">
-                                <th>Mês</th>
-                                <th>Presente</th>
-                                <th></th>
+                                <th scope="col">Mês</th>
+                                <th scope="col">Presente</th>
+                                <th scope="col"><span class="sr-only">Ações</span></th>
                             </tr>
 
+                                </thead>
                             @foreach($monitor->frequencies()->whereBelongsTo($turma)->get() as $frequencia)
                                 <tr class="text-center" style="font-size:12px;">
                                     <td>{{ $frequencia->month }}</td>

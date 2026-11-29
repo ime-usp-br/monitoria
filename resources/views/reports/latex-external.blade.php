@@ -119,12 +119,12 @@ A figura abaixo mostra a relação de monitorias dos departamentos ao longo do t
 \begin{longtable}{c  c  p{6cm}  p{6cm} c c}
     \caption{Relação de monitores eleitos do Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}.}\\
     \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código \\da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Atividades Atribuidas} & \makecell[b]{Monitores Solicitados} & \makecell[b]{Monitores Eleitos}\\
+    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código \\da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Atividades Atribuídas} & \makecell[b]{Monitores Solicitados} & \makecell[b]{Monitores Eleitos}\\
     \midrule
 \endfirsthead
     \caption[]{Relação de monitores eleitos do Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!} (cont.).} \\
     \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código\\ da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Atividades Atribuidas} & \makecell[b]{Monitores Solicitados} & \makecell[b]{Monitores Eleitos}\\
+    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código\\ da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Atividades Atribuídas} & \makecell[b]{Monitores Solicitados} & \makecell[b]{Monitores Eleitos}\\
     \midrule
 \endhead
     \multicolumn{5}{r}{\footnotesize\itshape Continua na próxima página}

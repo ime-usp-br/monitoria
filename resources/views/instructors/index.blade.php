@@ -19,18 +19,20 @@
             @include('instructors.modals.search')
 
             @if (count($docentes) > 0)
-                <table class="table table-bordered table-striped table-hover">
+                <table aria-label="Tabela: Docentes" class="table table-bordered table-striped table-hover">
+                    <thead>
                     <tr class="text-center">
-                        <th>Nome</th>
-                        <th>N.° USP</th>
-                        <th>E-mail</th>
-                        <th>Departamento</th>
-                        <th>Solicitações de monitores</th>
+                        <th scope="col">Nome</th>
+                        <th scope="col">N.° USP</th>
+                        <th scope="col">E-mail</th>
+                        <th scope="col">Departamento</th>
+                        <th scope="col">Solicitações de monitores</th>
                         @can('deletar docente')
-                            <th></th>
+                            <th scope="col"><span class="sr-only">Ações</span></th>
                         @endcan
                     </tr>
 
+                        </thead>
                     @foreach($docentes as $docente)
                         <tr>
                             <td>{{ $docente->nome_exibicao }}</td>
@@ -41,7 +43,7 @@
                                 @if($docente->requisitions()->exists())
                                     <a 
                                         data-toggle="tooltip" data-placement="top"
-                                        title="Solicitações"
+                                        title="Solicitações" aria-label="Solicitações"
                                         href="{{ route('instructors.requisitions', $docente) }}"
                                         class="btn btn-outline-dark btn-sm"
                                     >
@@ -58,7 +60,7 @@
                                         <a class="text-danger text-decoration-none"
                                             data-toggle="modal"
                                             data-target="#deleteInstructorModal{{ $docente->id }}"
-                                            title="Excluir cadastro vazio"
+                                            title="Excluir cadastro vazio" aria-label="Excluir cadastro vazio"
                                             href="{{ route('instructors.destroy', $docente) }}"
                                         >
                                             <i class="fas fa-trash-alt"></i>
@@ -70,7 +72,7 @@
                                             'dependencies' => $decision['dependencies'],
                                         ])
                                     @else
-                                        <span class="text-muted" title="{{ $decision['reason'] }}">
+                                        <span class="text-muted" title="{{ $decision['reason'] }}" aria-label="{{ $decision['reason'] }}">
                                             <i class="fas fa-trash-alt"></i>
                                         </span>
                                     @endif

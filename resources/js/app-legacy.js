@@ -49,6 +49,8 @@
             '    style="padding-left:0px"',
             '    id="btn-remove-horario-new'+id+'"',
             '    data-remove-horario="new'+id+'"',
+            '    title="Remover"',
+            '    aria-label="Remover horário"',
             '>',
             '    <i class="fas fa-trash-alt"></i>',
             '</a>',
@@ -76,6 +78,10 @@
           $.ajax({
             url: baseURL + '/instructors?codpes=' + codpes,
             dataType: 'json',
+            timeout: 10000,
+            error: function () {
+              $('#codpes-div').append("<p class='alert alert-danger' role='alert'>Não foi possível consultar o Replicado. Verifique sua conexão e tente novamente.</p>");
+            },
           success: function success(instructor){
             var nompes = instructor && typeof instructor === 'object' ? instructor.nompes : instructor;
             if(nompes != "" && nompes != null){
@@ -86,6 +92,8 @@
                   '    style="padding-left:0px"',
                   '    id="btn-remove-instrutor-new'+id+'"',
                   '    data-remove-instrutor="new'+id+'"',
+                  '    title="Remover"',
+                  '    aria-label="Remover professor(a)"',
                   '>',
                   '    <i class="fas fa-trash-alt"></i>',
                   '</a>',
@@ -102,7 +110,7 @@
           }
           });
         }else{
-          var error = "<p class='alert alert-warning align-items-center'>Informe um número USP valido</p>";
+          var error = "<p class='alert alert-warning align-items-center' role='alert'>Informe um número USP válido</p>";
           $('#codpes-div').append(error);
 
         }
@@ -256,7 +264,7 @@
       });
       $('#revokeModal').on('show.bs.modal', function (event) {
         var button = $(event.relatedTarget);
-        var routePath = button.attr('href');
+        var routePath = button.attr('href') || button.data('href');
         $(this).find('.modal-content form').attr('action', routePath);
       });
       $('.custom-datepicker').datepicker({

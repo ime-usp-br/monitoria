@@ -79,6 +79,7 @@ class MailTemplateController extends Controller
 
         MailTemplate::create($validated);
 
+        Session::flash('alert-success', 'Modelo de e-mail cadastrado com sucesso.');
         return redirect("mailtemplates");
     }
 
@@ -148,6 +149,7 @@ class MailTemplateController extends Controller
 
         $mailtemplate->update($validated);
 
+        Session::flash('alert-success', 'Modelo de e-mail atualizado com sucesso.');
         return redirect("mailtemplates");
     }
 

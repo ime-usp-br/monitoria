@@ -1,8 +1,8 @@
-<div class="modal fade" id="instructionsForUseModal">
+<div class="modal fade" id="instructionsForUseModal" role="dialog" aria-modal="true" aria-labelledby="instructionsForUseModalLabel">
    <div class="modal-dialog modal-xl">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Instruções de uso do e-mail</h4>
+                <h4 class="modal-title" id="instructionsForUseModalLabel">Instruções de uso do e-mail</h4>
             </div>
             <div class="modal-body">
                 <label class="font-weight-bold">Como mostrar o valor de uma variável no corpo ou assunto do e-mail: </label>
@@ -60,14 +60,14 @@
                     <b>$schoolclass->requisition->instructor->department->nomset</b> - Nome do departamento do docente que solicitou a vaga<br>
                     <b>$schoolclass->requisition->instructor->department->nomabvset</b> - Nome abreviado do departamento do docente que solicitou a vaga<br>
                 </div><br>
-                <label class="font-weight-bold">Variáveis disponíveis no e-mail enviado ao docente sobre o registro de frequencia dos monitores(É enviado um e-mail por monitor): </label>
+                <label class="font-weight-bold">Variáveis disponíveis no e-mail enviado ao docente sobre o registro de frequência dos monitores(É enviado um e-mail por monitor): </label>
                 <div class="col-12">
                     <b>$schoolclass->nomdis</b> - Nome da disciplina<br>
                     <b>$schoolclass->coddis</b> - Código da disciplina<br>
                     <b>$schoolclass->codtur</b> - Código da turma<br>
                     <b>$period</b> - Período que a turma será ministrada Ex. 1° Semestre<br>
                     <b>$year</b> - Ano que a turma será ministrada<br>
-                    <b>$month</b> - Mẽs de registro da frequencia<br>
+                    <b>$month</b> - Mês de registro da frequência<br>
                     <b>$link</b> - Link para registro da frequência no Sistema de Monitoria<br>
                     <b>$student->nome_exibicao</b> - Nome do monitor<br>
                     <b>$student->codema</b> - E-mail do monitor<br>

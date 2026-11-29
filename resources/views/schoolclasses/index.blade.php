@@ -28,7 +28,7 @@
                         class="btn btn-outline-primary"
                         data-toggle="modal"
                         data-target="#addSchoolClassModal"
-                        title="Cadastrar" 
+                        title="Cadastrar" aria-label="Cadastrar" 
                     >
                         <i class="fas fa-plus-circle"></i>
                         Cadastrar
@@ -39,7 +39,7 @@
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseSchoolTermModal"
-                    title="Escolher Semestre" 
+                    title="Escolher Semestre" aria-label="Escolher Semestre" 
                 >
                     Escolher Semestre
                 </a>
@@ -49,7 +49,7 @@
                         class="btn btn-outline-primary"
                         data-toggle="modal"
                         data-target="#importSchoolClassModal"
-                        title="Importar" 
+                        title="Importar" aria-label="Importar" 
                     >
                         <i class="fas fa-file-upload"></i>
                         Importar do Jupiter
@@ -72,26 +72,28 @@
                 @if($schoolterm)
                     <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
                 @endif
-                <input class="form-control mr-2" type="search" name="search"
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
                     value="{{ request('search') }}" placeholder="Código ou nome da disciplina/turma">
                 <button class="btn btn-outline-dark" type="submit">Buscar</button>
             </form>
 
             @if (count($turmas) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Turmas" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr>
-                        <th>Código da Turma</th>
-                        <th>Código da Disciplina</th>
-                        <th>Nome da Disciplina</th>
-                        <th>Departamento</th>
-                        <th>Horários</th>
-                        <th>Professor(es)</th>
-                        <th>Monitores</th>
+                        <th scope="col">Código da Turma</th>
+                        <th scope="col">Código da Disciplina</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">Departamento</th>
+                        <th scope="col">Horários</th>
+                        <th scope="col">Professor(es)</th>
+                        <th scope="col">Monitores</th>
                         @if(Auth::user()->hasPermissionTo('editar turma') || Auth::user()->hasPermissionTo('deletar turma'))
-                            <th></th>
+                            <th scope="col"><span class="sr-only">Ações</span></th>
                         @endif
                     </tr>
 
+                        </thead>
                     @foreach($turmas as $turma)
                         <tr style="font-size:12px;">
                             <td class="text-center">{{ $turma->codtur }}</td>
@@ -120,7 +122,7 @@
                                 @if(Auth::user()->hasPermissionTo('editar turma'))
                                     <a class="text-dark text-decoration-none"
                                         data-toggle="tooltip" data-placement="top"
-                                        title="Editar"
+                                        title="Editar" aria-label="Editar"
                                         href="{{ route('schoolclasses.edit', $turma) }}"
                                     >
                                         <i class="fas fa-edit"></i>
@@ -132,7 +134,7 @@
                                         <a class="text-danger text-decoration-none"
                                             data-toggle="modal"
                                             data-target="#deleteSchoolClassModal{{ $turma->id }}"
-                                            title="Excluir cadastro vazio"
+                                            title="Excluir cadastro vazio" aria-label="Excluir cadastro vazio"
                                             href="{{ route('schoolclasses.destroy', $turma) }}"
                                         >
                                             <i class="fas fa-trash-alt"></i>
@@ -144,7 +146,7 @@
                                             'dependencies' => $decision['dependencies'],
                                         ])
                                     @else
-                                        <span class="text-muted" title="{{ $decision['reason'] }}">
+                                        <span class="text-muted" title="{{ $decision['reason'] }}" aria-label="{{ $decision['reason'] }}">
                                             <i class="fas fa-trash-alt"></i>
                                         </span>
                                     @endif

@@ -1,8 +1,8 @@
-<div class="modal fade" id="chooseSchoolTermModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="chooseSchoolTermModal" role="dialog" aria-modal="true" aria-labelledby="chooseSchoolTermModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Escolher outro Semestre</h4>
+                <h4 class="modal-title" id="chooseSchoolTermModalLabel">Escolher outro Semestre</h4>
             </div>
             <form id="chooseSchoolTermForm" action="{{ route('schoolclasses.index') }}" method="GET"
             enctype="multipart/form-data"
@@ -12,11 +12,11 @@
             <div class="modal-body">
                 <div class="row custom-form-group align-items-center">
                     <div class="col-12 col-lg-6 text-lg-right">
-                        <label for="periodoId">Período letivo</label>   
+                        <label for="periodoId-choose">Período letivo</label>   
                     </div> 
                     <div class="col-12 col-md-5">
 
-                        <select id="periodoId" name="periodoId" class="custom-form-control">
+                        <select id="periodoId-choose" name="periodoId" class="custom-form-control">
                                 <option value="" selected></option>
                             @foreach(App\Models\SchoolTerm::all()->sortBy(["year","period"])->reverse() as $st)
                                 <option value={{ $st->id }}>{{ $st->year . " " . $st->period }}</option>

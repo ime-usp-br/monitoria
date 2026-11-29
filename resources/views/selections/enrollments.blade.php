@@ -15,17 +15,19 @@
                 <b>Disciplina:</b>  {{ $turma->coddis }} - {{ $turma->nomdis }} <b>Turma:</b> {{ $turma->codtur }}
             </h4>
 
-            <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+            <table aria-label="Tabela: Alunos Inscritos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr class="text-center">
-                        <th>Professor(a) solicitante</th>
-                        <th>N.° de Monitores Solicitados</th>
-                        <th>Atividades atribuidas</th>
-                        <th>Prioridade</th>
-                        <th>Alunos indicados</th>
-                        <th>Outras<br>Bolsas<br>Solicitadas</th>
-                        <th>Comentários</th>
+                        <th scope="col">Professor(a) solicitante</th>
+                        <th scope="col">N.° de Monitores Solicitados</th>
+                        <th scope="col">Atividades atribuídas</th>
+                        <th scope="col">Prioridade</th>
+                        <th scope="col">Alunos indicados</th>
+                        <th scope="col">Outras<br>Bolsas<br>Solicitadas</th>
+                        <th scope="col">Comentários</th>
                     </tr>
 
+                    </thead>
                     <tr class="text-center">
                         <td style="white-space: nowrap;">{{ $turma->requisition->instructor->nome_exibicao}}</td>
                         <td>{{$turma->requisition->requested_number}}</td>
@@ -65,7 +67,7 @@
             <p class="text-right">
                 <a class="btn btn-outline-primary"
                     data-toggle="tooltip" data-placement="top"
-                    title="Voltar"
+                    title="Voltar" aria-label="Voltar"
                     href="{{ route('selections.index') }}"
                 >
                     <i class="fas fa-arrow-left"></i>
@@ -74,7 +76,7 @@
 
                 <a class="btn btn-outline-primary"
                     data-toggle="modal" data-target="#selectUnenrolledStudentModal"
-                    title="Eleger como monitor aluno não inscrito na Turma">
+                    title="Eleger como monitor aluno não inscrito na Turma" aria-label="Eleger como monitor aluno não inscrito na Turma">
                     Eleger Não Inscrito
                 </a>
             </p>
@@ -82,26 +84,27 @@
             @include('selections.modals.selectUnenrolledStudentModal')
 
             <form method="GET" action="{{ route('selections.enrollments', $turma) }}" class="form-inline justify-content-center mb-3">
-                <input class="form-control mr-2" type="search" name="search"
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
                     value="{{ request('search') }}" placeholder="Nome, N.º USP ou e-mail">
                 <button class="btn btn-outline-dark" type="submit">Buscar</button>
             </form>
 
             @if ($inscricoes->total() > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Alunos Inscritos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr class="text-center">
-                        <th>N.° USP</th>
-                        <th>Nome do Aluno</th>
-                        <th>Histórico Escolar</th>
-                        <th>Disponibilidade para trabalhar de dia</th>
-                        <th>Disponibilidade para trabalhar de noite</th>
-                        <th>Preferência de trabalhar no período</th>
-                        <th>Voluntário</th>
-                        <th>Outras<br>Bolsas</th>
-                        <th>Observações</th>
-                        <th>Aluno indicado</th>
-                        <th>Eleito</th>
-                        <th></th>
+                        <th scope="col">N.° USP</th>
+                        <th scope="col">Nome do Aluno</th>
+                        <th scope="col">Histórico Escolar</th>
+                        <th scope="col">Disponibilidade para trabalhar de dia</th>
+                        <th scope="col">Disponibilidade para trabalhar de noite</th>
+                        <th scope="col">Preferência de trabalhar no período</th>
+                        <th scope="col">Voluntário</th>
+                        <th scope="col">Outras<br>Bolsas</th>
+                        <th scope="col">Observações</th>
+                        <th scope="col">Aluno indicado</th>
+                        <th scope="col">Eleito</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
 
                     @foreach($inscricoes as $inscricao)
@@ -109,6 +112,7 @@
                             $schoolrecord = $inscricao->student->schoolrecords->firstWhere('schoolterm_id', $schoolterm?->id);
                             $otherSelection = $inscricao->student->selections->first(fn ($selection) => (int) $selection->school_class_id !== (int) $turma->id && (int) $selection->schoolclass?->school_term_id === (int) $schoolterm?->id);
                         @endphp
+                        </thead>
                         <tr class="text-center">
                             <td >{{ $inscricao->student->codpes }}</td>
                             <td class="text-left" style="{{ $otherSelection ? 'text-decoration: Line-Through;white-space: nowrap;' : 'white-space: nowrap;'}}">{{ $inscricao->student->nome_exibicao }}</td>
@@ -119,7 +123,7 @@
                                         <input type='hidden' name='schoolrecord_id' value="{{ $schoolrecord->id }}">
                                         <button class="btn btn-link"
                                             data-toggle="tooltip" data-placement="top"
-                                            title="Baixar Histórico Escolar"
+                                            title="Baixar Histórico Escolar" aria-label="Baixar Histórico Escolar"
                                         >
                                             Download
                                         </button>
@@ -179,7 +183,7 @@
                                     @elseif($statusAtual === \App\Enums\SelectionStatus::Ativo)
                                         <a class='btn btn-outline-danger btn-sm'
                                             href="{{ route('tutors.index') }}"
-                                            title="Desligar (com motivo) somente no menu Monitores"
+                                            title="Desligar (com motivo) somente no menu Monitores" aria-label="Desligar (com motivo) somente no menu Monitores"
                                         >Desligar no menu Monitores</a>
                                     @elseif(in_array($statusAtual, [\App\Enums\SelectionStatus::Desligado, \App\Enums\SelectionStatus::Recusado], true))
                                         <form method="POST" action="{{ route('selections.store') }}">

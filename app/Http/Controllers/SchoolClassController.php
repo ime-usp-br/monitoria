@@ -185,6 +185,7 @@ class SchoolClassController extends Controller
             }
         });
 
+        Session::flash('alert-success', 'Turma cadastrada com sucesso.');
         return redirect('/schoolclasses');
     }
 
@@ -266,6 +267,7 @@ class SchoolClassController extends Controller
             $schoolclass->update($validated);
         });
 
+        Session::flash('alert-success', 'Turma atualizada com sucesso.');
         return redirect('/schoolclasses');
     }
 

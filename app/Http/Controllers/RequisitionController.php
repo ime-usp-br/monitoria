@@ -174,6 +174,7 @@ class RequisitionController extends Controller
             }
         });
 
+        Session::flash('alert-success', 'Solicitação cadastrada com sucesso.');
         return redirect('/requisitions');
     }
 
@@ -245,6 +246,7 @@ class RequisitionController extends Controller
             Auth::user()
         );
 
+        Session::flash('alert-success', 'Solicitação atualizada com sucesso.');
         return redirect('/requisitions');
     }
     public function destroy(Requisition $requisition)

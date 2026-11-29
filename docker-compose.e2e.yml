@@ -50,13 +50,14 @@ x-app-env: &app-env
   REPLICADO_PATHLOG: storage/logs/replicado.log
   UNIDADE: IME
   IS_SUPERVISOR_CONFIG: "false"
-  LOG_AS_ADMINISTRATOR: ""
+  LOG_AS_ADMINISTRATOR: "10001"
   E2E_MODE: "true"
   E2E_FROZEN_NOW: "2026-11-24 12:00:00"
   # O asedocker (ASE 16) não roda em kernels 7.x (SIGSEGV no boot).
   # Padrão: Replicado falso em JSON gerado pelo e2e:seed.
   # Para usar o ASE, suba o profile `asedocker` e mude para "false".
   E2E_REPLICADO_FAKE: "true"
+  E2E_DISABLE_RATE_LIMIT: "true"
   E2E_REPLICADO_FIXTURE: /e2e-artifacts/replicado.json
   TZ: America/Sao_Paulo
 

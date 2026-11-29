@@ -4,7 +4,7 @@
     </div>
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="codtur" id="codtur"
-            value="{{ old('codtur') ?? $turma->codtur ?? ''}}"" {{ $buttonText === "Editar" ? "disabled":"" }}
+            value="{{ old('codtur') ?? $turma->codtur ?? '' }}" {{ $buttonText === "Editar" ? "disabled":"" }}
         />
     </div>
 </div>
@@ -58,7 +58,7 @@
 @endif
 <div class="row custom-form-group justify-content-center">
     <div class="col-12 col-md-6 text-md-right">
-        <label >Horários</label>
+        <span class="font-weight-bold">Horários</span>
     </div>
     <div class="col-12 col-md-6">
         <span id="count-classSchedule" value=0>
@@ -73,7 +73,8 @@
                     style="padding-left:0px"
                     id="btn-remove-horario-{{ $horario->id }}"
                     data-remove-horario="{{ $horario->id }}"
-                    title="Remover"
+                    title="Remover" aria-label="Remover"
+                    aria-label="Remover horário"
                 >
                     <i class="fas fa-trash-alt"></i>
                 </a>
@@ -86,7 +87,7 @@
         <input id="count-new-classSchedule" value=0 type="hidden" disabled>
         <a class="btn btn-link btn-sm text-dark text-decoration-none" id="btn-addCassSchedule" 
             data-toggle="modal" data-target="#addClassScheduleModal"
-            title="Adicionar">
+            title="Adicionar" aria-label="Adicionar horário">
             <i class="fas fa-plus-circle"></i>
         </a>
 
@@ -95,7 +96,7 @@
 
 <div class="row custom-form-group justify-content-center">
     <div class="col-12 col-md-6 text-md-right">
-        <label >Prof(a)</label>
+        <span class="font-weight-bold">Professor(a)</span>
     </div>
     <div class="col-12 col-md-6">
         @foreach($turma->instructors as $instrutor)
@@ -107,7 +108,7 @@
                     style="padding-left:0px"
                     id="btn-remove-instrutor-{{ $instrutor->id }}"
                     data-remove-instrutor="{{ $instrutor->id }}"
-                    title="Remover"
+                    title="Remover" aria-label="Remover professor(a)"
                 >
                     <i class="fas fa-trash-alt"></i>
                 </a>
@@ -120,7 +121,7 @@
         <input id="count-new-instructor" value=0 type="hidden" disabled>
         <a class="btn btn-link btn-sm text-dark text-decoration-none" id="btn-addInstructor" 
             data-toggle="modal" data-target="#addInstructorModal"
-            title="Adicionar">
+            title="Adicionar" aria-label="Adicionar professor(a)">
             <i class="fas fa-plus-circle"></i>
         </a>
 
@@ -134,7 +135,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="dtainitur" id="dtainitur" autocomplete="off"
+            type="text" name="dtainitur" id="dtainitur" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('dtainitur') ?? $turma->dtainitur ?? ''}}"
         />
     </div>
@@ -147,7 +148,7 @@
 
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
-            type="text" name="dtafimtur" id="dtafimtur" autocomplete="off"
+            type="text" name="dtafimtur" id="dtafimtur" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('dtafimtur') ?? $turma->dtafimtur ?? ''}}"
         />
     </div>

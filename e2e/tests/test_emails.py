@@ -53,7 +53,7 @@ def test_cen_email_004_index_attendance_rejeita_mes_invalido(page_as):
     page = page_as("admin")
     page.goto(f"{BASE_URL}/emails")
     page.goto(f"{BASE_URL}/emails/attendanceRecords?month=99")
-    expect(page.locator("body")).to_contain_text("Mês invalido")
+    expect(page.locator("body")).to_contain_text("Mês inválido")
 
 
 @pytest.mark.p1
@@ -198,4 +198,4 @@ def test_cen_email_016_payload_valida_arrays(page_as):
     page.goto(f"{BASE_URL}/emails/selections")
     response = http.submit(page, "POST", "/emails/triggerSelections", {})
     http.goto_response(page, response)
-    expect(page.locator("body")).to_contain_text("school classes id field is required")
+    expect(page.locator("body")).to_contain_text("turmas é obrigatório")

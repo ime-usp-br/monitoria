@@ -44,3 +44,24 @@
   box-shadow: none;
   padding: 2px;
 }
+
+/* Acessibilidade (DEC-22/WCAG AA): foco visível e contraste no menu. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #0b5f6b;
+  outline-offset: 2px;
+}
+
+.menulist a:focus-visible {
+  background: #0b5f6b;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+#main-content:focus {
+  outline: none;
+}

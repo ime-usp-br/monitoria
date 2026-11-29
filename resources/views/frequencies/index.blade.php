@@ -16,26 +16,26 @@
                 <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
                 <thead>
                     <tr>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Monitor</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Email</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Curso</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Sigla da<br>Disciplina</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Nome da Disciplina</th>
-                        <th class="text-center" colspan="5">Frequência</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Monitor</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Email</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Curso</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Sigla da<br>Disciplina</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Nome da Disciplina</th>
+                        <th scope="col" class="text-center" colspan="5">Frequência</th>
                     </tr>
                     <tr class="text-center">
                         @if($schoolterm->period == "1° Semestre")
-                            <th>Mar</th>
-                            <th>Abr</th>
-                            <th>Maio</th>
-                            <th>Jun</th>
-                            <th></th>
+                            <th scope="col">Mar</th>
+                            <th scope="col">Abr</th>
+                            <th scope="col">Maio</th>
+                            <th scope="col">Jun</th>
+                            <th scope="col"></th>
                         @elseif($schoolterm->period == "2° Semestre")
-                            <th>Ago</th>
-                            <th>Set</th>
-                            <th>Out</th>
-                            <th>Nov</th>
-                            <th></th>
+                            <th scope="col">Ago</th>
+                            <th scope="col">Set</th>
+                            <th scope="col">Out</th>
+                            <th scope="col">Nov</th>
+                            <th scope="col"></th>
                         @endif
                     </tr>
                     </thead>

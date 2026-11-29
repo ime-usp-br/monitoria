@@ -75,12 +75,19 @@ Para todos os cenários, assumir disponíveis:
 
 ### 1.3 Estratégia de verificação aprovada (`DEC-21`)
 
-- O subconjunto crítico (fechamento de semestre, avisos de frequência e importação de turmas) roda com **fila em segundo plano e agendador reais**, sem `skip` em fluxos P0.
-- Análise estática com **Larastan/PHPStan** no CI com *baseline*: não trava pelo legado, mas impede novos erros 500 por nulos.
-- *Factories* preenchidas e verificação automática básica de **acessibilidade** nas telas principais.
+- O subconjunto crítico roda com **fila `database` e agendador reais** (`QueueSchedulerIntegrationTest`), sem `skip` em fluxos P0.
+- Análise estática com **Larastan/PHPStan nível 5** no CI com *baseline*: não trava pelo legado, mas impede novos erros 500 por nulos (`phpstan.neon`, `phpstan-baseline.neon`).
+- *Factories* preenchidas (`FactoryFulfillmentTest`) e verificação automática de **acessibilidade** (`AccessibilityStaticTest`, `e2e/tests/test_accessibility.py`).
 - Testes de regressão obrigatórios: troca de docente na turma, eleito sem inscrição visível na frequência, bloqueio entre departamentos, preservação de estado após 403 e falha do Replicado.
 - Listagens grandes (inscritos, monitores, turmas, frequências, atestados, usuários e docentes) devem ser verificadas com **paginação no servidor sempre combinada com busca/filtros no servidor**, localizando registros de todas as páginas (`DEC-18`).
 - Os fluxos principais devem observar idioma único `pt-BR`, limites de formulário visíveis/unificados, feedback de sucesso/erro por campo e **WCAG 2.1/2.2 AA** no tema atual (`DEC-22`, `TEC-11`).
+
+### 1.4 Idioma e acessibilidade (`P1-C10`, `DEC-22`/`TEC-11`)
+
+- **Idioma:** locale, fallback e faker em `pt_BR`; `<html lang="pt-BR">`; traduções em `resources/lang/pt_BR`; páginas de erro 403/404/419/429/500/503 em português.
+- **Estrutura:** skip-link, `<main>`, `<nav aria-label>`, um `<h1>` por tela, tabelas com `<thead>` e `<th scope>`, modais com `role="dialog"`, `aria-modal` e `aria-labelledby`, botões de ícone com nome acessível.
+- **Formulários:** `label for` correspondente, erro real por campo, limite visível (`comments` 1000; PDF 1 MB; datas `dd/mm/aaaa`), mensagem “salvo com sucesso”, trava de duplo envio, `beforeunload` e erro/timeout no polling AJAX.
+- **CEN-A11Y-001** — a home autenticada declara `lang="pt-BR"`, expõe skip-link, `<main id="main-content">` e `<nav aria-label="Menu principal">`; as telas principais têm tabelas/modais acessíveis e a validação exibe mensagens reais em português. Verificado por `e2e/tests/test_accessibility.py`.
 
 ---
 
@@ -1799,7 +1806,7 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | Fronteiras de calendário (`CalendarBoundaryTest`) | §3.1 (23:59:59 em `America/Sao_Paulo`), §7, §8 (`CalendarWindow`) |
 | Escopo de turma por período (`SchoolClassTermScopeTest`) | §4.4 (unique com `school_term_id`), §6.2 (`store`/`import`/`search` escopados), §7 (`SchoolTermLocator`) |
 
-**Totais:** 25 grupos de cenários, **236 cenários** (distribuídos por: 22 Período Letivo, 16 Turma, 6 Docente, 18 Solicitação, 4 Aluno, 7 Histórico, 16 Inscrição, 18 Seleção, 11 Frequência, 11 Monitor, 7 Atestado, 15 Autoavaliação, 10 Aval. Docente, 13 Modelo de E-mail, 16 Disparo de E-mails, 10 Usuário, 7 Relatório, 2 Jobs, 8 Kernel, 10 Comandos, 9 Replicado).
+**Totais:** 26 grupos de cenários, **243 cenários** (distribuídos por: 22 Período Letivo, 16 Turma, 6 Docente, 18 Solicitação, 4 Aluno, 7 Histórico, 16 Inscrição, 18 Seleção, 11 Frequência, 11 Monitor, 7 Atestado, 15 Autoavaliação, 10 Aval. Docente, 13 Modelo de E-mail, 16 Disparo de E-mails, 10 Usuário, 7 Relatório, 2 Jobs, 8 Kernel, 10 Comandos, 9 Replicado, 1 Acessibilidade e 6 Privacidade/Desempenho).
 
 ---
 

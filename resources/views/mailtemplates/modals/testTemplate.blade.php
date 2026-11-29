@@ -1,8 +1,8 @@
-<div class="modal fade" id="testTemplateModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="testTemplateModal" role="dialog" aria-modal="true" aria-labelledby="testTemplateModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Testar Modelo</h4>
+                <h4 class="modal-title" id="testTemplateModalLabel">Testar Modelo</h4>
             </div>
             <form id="testTemplateForm" action="{{ route('mailtemplates.test') }}" method="POST"
             enctype="multipart/form-data"
@@ -12,10 +12,10 @@
             <div class="modal-body">
                 <div class="row custom-form-group align-items-center">
                     <div class="col-md-5 text-lg-right">
-                        <label for="template">Modelo*:</label>   
+                        <label for="mailtemplate_id">Modelo*:</label>   
                     </div> 
                     <div class="col-md-7">
-                        <select class="custom-form-control" type="text" name="mailtemplate_id">
+                        <select class="custom-form-control" type="text" name="mailtemplate_id" id="mailtemplate_id">
                             <option value="" selected></option>
                             @foreach(App\Models\MailTemplate::all() as $mailtemplate)
                                 <option value="{{ $mailtemplate->id }}">{{ $mailtemplate->name }}</option>
@@ -28,7 +28,7 @@
                         <label for="email">Enviar para o e-mail*:</label>   
                     </div> 
                     <div class="col-md-7">
-                        <input type="text" value="" name="email" class="custom-form-control">
+                        <input type="email" value="" name="email" id="email" class="custom-form-control" required>
                     </div>
                 </div>
             </div>

@@ -21,16 +21,18 @@
                 </p>
 
                 @if (count($selections) > 0)
-                    <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <table aria-label="Tabela: Convocações de Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                        <thead>
                         <tr>
-                            <th></th>
-                            <th>Aluno</th>
-                            <th>E-mail</th>
-                            <th>Disciplina</th>
-                            <th>Turma</th>
-                            <th>Situação</th>
+                            <th scope="col"><span class="sr-only">Ações</span></th>
+                            <th scope="col">Aluno</th>
+                            <th scope="col">E-mail</th>
+                            <th scope="col">Disciplina</th>
+                            <th scope="col">Turma</th>
+                            <th scope="col">Situação</th>
                         </tr>
 
+                            </thead>
                         @foreach($selections as $selection)
                             <tr style="font-size:12px;">
                                 <td>

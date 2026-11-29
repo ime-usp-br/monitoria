@@ -2,7 +2,6 @@
 
 @section('styles')
   @parent
-  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="stylesheet" href="{{ asset('css/listmenu_v.css').'?version=2' }}" />
 @endsection
 
@@ -14,6 +13,7 @@
 @section('content')
 @if(Auth::check())
   <div id="layout_menu">
+      <nav aria-label="Menu principal">
       <ul id="menulateral" class="menulist">
           <li class="menuHeader">Acesso Restrito</li>
           <li>
@@ -85,6 +85,7 @@
               </form>
           </li>
       </ul>
+      </nav>
       @php
             $hasSelection = App\Models\Selection::whereHas("student", function($query){$query->where("codpes",Auth::user()->codpes);})->get()->isNotEmpty();
       @endphp
@@ -97,7 +98,7 @@
             "gerar relatorio",
             "Emitir Atestado",
         ]) or $hasSelection)
-      <ul id="menulateral" class="menulist mt-1">
+      <nav aria-label="Ações"><ul id="menulateral-acoes" class="menulist mt-1">
           <li class="menuHeader">Ações</li>
           @can("criar solicitação de monitor")
               <li>
@@ -145,12 +146,13 @@
               </li>
           @endif
       </ul>
+      </nav>
       @endif
   </div>
 @endif
 <div id="layout_conteudo">
     @if ($errors->any())
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert" aria-live="assertive">
             <ul>
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -161,7 +163,7 @@
     <div class="flash-message">
     @foreach (['danger', 'warning', 'success', 'info'] as $msg)
         @if(Session::has('alert-' . $msg))
-        <p class="alert alert-{{ $msg }}">{{ Session::get('alert-' . $msg) }}</p>
+        <p class="alert alert-{{ $msg }}" role="alert" aria-live="assertive">{{ Session::get('alert-' . $msg) }}</p>
         <?php Session::forget('alert-' . $msg) ?>
         @endif
     @endforeach

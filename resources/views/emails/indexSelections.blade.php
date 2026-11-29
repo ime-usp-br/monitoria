@@ -27,21 +27,23 @@
                 </button>
             </p>
             @if (count($turmas) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Turmas com Monitores Eleitos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr>
-                        <th></th>
-                        <th>Código da Disciplina</th>
-                        <th>Código da Turma</th>
-                        <th>Nome da Disciplina</th>
-                        <th>Departamento</th>
-                        <th>Prof(a) Solicitante</th>
-                        <th>Monitor(es) Eleito(s)</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
+                        <th scope="col">Código da Disciplina</th>
+                        <th scope="col">Código da Turma</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">Departamento</th>
+                        <th scope="col">Prof(a) Solicitante</th>
+                        <th scope="col">Monitor(es) Eleito(s)</th>
                     </tr>
 
+                        </thead>
                     @foreach($turmas as $turma)
                         <tr style="font-size:12px;">
                             <td>
-                                <input id="school_classes_id" class="checkbox" type="checkbox" name="school_classes_id[]" value="{{ $turma->id }}">
+                                <input class="checkbox" type="checkbox" name="school_classes_id[]" value="{{ $turma->id }}">
                             </td>
                             <td>{{ $turma->coddis }}</td>
                             <td>{{ $turma->codtur }}</td>

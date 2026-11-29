@@ -71,7 +71,7 @@ try:
         plt.close(fig)
         sys.exit(0)
 
-    selections = pd.merge(selections, scs.loc[:, ["id", "school_term_id", "department_id"]], left_on="school_class_id", right_on="id")
+    selections = pd.merge(selections, scs.loc[:, ["id", "department_id"]], left_on="school_class_id", right_on="id")
     selections = pd.merge(selections, departments.loc[:, ["id", "nomabvset"]], left_on="department_id", right_on="id").rename(columns={"nomabvset": "Departamento"})
     selections["school_term_id"] = selections["school_term_id"].astype("category")
     selections["Departamento"] = selections["Departamento"].astype("category")

@@ -1,8 +1,8 @@
-<div class="modal fade" id="chooseMonthModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="chooseMonthModal" role="dialog" aria-modal="true" aria-labelledby="chooseMonthModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Escolher outro mês</h4>
+                <h4 class="modal-title" id="chooseMonthModalLabel">Escolher outro mês</h4>
             </div>
             <form id="chooseSchoolTermForm" action="{{ route('emails.indexAttendanceRecords') }}" method="GET"
             enctype="multipart/form-data"

@@ -28,19 +28,21 @@
                     </div>
                 </form>
 
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Turmas com inscrições abertas" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr>
-                        <th>Sigla da Disciplina</th>
-                        <th>Nome da Disciplina</th>
-                        <th>Departamento</th>
-                        <th>Inscrito</th>
-                        <th></th>
+                        <th scope="col">Sigla da Disciplina</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">Departamento</th>
+                        <th scope="col">Inscrito</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
 
                     @foreach($turmas->pluck("coddis")->unique()->toArray() as $coddis)
                         @php
                             $turma = $turmas->where("coddis", $coddis)->first();
                         @endphp
+                        </thead>
                         <tr style="font-size:12px;">
                             <td style="text-align: center">{{ $turma->coddis }}</td>
                             <td>{{ $turma->nomdis }}</td>
@@ -51,7 +53,7 @@
                                     <div class="row justify-content-center">
                                         <a class="btn btn-outline-dark"
                                             data-toggle="tooltip" data-placement="top"
-                                            title="Fazer Inscrição"
+                                            title="Editar inscrição"
                                             href="{{ route('enrollments.edit', $turma->getEnrollmentByStudent($estudante)) }}"
                                         >
                                             Editar
@@ -61,7 +63,7 @@
                                             @csrf
                                             <button class="btn btn-outline-dark"
                                                 data-toggle="tooltip" data-placement="top"
-                                                title="Remover Inscrição"
+                                                title="Remover Inscrição" aria-label="Remover Inscrição"
                                             >
                                                 <i class="fas fa-trash-alt"></i>
                                             </button>

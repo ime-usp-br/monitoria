@@ -29,7 +29,7 @@
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseMonthModal"
-                    title="Escolher Outro Mês" 
+                    title="Escolher Outro Mês" aria-label="Escolher Outro Mês" 
                 >
                     Escolher Mês
                 </a>
@@ -48,20 +48,22 @@
 
             @if (count($frequencies) > 0)
 
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Informar sobre Frequências" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr>
-                        <th></th>
-                        <th>Código da Disciplina</th>
-                        <th>Código da Turma</th>
-                        <th>Nome da Disciplina</th>
-                        <th>Prof(a) Solicitante</th>
-                        <th>Monitor</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
+                        <th scope="col">Código da Disciplina</th>
+                        <th scope="col">Código da Turma</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">Prof(a) Solicitante</th>
+                        <th scope="col">Monitor</th>
                     </tr>
 
+                        </thead>
                     @foreach($frequencies as $frequency)
                         <tr style="font-size:12px;">
                             <td>
-                                <input id="frequencies_id" class="checkbox" type="checkbox" name="frequencies_id[]" value="{{ $frequency->id }}">
+                                <input class="checkbox" type="checkbox" name="frequencies_id[]" value="{{ $frequency->id }}">
                             </td>
                             <td>{{ $frequency->schoolclass->coddis }}</td>
                             <td>{{ $frequency->schoolclass->codtur }}</td>

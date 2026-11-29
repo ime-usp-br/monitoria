@@ -49,17 +49,17 @@ def test_cen_schoolrecord_003_validacao_arquivo_pdf(page_as, tmp_path):
 
     response = http.submit(page, "POST", "/schoolRecords", {})
     http.goto_response(page, response)
-    assert "file field is required" in page.locator("body").inner_text()
+    assert "arquivo é obrigatório" in page.locator("body").inner_text()
 
     page.goto(BASE_URL)
     response = http.submit(page, "POST", "/schoolRecords", files={"file": txt})
     http.goto_response(page, response)
-    assert "file must be a file of type: application/pdf" in page.locator("body").inner_text()
+    assert "tipo: application/pdf" in page.locator("body").inner_text()
 
     page.goto(BASE_URL)
     response = http.submit(page, "POST", "/schoolRecords", files={"file": grande})
     http.goto_response(page, response)
-    assert "file must not be greater than 1000 kilobytes" in page.locator("body").inner_text()
+    assert "não pode ter mais de 1000 kilobytes" in page.locator("body").inner_text()
 
 
 @pytest.mark.p0

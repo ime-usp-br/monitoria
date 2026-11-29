@@ -68,7 +68,7 @@
         <div class="row custom-form-group">
             <div class="row col-lg lg-pb-3">
                 <div class="col-lg-auto pr-0">
-                    <label style="margin-top:5px;">Quantos alunos, em média, você atendeu por plantão?*</label>
+                    <label for="student_amount" style="margin-top:5px;">Quantos alunos, em média, você atendeu por plantão?*</label>
                 </div>
                 <div class="col-lg-auto">
                     <input class="custom-form-control" style="max-width:100px;" type="text" name="student_amount" id="student_amount"
@@ -78,7 +78,7 @@
             </div>
             <div class="row col-lg">
                 <div class="col-lg-auto pr-0">
-                    <label style="margin-top:5px;">Quantas listas de exercício, em média, você corrigiu por mês?*</label>
+                    <label for="homework_amount" style="margin-top:5px;">Quantas listas de exercício, em média, você corrigiu por mês?*</label>
                 </div>
                 <div class="col-lg-auto">
                     <input class="custom-form-control" style="max-width:100px;" type="text" name="homework_amount" id="homework_amount"
@@ -91,8 +91,8 @@
         <div class="row custom-form-group">
             <div class="col-lg">
                     @include('partials.privacy-notice')
-                    <label class="pb-1" >Quais atividades você desempenhou além do atendimento aos alunos e correção das listas de exercícios?</label>
-                    <input class="custom-form-control" type="text" name="secondary_activity"
+                    <label class="pb-1" for="secondary_activity">Quais atividades você desempenhou além do atendimento aos alunos e correção das listas de exercícios?</label>
+                    <input class="custom-form-control" type="text" name="secondary_activity" id="secondary_activity"
                         value="{{ old('secondary_activity') ?? $selection->selfevaluation->secondary_activity ?? ''}}"
                     />
             </div>
@@ -101,7 +101,7 @@
         <div class="row custom-form-group">
             <div class="row col-lg">
                 <div class="col-lg-auto lg-pb-3">
-                    <label style="margin-top:5px;">Como você classificaria a carga de trabalho?*</label>
+                    <label for="workload" style="margin-top:5px;">Como você classificaria a carga de trabalho?*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="workload" id="workload"
@@ -113,14 +113,14 @@
                     </select>
                 </div>
                 <div class="col-lg-auto">
-                    <label style="margin-top:5px;">Justifique!</label>
+                    <label for="workload_reason" style="margin-top:5px;">Justifique!</label>
                 </div>
             </div>
         </div>
 
         <div class="row custom-form-group">
             <div class="col-lg">
-                    <input class="custom-form-control" type="text" name="workload_reason"
+                    <input class="custom-form-control" type="text" name="workload_reason" id="workload_reason" maxlength="1000"
                         value="{{ old('workload_reason') ?? $selection->selfevaluation->workload_reason ?? ''}}"
                     />
             </div>
@@ -129,8 +129,8 @@
         <div class="row custom-form-group">
             <div class="col-lg">
                     @include('partials.privacy-notice')
-                    <label class="pb-1" >Comentários, reclamações ou sugestões:</label>
-                    <input class="custom-form-control" type="text" name="comments"
+                    <label class="pb-1" for="comments">Comentários, reclamações ou sugestões (máx. 1000 caracteres):</label>
+                    <input class="custom-form-control" type="text" name="comments" id="comments" maxlength="1000"
                         value="{{ old('comments') ?? $selection->selfevaluation->comments ?? ''}}"
                     />
             </div>

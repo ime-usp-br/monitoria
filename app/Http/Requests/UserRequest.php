@@ -27,8 +27,8 @@ class UserRequest extends FormRequest
     {
         $id = $this->route('user');
         $rules = [
-            'name' => 'required',
-            'email' => ['required', 'unique:App\Models\User,email,' . $id],
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:255', 'unique:App\Models\User,email,' . $id],
             'roles' => 'required|array|min:1',
             'roles.*' => 'exists:roles,name',
         ];

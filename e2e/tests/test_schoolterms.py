@@ -115,7 +115,7 @@ def test_cen_schoolterm_003_inicio_depois_do_fim_rejeitado(page_as):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "must be a date before" in body
+    assert "deve conter uma data anterior" in body
     assert db.fetch_one("select id from school_terms where year = %s", (2032,)) is None
 
 
@@ -145,10 +145,10 @@ def test_cen_schoolterm_005_validacoes_do_formulario(page_as):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "year must be a number" in body
-    assert "selected period is invalid" in body
-    assert "selected status is invalid" in body
-    assert "max enrollments must be greater than 0" in body
+    assert "ano deve ser um número" in body
+    assert "período é inválido" in body
+    assert "estado é inválido" in body
+    assert "máximo de inscrições deve ser maior que 0" in body
     assert db.fetch_one("select id from school_terms where year = 2033") is None
     # Encerra o período de criação sem criar registros residuais.
 
@@ -212,7 +212,7 @@ def test_cen_schoolterm_007_edital_nao_pdf_rejeitado(page_as, tmp_path):
         files={"public_notice": arquivo},
     )
     http.goto_response(page, response)
-    assert "public notice must be a file of type: application/pdf" in page.locator("body").inner_text()
+    assert "edital em PDF deve conter um arquivo do tipo: application/pdf" in page.locator("body").inner_text()
     assert db.fetch_one("select id from school_terms where year = 2035") is None
 
 
@@ -244,7 +244,7 @@ def test_cen_schoolterm_008_edital_acima_de_1000kb_rejeitado(page_as, tmp_path):
         files={"public_notice": arquivo},
     )
     http.goto_response(page, response)
-    assert "public notice must not be greater than 1000 kilobytes" in page.locator("body").inner_text()
+    assert "edital em PDF não pode ter mais de 1000 kilobytes" in page.locator("body").inner_text()
     assert db.fetch_one("select id from school_terms where year = 2036") is None
 
 
@@ -303,7 +303,7 @@ def test_cen_schoolterm_014_baixar_edital_com_caminho_valido(page_as, manifest):
         .filter(has_text=str(term["year"]))
     )
     with page.expect_download() as download_info:
-        row.get_by_role("button", name="Download").click()
+        row.get_by_role("button", name="Baixar Edital").click()
     download = download_info.value
     assert download.suggested_filename == "edital_monitoria.pdf"
 

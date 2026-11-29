@@ -17,6 +17,8 @@ x-app-environment: &app-environment
   APP_PROJECT: ${APP_PROJECT:-monitoria}
   DEPLOY_ENV: ${DEPLOY_ENV:?DEPLOY_ENV é obrigatório (dev|homolog|prod)}
   APP_NAME: ${APP_NAME:-Sistema de Monitoria}
+  APP_LOCALE: ${APP_LOCALE:-pt_BR}
+  APP_FALLBACK_LOCALE: ${APP_FALLBACK_LOCALE:-pt_BR}
   APP_ENV: ${APP_ENV:?APP_ENV é obrigatório (local|production)}
   APP_DEBUG: ${APP_DEBUG:?APP_DEBUG é obrigatório (true|false)}
   APP_KEY: ${APP_KEY:?APP_KEY é obrigatório}

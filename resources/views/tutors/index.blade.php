@@ -34,7 +34,7 @@
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseSchoolTermModal"
-                    title="Escolher Semestre" 
+                    title="Escolher Semestre" aria-label="Escolher Semestre" 
                 >
                     Escolher Semestre
                 </a>
@@ -42,7 +42,7 @@
 
             <form method="GET" action="{{ route('tutors.index') }}" class="form-inline justify-content-center mb-3">
                 <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
-                <input class="form-control mr-2" type="search" name="search"
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
                     value="{{ request('search') }}" placeholder="Monitor, disciplina ou turma">
                 <button class="btn btn-outline-dark" type="submit">Buscar</button>
             </form>
@@ -51,28 +51,28 @@
                 <table id="table_id" class="table table-bordered table-striped table-hover" style="font-size:12px;">
                 <thead>
                     <tr>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;"></th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Monitor</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Email</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Curso</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Situação</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Sigla da<br>Disciplina</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Nome da Disciplina</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Voluntário</th>
-                        <th class="text-center" rowspan="2" style="vertical-align: middle;">Auto<br>Avaliação</th>
-                        <th class="text-center" colspan="5">Frequência</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;"></th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Monitor</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Email</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Curso</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Situação</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Sigla da<br>Disciplina</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Nome da Disciplina</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Voluntário</th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Auto<br>Avaliação</th>
+                        <th scope="col" class="text-center" colspan="5">Frequência</th>
                     </tr>
                     <tr class="text-center">
                         @if($schoolterm->period == "1° Semestre")
-                            <th>Mar</th>
-                            <th>Abr</th>
-                            <th>Maio</th>
-                            <th>Jun</th>
+                            <th scope="col">Mar</th>
+                            <th scope="col">Abr</th>
+                            <th scope="col">Maio</th>
+                            <th scope="col">Jun</th>
                         @elseif($schoolterm->period == "2° Semestre")
-                            <th>Ago</th>
-                            <th>Set</th>
-                            <th>Out</th>
-                            <th>Nov</th>
+                            <th scope="col">Ago</th>
+                            <th scope="col">Set</th>
+                            <th scope="col">Out</th>
+                            <th scope="col">Nov</th>
                         @endif
                     </tr>
                     </thead>
@@ -80,11 +80,11 @@
                     @foreach($selections as $selection)
                         <tr class="text-center">
                             <td>
-                                <button  id="btn-revokeModal"
-                                    class="btn btn-outline-danger btn-sm"
+                                <button class="btn btn-outline-danger btn-sm btn-revokeModal"
                                     data-toggle="modal"
                                     data-target="#revokeModal"
-                                    title="{{ $selection->status_enum === \App\Enums\SelectionStatus::Ativo ? 'Desligar Monitor' : 'Somente monitorias Ativo podem ser desligadas' }}"
+                                    data-href="{{ route('tutors.revoke', $selection) }}"
+                                    title="{{ $selection->status_enum === \App\Enums\SelectionStatus::Ativo ? 'Desligar Monitor' : 'Somente monitorias Ativo podem ser desligadas' }}" aria-label="{{ $selection->status_enum === \App\Enums\SelectionStatus::Ativo ? 'Desligar Monitor' : 'Somente monitorias Ativo podem ser desligadas' }}"
                                     href="{{ route('tutors.revoke', $selection) }}"
                                     {{ $selection->status_enum !== \App\Enums\SelectionStatus::Ativo ? 'disabled' : '' }}
                                 >
@@ -108,7 +108,7 @@
                             <td class="text-center" style="white-space: nowrap;">
                                 @if($selection->enrollment->voluntario)
                                     @if($selection->sitatl == "Ativo")
-                                        <form id="revokeForm" method="POST" 
+                                        <form id="revokeForm-{{ $selection->id }}" method="POST" 
                                         enctype="multipart/form-data" action="{{ route('tutors.turnintononvolunteer',$selection) }}"
                                         >
                                             @csrf
@@ -116,7 +116,7 @@
 
                                             <div class="d-inline">
                                                 Sim
-                                                <button class="btn btn-outline-warning btn-sm" title="Remunerar Monitor" type="submit">Mudar</button>
+                                                <button class="btn btn-outline-warning btn-sm" title="Remunerar Monitor" aria-label="Remunerar Monitor" type="submit">Mudar</button>
                                             </div>
                                             
                                         </form>
@@ -125,7 +125,7 @@
                                     @endif
                                 @else
                                     @if($selection->sitatl == "Ativo")
-                                        <form id="revokeForm" method="POST"
+                                        <form id="revokeForm-{{ $selection->id }}" method="POST"
                                         enctype="multipart/form-data" action="{{ route('tutors.turnintovolunteer',$selection) }}"
                                         >
                                             @csrf
@@ -133,7 +133,7 @@
                                                                         
                                             <div class="d-inline">
                                                 Não
-                                                <button class="btn btn-outline-info btn-sm" title="Tornar Monitor Voluntário" type="submit">Mudar</button>
+                                                <button class="btn btn-outline-info btn-sm" title="Tornar Monitor Voluntário" aria-label="Tornar Monitor Voluntário" type="submit">Mudar</button>
                                             </div>
                                         </form>
                                     @else

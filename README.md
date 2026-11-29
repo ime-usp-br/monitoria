@@ -21,6 +21,12 @@ Sobre bolsas, o sistema registra apenas:
 
 Controle financeiro, valores em reais, cotas orçamentárias, folha de pagamento e fonte pagadora **ocorrem fora do sistema**, nos processos e sistemas próprios da USP. O Sistema de Monitoria não gerencia a distribuição financeira das bolsas (`DEC-01`).
 
+A interface é oficialmente **monolíngue em português do Brasil (`pt_BR`)** e segue
+conformidade prática **WCAG 2.1/2.2 Nível AA** nos fluxos principais: navegação
+por teclado, rótulos associados, contraste legível, foco visível, tabelas com
+cabeçalho, modais com `role="dialog"`, mensagens de erro por campo e páginas de
+erro em português (`DEC-22`, `TEC-11`).
+
 <br />
 
 ## Deploy (dev, homologação e produção)
@@ -196,8 +202,15 @@ Instale os pacotes LaTeX para gerar os relatórios
     php artisan monitoria:health --deep
     php artisan monitoria:health --scheduler-only
 
-Valida banco, storage e heartbeat do scheduler; `--deep` também testa a fila.
-O `--scheduler-only` é usado pelo healthcheck do serviço `scheduler`.
+Valida banco, fila, armazenamento, heartbeat do scheduler e `failed_jobs` recentes.
+`--deep` é mantido por compatibilidade (o modo padrão já é completo);
+`--scheduler-only` é usado pelo healthcheck do serviço `scheduler`.
+
+    php artisan monitoria:alerts --dry-run
+
+Alerta `failed_jobs` e agendador inativo (heartbeat > 26h); o scheduler executa
+o comando de hora em hora. Sem `TECH_ALERT_EMAIL`, os alertas ficam no canal
+`alerts`.
 
 ### Comparação de Turmas
 
@@ -335,6 +348,32 @@ script controlado de linha de comando, executado fora do fluxo web, com backup
 prévio e validação. O repositório não expõe esse fluxo pela interface nem por
 rota autenticada.
 
+## Qualidade e CI
+
+A suíte PHPUnit roda em uma stack isolada (`docker-compose.test.yml`) com
+MariaDB efêmero:
+
+```bash
+docker compose -f docker-compose.test.yml run --rm test
+docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+```
+
+- **Larastan/PHPStan nível 5** com `phpstan-baseline.neon`: o legado não bloqueia,
+  mas novos erros de tipo/nulos falham o CI (`DEC-21`).
+- **Factories** de `Activity`, `ClassSchedule`, `Department`, `Enrollment`,
+  `Frequency`, `Instructor`, `Recommendation`, `Requisition`, `SchoolRecord`,
+  `SchoolTerm`, `SchoolClass`, `Selection` e `Student` preenchidas e cobertas por
+  `FactoryFulfillmentTest`.
+- **Fila e agendador reais:** `QueueSchedulerIntegrationTest` usa a conexão
+  `database` com `queue:work --once` e executa `schedule:run` com relógio
+  congelado, verificando fechamento de período e heartbeat.
+- Sem testes tautológicos (`assertTrue(true)`) nem `skip` em fluxos P0;
+  `FictitiousMonitorSeeder` recusa execução em `production`.
+- **Acessibilidade** automatizada em `e2e/tests/test_accessibility.py` e
+  `AccessibilityStaticTest` (idioma, landmarks, IDs, labels, tabelas, modais,
+  ícones e limites/feedback de formulário).
+- **CI:** Larastan antes do PHPUnit e imagem Node fixada por digest (`TEC-06`).
+
 ## Testes E2E (Playwright)
 
 A suíte E2E usa Playwright + pytest em um stack Docker descartável, com banco MariaDB 10.5 dedicado (compatível com o dump de produção), `senhaunica-faker` e Mailpit. A execução oficial é **somente em Chromium** (`DEC-25`).
@@ -346,7 +385,9 @@ E2E_KEEP_STACK=1 ./scripts/run_e2e.sh -k schoolterms
 ```
 
 - Documentação: `docs/E2E_TESTS_DOCUMENTATION.md`.
-- Matriz dos 244 cenários: `e2e/coverage.yaml`.
+- Matriz dos 253 cenários: `e2e/coverage.yaml`.
+- Acessibilidade: `e2e/tests/test_accessibility.py` valida idioma, landmarks,
+  tabelas com `thead`/`scope`, modais e mensagens reais de validação.
 - Fixtures do Replicado: `e2e/fixtures/replicado/`.
 - Em kernels 7.x o ASE do `asedocker` sofre SIGSEGV; por isso o padrão é `E2E_REPLICADO_FAKE=true` (fixtures JSON geradas pelo `e2e:seed`).
 - Artefatos de falha ficam em `e2e/artifacts/`.

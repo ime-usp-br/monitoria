@@ -91,12 +91,12 @@ def test_cen_schoolclass_004_validacoes_do_formulario(page_as, manifest):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "coddis field is required" in body
-    assert "nomdis field is required" in body
-    assert "tiptur field is required" in body
-    assert "codtur must be a number" in body
-    assert "instrutores.0.codpes must be a number" in body
-    assert "selected horarios.0.diasmnocp is invalid" in body
+    assert "código da disciplina é obrigatório" in body
+    assert "nome da disciplina é obrigatório" in body
+    assert "tipo da turma é obrigatório" in body
+    assert "código da turma deve ser um número" in body
+    assert "instrutores.0.codpes deve ser um número" in body
+    assert "horarios.0.diasmnocp é inválido" in body
 
 
 @pytest.mark.p0
@@ -150,7 +150,7 @@ def test_cen_schoolclass_006_update_omite_campos_imutaveis(page_as, manifest, te
 
 @pytest.mark.p0
 def test_cen_schoolclass_007_destroy_exclui_turma_e_pivos(page_as, manifest, temp):
-    class_id = state.add_class(manifest, temp, coddis="MAC0995", codtur="20990007")
+    class_id = state.add_class(manifest, temp, coddis="MAC0995", codtur="20990007", requisition=False)
     page = page_as("admin")
     page.goto(BASE_URL)
     response = http.submit(page, "DELETE", f"/schoolclasses/{class_id}")

@@ -91,9 +91,9 @@ def test_cen_user_004_validacao_do_user_request(page_as, temp):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "name field is required" in body
-    assert "email has already been taken" in body
-    assert "roles field is required" in body
+    assert "nome é obrigatório" in body
+    assert "e-mail já está em uso" in body
+    assert "perfis é obrigatório" in body
 
 
 @pytest.mark.p0

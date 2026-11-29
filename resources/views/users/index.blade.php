@@ -19,21 +19,23 @@
             @include('users.modals.search')
 
             <form method="GET" action="{{ route('users.index') }}" class="form-inline justify-content-center mb-3">
-                <input class="form-control mr-2" type="search" name="search"
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
                     value="{{ request('search') }}" placeholder="Nome, e-mail ou N.º USP">
                 <button class="btn btn-outline-dark" type="submit">Buscar</button>
             </form>
 
             @if (count($usuarios) > 0)
-                <table class="table table-bordered table-striped table-hover">
+                <table aria-label="Tabela: Usuários" class="table table-bordered table-striped table-hover">
+                    <thead>
                     <tr>
-                        <th>Nome</th>
-                        <th>Número USP</th>
-                        <th>E-mail</th>
-                        <th>Perfil</th>
-                        <th></th>
+                        <th scope="col">Nome</th>
+                        <th scope="col">Número USP</th>
+                        <th scope="col">E-mail</th>
+                        <th scope="col">Perfil</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
 
+                        </thead>
                     @foreach($usuarios as $usuario)
                         <tr>
                             <td>{{ $usuario->name }}</td>
@@ -43,7 +45,7 @@
                             <td class="text-center">
                                 <a class="text-dark text-decoration-none"
                                     data-toggle="tooltip" data-placement="top"
-                                    title="Editar"
+                                    title="Editar" aria-label="Editar"
                                     href="{{ route('users.edit', $usuario) }}"
                                 >
                                     <i class="fas fa-edit"></i>

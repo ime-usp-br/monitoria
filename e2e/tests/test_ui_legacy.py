@@ -3,6 +3,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from support import state
 from support.manifest import BASE_URL
 
 
@@ -158,16 +159,21 @@ def test_ui_legacy_datatable_inicializa_com_botoes_de_exportacao(page_as):
 
 
 @pytest.mark.p1
-def test_ui_legacy_modal_remocao_define_action_do_form(page_as, manifest):
+def test_ui_legacy_modal_remocao_define_action_do_form(page_as, manifest, temp):
+    class_id = state.add_class(
+        manifest, temp, coddis="MAC0997", codtur="20990003", instructor_codpes=(), requisition=False
+    )
     page = page_as("admin")
     page.goto(
-        f"{BASE_URL}/schoolclasses?periodoId={manifest['terms']['open']['id']}",
+        f"{BASE_URL}/schoolclasses?periodoId={manifest['terms']['open']['id']}&search=20990003",
         wait_until="domcontentloaded",
     )
 
-    _open_modal(page, 'a[data-target="#removalModal"]', "#removalModal")
+    trigger = f'a[data-target="#deleteSchoolClassModal{class_id}"]'
+    modal = f"#deleteSchoolClassModal{class_id}"
+    _open_modal(page, trigger, modal)
 
-    form = page.locator("#removalModal .modal-footer form")
+    form = page.locator(f"{modal} .modal-footer form")
     action = form.get_attribute("action")
     assert action is not None and re.search(r"/schoolclasses/\d+$", action), f"action={action!r}"
     method = form.locator("input[name='_method']").get_attribute("value")
@@ -179,7 +185,7 @@ def test_ui_legacy_modal_revogacao_define_action_do_form(page_as):
     page = page_as("admin")
     page.goto(f"{BASE_URL}/tutors", wait_until="domcontentloaded")
 
-    _open_modal(page, "#btn-revokeModal", "#revokeModal")
+    _open_modal(page, ".btn-revokeModal:not([disabled])", "#revokeModal")
 
     form = page.locator("#revokeModal #revokeForm")
     action = form.get_attribute("action")

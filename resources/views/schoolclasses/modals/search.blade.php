@@ -1,8 +1,8 @@
-<div class="modal fade" id="schoolclassesSearchModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="schoolclassesSearchModal" role="dialog" aria-modal="true" aria-labelledby="schoolclassesSearchModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Buscar Turma</h4>
+                <h4 class="modal-title" id="schoolclassesSearchModalLabel">Buscar Turma</h4>
             </div>
             <form id="searchForm" action="{{ route('schoolclasses.search') }}" method="get">
                 <div class="modal-body">

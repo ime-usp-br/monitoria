@@ -1,8 +1,8 @@
-<div class="modal fade" id="makeReportModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="makeReportModal" role="dialog" aria-modal="true" aria-labelledby="makeReportModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Gerar Relatório</h4>
+                <h4 class="modal-title" id="makeReportModalLabel">Gerar Relatório</h4>
             </div>
             <form id="makeReportForm" action="{{ route('reports.make') }}" method="POST"
             enctype="multipart/form-data"

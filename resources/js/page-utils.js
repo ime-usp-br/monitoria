@@ -3,17 +3,49 @@ const $ = window.jQuery;
 $(function () {
     $('#menulateral').menu();
 
+    // Trava de duplo envio (DEC-22): bloqueia o segundo submit do mesmo formulário.
+    $(document).on('submit', 'form', function (event) {
+        const $form = $(this);
+
+        if ($form.data('submitting')) {
+            event.preventDefault();
+            return false;
+        }
+
+        $form.data('submitting', true).attr('aria-busy', 'true');
+        $form.find('button[type="submit"]').prop('disabled', true).attr('aria-disabled', 'true');
+    });
+
+    // Aviso de saída de formulário modificado (DEC-22).
+    $(document).on('input change', 'form textarea, form input[type="text"], form input[type="email"], form input[type="file"], form select', function () {
+        $(this).closest('form').data('dirty', true);
+    });
+
+    window.addEventListener('beforeunload', function (event) {
+        const dirty = $('form').filter(function () {
+            return $(this).data('dirty') && !$(this).data('submitting');
+        });
+
+        if (dirty.length > 0) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    });
+
     $('#btn-dispatchEmails').on('click', function () {
-        if ($('#btn-dispatchEmails').val() == 1) {
-            $('input:checkbox').prop('checked', false);
-            $('#btn-dispatchEmails').val(0);
-            $('#btn-dispatchEmails').text(' Marcar Todos');
-            $('#btn-dispatchEmails').prepend("<i class='icon-check'></i>");
+        const $button = $(this);
+        const $form = $button.closest('form');
+        // "Marcar Todos" restrito ao formulário atual (DEC-22/TEC-11).
+        const $checkboxes = $form.length ? $form.find('input[type="checkbox"]') : $('input[type="checkbox"]');
+
+        if ($button.val() == 1) {
+            $checkboxes.prop('checked', false);
+            $button.val(0).text(' Marcar Todos');
+            $button.prepend("<i class='icon-check'></i>");
         } else {
-            $('input:checkbox').prop('checked', true);
-            $('#btn-dispatchEmails').val(1);
-            $('#btn-dispatchEmails').text(' Desmarcar Todos');
-            $('#btn-dispatchEmails').prepend("<i class='icon-check-empty'></i>");
+            $checkboxes.prop('checked', true);
+            $button.val(1).text(' Desmarcar Todos');
+            $button.prepend("<i class='icon-check-empty'></i>");
         }
     });
 
@@ -41,11 +73,22 @@ $(function () {
         },
         paging: false,
         order: [],
+        language: {
+            search: 'Buscar:',
+            searchPlaceholder: 'Buscar na tabela',
+            emptyTable: 'Nenhum registro encontrado',
+            zeroRecords: 'Nenhum registro encontrado',
+            info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
+            infoEmpty: 'Nenhum registro',
+        },
     });
 
     initMailTemplateFrequency();
     initOldDbProgress();
     initSchoolClassesProgress();
+
+    $('#tabela-inscritos').attr('aria-label', 'Tabela de inscritos');
+    $('#tabela-inscritos_filter input').attr('aria-label', 'Buscar na tabela de inscritos');
 
     $(document).on('click', '[data-remove-recommendation]', function (event) {
         event.preventDefault();
@@ -92,30 +135,30 @@ function initMailTemplateFrequency() {
         if (value == 'Única') {
             $dateDiv.append(
                 '<div class="col-12 text-left"><label for="sending_date">Data*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" autocomplete="off"></div>'
+                '<div class="col-12"><input class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" id="sending_date" autocomplete="off"></div>'
             );
             $('.custom-datepicker').datepicker({ showOn: 'both', buttonText: '<i class="far fa-calendar"></i>' });
         } else if (value == 'Mensal') {
             $dateDiv.append(
                 '<div class="col-12 text-left"><label for="sending_date">Dia*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" name="sending_date"></div>'
+                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" name="sending_date" id="sending_date"></div>'
             );
         } else if (value == 'Inicio do período de avaliação') {
             $dateDiv.append(
                 '<div class="col-12 text-left"><label for="sending_date">Dias após o inicio do período*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" value="0"></div>'
+                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="0"></div>'
             );
         } else if (value == 'Final do período de avaliação') {
             $dateDiv.append(
                 '<div class="col-12 text-left"><label for="sending_date">Dias antes do final do período*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" value="0"></div>'
+                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="0"></div>'
             );
         }
 
         if (value != 'Manual') {
             $hourDiv.append(
                 '<div class="col-12 text-left"><label for="sending_hour">Hora*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control" style="max-width:100px" name="sending_hour" type="time"></div>'
+                '<div class="col-12"><input class="custom-form-control" style="max-width:100px" name="sending_hour" id="sending_hour" type="time"></div>'
             );
         }
     });
@@ -130,6 +173,10 @@ function initOldDbProgress() {
         $.ajax({
             url: window.location.origin + '/monitor/getImportOldDBJob',
             dataType: 'json',
+            timeout: 10000,
+            error: function () {
+                showPollingError();
+            },
             success: function (json) {
                 if ('progress' in json) {
                     if (!json.data && !json.failed) {
@@ -183,6 +230,10 @@ function initSchoolClassesProgress() {
         $.ajax({
             url: window.location.origin + '/monitor/getimportschoolclassesjob',
             dataType: 'json',
+            timeout: 10000,
+            error: function () {
+                showPollingError();
+            },
             success: function (json) {
                 if ('progress' in json) {
                     if (document.getElementById('progressbar')) {
@@ -211,4 +262,22 @@ function initSchoolClassesProgress() {
     };
 
     setTimeout(progress, 50);
+}
+
+function showPollingError() {
+    if (document.getElementById('ajax-error-message')) {
+        return;
+    }
+
+    const $container = $('#progressbar-div');
+
+    if (!$container.length) {
+        return;
+    }
+
+    $container.append(
+        "<p id='ajax-error-message' class='alert alert-danger' role='alert'>" +
+        'Não foi possível consultar o andamento da importação. ' +
+        'Verifique sua conexão e recarregue a página.</p>'
+    );
 }

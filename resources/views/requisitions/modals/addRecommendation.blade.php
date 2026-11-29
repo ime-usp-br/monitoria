@@ -1,8 +1,8 @@
-<div class="modal fade" id="addRecommendationModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="addRecommendationModal" role="dialog" aria-modal="true" aria-labelledby="addRecommendationModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header justify-content-center">
-                <h4 class="modal-title">Adicionar aluno</h4>
+                <h4 class="modal-title" id="addRecommendationModalLabel">Adicionar aluno</h4>
             </div>
             <div class="modal-body">
                 <div class="row custom-form-group align-items-center">

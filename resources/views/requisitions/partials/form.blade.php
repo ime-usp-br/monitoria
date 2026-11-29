@@ -60,7 +60,7 @@
         <div class="row custom-form-group">
             <div class="row col-lg lg-pb-3">
                 <div class="col-lg-auto pr-0">
-                    <label style="margin-top:5px;">Número de monitores solicitados:*</label>
+                    <label for="requested_number" style="margin-top:5px;">Número de monitores solicitados:*</label>
                 </div>
                 <div class="col-lg-auto">
                     <input class="custom-form-control" style="max-width:70px;"  type="number" name="requested_number" id="requested_number"
@@ -70,16 +70,16 @@
             </div>
             <div class="row col-lg">
                 <div class="col-lg-auto pr-0">
-                    <label style="margin-top:5px;">Atividade(s) que pretende atribuir ao(s) monitor(es):*</label>
+                    <span class="font-weight-bold">Atividade(s) que pretende atribuir ao(s) monitor(es):*</span>
                 </div>
                 <div class="col-lg-auto">
                     @foreach(['Atendimento a alunos',
                             'Correção de listas de exercícios',
                             'Fiscalização de provas'] as $activity)
                         <div>
-                            <input class="checkbox" type="checkbox" name="activities[]"
-                            value="{{$activity}}" {{ $turma->requisition ? ($turma->requisition->hasActivity($activity) ? 'checked':'') : ''}}/>
-                            <a>{{$activity}}</a>
+                            <input class="checkbox" type="checkbox" name="activities[]" id="activity-{{ Str::slug($activity) }}"
+                            value="{{ $activity }}" {{ $turma->requisition ? ($turma->requisition->hasActivity($activity) ? 'checked':'') : ''}}/>
+                            <label for="activity-{{ Str::slug($activity) }}">{{ $activity }}</label>
                         </div>
                     @endforeach
                 </div>
@@ -89,7 +89,7 @@
         <div class="row custom-form-group">
             <div class="row col-lg lg-pb-3">
                 <div class="col-lg-auto pr-0">
-                    <label style="margin-top:5px;">De acordo com a sua avaliação, o<br> trabalho do monitor nesta disciplina é:*</label>
+                    <label for="priority" style="margin-top:5px;">De acordo com a sua avaliação, o<br> trabalho do monitor nesta disciplina é:*</label>
                 </div>
                 <div class="col-lg-auto">
                     <select id="priority" name="priority" class="custom-form-control">
@@ -104,14 +104,14 @@
             </div>
             <div class="row col-lg">
                 <div class="col-lg-auto pr-0">
-                    <label style="margin-top:5px;">Realizou outros pedidos de bolsa para monitoria além deste?<br> Em caso afirmativo, informe quais:*</label>
+                    <span class="font-weight-bold">Realizou outros pedidos de bolsa para monitoria além deste?<br> Em caso afirmativo, informe quais:*</span>
                 </div>
                 <div class="col-lg-auto">
                     @foreach(App\Models\Scholarship::all() as $scholarship)
                         <div>
-                            <input class="checkbox" type="checkbox" name="scholarships[]"
-                            value={{ $scholarship->id }} {{ $turma->requisition ? ($turma->requisition->others_scholarships()->where("id",$scholarship->id)->exists() ? 'checked' : '') : '' }}/>
-                            <a>{{ $scholarship->name }}</a>
+                            <input class="checkbox" type="checkbox" name="scholarships[]" id="scholarship-{{ $scholarship->id }}"
+                            value="{{ $scholarship->id }}" {{ $turma->requisition ? ($turma->requisition->others_scholarships()->where("id",$scholarship->id)->exists() ? 'checked' : '') : '' }}/>
+                            <label for="scholarship-{{ $scholarship->id }}">{{ $scholarship->name }}</label>
                         </div>
                     @endforeach
                 </div>
@@ -136,7 +136,7 @@
                                     style="padding-left:0px"
                                     id="btn-remove-indicacao-{{ $indicacao->id }}"
                                     data-remove-recommendation="{{ $indicacao->id }}"
-                                    title="Remover"
+                                    title="Remover" aria-label="Remover"
                                 >
                                     <i class="fas fa-trash-alt"></i>
                                 </a>
@@ -150,7 +150,7 @@
                     <input id="count-new-recommendation" value=0 type="hidden" disabled>
                     <a class="btn btn-link btn-sm text-dark text-decoration-none" id="btn-addRecommendation" 
                         data-toggle="modal" data-target="#addRecommendationModal"
-                        title="Adicionar aluno">
+                        title="Adicionar aluno" aria-label="Adicionar aluno">
                         <i class="fas fa-plus-circle"></i>
                     </a>
 

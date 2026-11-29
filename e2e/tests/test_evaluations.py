@@ -222,8 +222,8 @@ def test_cen_selfeval_012_validacao_do_store(page_as, manifest):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "selection id must be an integer" in body
-    assert "student amount must be an integer" in body
+    assert "monitoria deve ser um número inteiro" in body
+    assert "quantidade de alunos deve ser um número inteiro" in body
 
 
 @pytest.mark.p1
@@ -395,8 +395,8 @@ def test_cen_inseval_008_validacao_do_store(page_as, manifest):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "selected ease of contact is invalid" in body
-    assert "comments must not be greater than 65536 characters" in body
+    assert "facilidade de contato é inválido" in body
+    assert "comentários não pode ter mais de 1000 caracteres" in body
 
 
 @pytest.mark.p1

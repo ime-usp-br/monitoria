@@ -10,6 +10,7 @@ use App\Http\Requests\UserRequest;
 use App\Http\Requests\UserSearchRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Session;
 
 class UserController extends Controller
 {
@@ -109,6 +110,7 @@ class UserController extends Controller
         User::withoutAutomaticRoleSync(function () use ($usuario, $validated, $roles, $before) {
             DB::transaction(function () use ($usuario, $validated, $roles, $before) {
                 $usuario->roles()->detach();
+                $usuario->unsetRelation('roles');
                 $usuario->assignRole($roles);
                 $usuario->update($validated);
 
@@ -121,6 +123,7 @@ class UserController extends Controller
             });
         });
 
+        Session::flash('alert-success', 'Usuário atualizado com sucesso.');
         return redirect('/users');
     }
 

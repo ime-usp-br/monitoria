@@ -258,7 +258,8 @@ class InstructorEvaluationController extends Controller
         $validated = $request->validated();
 
         $instructorevaluation->update($validated);
-        
+
+        Session::flash('alert-success', 'Avaliação atualizada com sucesso.');
         return redirect(route("instructorevaluations.instructorIndex"));
     }
 

@@ -19,7 +19,7 @@
                         class="btn btn-outline-primary"
                         data-toggle="modal"
                         data-target="#chooseSchoolTermModal"
-                        title="Escolher Semestre" 
+                        title="Escolher Semestre" aria-label="Escolher Semestre" 
                     >
                         Escolher Semestre
                     </a>
@@ -30,28 +30,30 @@
                 @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))
                     <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
                 @endif
-                <input class="form-control mr-2" type="search" name="search"
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
                     value="{{ request('search') }}" placeholder="Monitor, disciplina ou turma">
                 <button class="btn btn-outline-dark" type="submit">Buscar</button>
             </form>
 
             @if (count($selections) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Atestado de Monitoria" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr>
                         @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))
-                            <th class="text-center" style="vertical-align: middle;">Monitor(a)</th>
-                            <th class="text-center" style="vertical-align: middle;">N° USP do<br>Monitor(a)</th>
+                            <th scope="col" class="text-center" style="vertical-align: middle;">Monitor(a)</th>
+                            <th scope="col" class="text-center" style="vertical-align: middle;">N° USP do<br>Monitor(a)</th>
                         @endif
-                        <th class="text-center" style="vertical-align: middle;">Sigla da Disciplina</th>
-                        <th class="text-center" style="vertical-align: middle;">Nome da Disciplina</th>
-                        <th class="text-center" style="vertical-align: middle;">Professor(a)</th>
+                        <th scope="col" class="text-center" style="vertical-align: middle;">Sigla da Disciplina</th>
+                        <th scope="col" class="text-center" style="vertical-align: middle;">Nome da Disciplina</th>
+                        <th scope="col" class="text-center" style="vertical-align: middle;">Professor(a)</th>
                         @if(!Auth::user()->hasRole(["Secretaria", "Administrador"]))
-                            <th class="text-center" style="vertical-align: middle;">Semestre</th>
+                            <th scope="col" class="text-center" style="vertical-align: middle;">Semestre</th>
                         @endif
-                        <th class="text-center" style="vertical-align: middle;">Observações</th>
-                        <th class="text-center" style="vertical-align: middle;">Protocolo</th>
-                        <th></th>
+                        <th scope="col" class="text-center" style="vertical-align: middle;">Observações</th>
+                        <th scope="col" class="text-center" style="vertical-align: middle;">Protocolo</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
+                        </thead>
                     @foreach($selections as $selection)
                         <tr class="text-center">
                             @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))

@@ -154,10 +154,10 @@ def test_cen_enrollment_010_validacao_do_formulario(page_as, manifest):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "school class id must be a number" in body
-    assert "preferencia horario field is required" in body
-    assert "observacoes must not be greater than 65500 characters" in body
-    assert "selected scholarships.0 is invalid" in body
+    assert "O campo turma deve ser um número" in body
+    assert "O campo preferência de horário é obrigatório" in body
+    assert "O campo observações não pode ter mais de 65500 caracteres" in body
+    assert "O valor selecionado em bolsas é inválido" in body
 
 
 @pytest.mark.p0
@@ -278,5 +278,5 @@ def test_cen_privacy_showall_membro_so_do_departamento(page_as):
     page = page_as("membro_comissao")
     page.goto(f"{BASE_URL}/enrollments/showAll")
     body = page.locator("body").inner_text()
-    assert mac["nompes"] in body
-    assert mae["nompes"] not in body
+    assert "MAC0101" in body
+    assert "MAE0101" not in body

@@ -18,7 +18,7 @@
             <p class="text-right">
                 <a class="btn btn-outline-primary"
                     data-toggle="tooltip" data-placement="top"
-                    title="Voltar"
+                    title="Voltar" aria-label="Voltar"
                     href="{{ url()->previous() }}"
                 >
                     <i class="fas fa-arrow-left"></i>
@@ -27,17 +27,19 @@
             </p>
 
             @if ( !is_null($turma->requisition) && count($turma->requisition->selections) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr>
-                        <th>N.° USP</th>
-                        <th>Nome do aluno</th>
-                        <th>Atividades atribuidas</th>
-                        <th>Voluntário</th>
-                        <th>Observações</th>
-                        <th>Aluno indicado</th>
-                        <th>Registros de frequência</th>
+                        <th scope="col">N.° USP</th>
+                        <th scope="col">Nome do aluno</th>
+                        <th scope="col">Atividades atribuídas</th>
+                        <th scope="col">Voluntário</th>
+                        <th scope="col">Observações</th>
+                        <th scope="col">Aluno indicado</th>
+                        <th scope="col">Registros de frequência</th>
                     </tr>
 
+                        </thead>
                     @foreach($turma->requisition->selections as $eleicao)
                         <tr style="font-size:12px;">
                             <td class="text-center">{{ $eleicao->student->codpes }}</td>

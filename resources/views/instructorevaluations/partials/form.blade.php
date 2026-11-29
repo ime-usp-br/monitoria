@@ -68,7 +68,7 @@
         <div class="row custom-form-group">
             <div class="row col-lg">
                 <div class="col-lg-auto lg-pb-3">
-                    <label style="margin-top:5px;">Facilidade de contato:*</label>
+                    <label for="ease_of_contact" style="margin-top:5px;">Facilidade de contato:*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="ease_of_contact" id="ease_of_contact"
@@ -82,7 +82,7 @@
             </div>
             <div class="row col-lg">
                 <div class="col-lg-auto lg-pb-3">
-                    <label style="margin-top:5px;">Eficiência:*</label>
+                    <label for="efficiency" style="margin-top:5px;">Eficiência:*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="efficiency" id="efficiency"
@@ -96,7 +96,7 @@
             </div>
             <div class="row col-lg">
                 <div class="col-lg-auto lg-pb-3">
-                    <label style="margin-top:5px;">Confiabilidade:*</label>
+                    <label for="reliability" style="margin-top:5px;">Confiabilidade:*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="reliability" id="reliability"
@@ -110,7 +110,7 @@
             </div>
             <div class="row col-lg">
                 <div class="col-lg-auto lg-pb-3">
-                    <label style="margin-top:5px;">Geral:*</label>
+                    <label for="overall" style="margin-top:5px;">Geral:*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="overall" id="overall"
@@ -127,8 +127,8 @@
         <div class="row custom-form-group">
             <div class="col-lg">
                     @include('partials.privacy-notice')
-                    <label class="pb-1" >Comentários:</label>
-                    <input class="custom-form-control" type="text" name="comments"
+                    <label class="pb-1" for="comments">Comentários (máx. 1000 caracteres):</label>
+                    <input class="custom-form-control" type="text" name="comments" id="comments" maxlength="1000"
                         value="{{ old('comments') ?? $selection->instructorevaluation->comments ?? ''}}"
                     />
             </div>

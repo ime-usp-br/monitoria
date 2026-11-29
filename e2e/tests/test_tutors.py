@@ -5,7 +5,7 @@ from support import clock, db, http, state
 from support.manifest import BASE_URL
 
 
-def _selection_fixture(manifest, temp, *, student="160004", coddis="MAC0970", codtur="20990050", voluntario=0):
+def _selection_fixture(manifest, temp, *, student="160004", coddis="MAC0970", codtur=None, voluntario=0):
     class_id = state.add_class(
         manifest, temp, coddis=coddis, codtur=codtur, department_id=manifest["departments"]["MAC"]
     )
@@ -20,7 +20,13 @@ def _selection_fixture(manifest, temp, *, student="160004", coddis="MAC0970", co
         enrollment_id=enrollment_id,
         requisition_id=requisition_id,
     )
+
+    temp.append(("delete from frequencies where school_class_id=%s", (class_id,)))
+    temp.append(("delete from selections where school_class_id=%s", (class_id,)))
+    temp.append(("delete from requisitions where school_class_id=%s", (class_id,)))
+
     return class_id, enrollment_id, selection_id
+
 
 
 @pytest.mark.p0

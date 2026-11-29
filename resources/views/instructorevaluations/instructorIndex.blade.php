@@ -10,16 +10,18 @@
             <h1 class='text-center mb-5'>Avaliações dos Monitores</h1>
 
             @if (count($selections) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Avaliações dos Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
     
+                    <thead>
                     <tr>
-                        <th>Código da Disciplina</th>
-                        <th>Nome da Disciplina</th>
-                        <th>Monitor</th>
-                        <th>Data</th>
-                        <th>Status</th>
-                        <th></th>
+                        <th scope="col">Código da Disciplina</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">Monitor</th>
+                        <th scope="col">Data</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
+                        </thead>
                     @foreach($selections as $selection)
                         <tr class="text-center">
                             <td>{{ $selection->schoolclass->coddis }}</td>
@@ -46,7 +48,7 @@
                                 @else
                                     @if(!$selection->instructorevaluation)
                                         @if($selection->sitatl == "Concluido")
-                                            Monitoria concluida sem relatório de Atividades
+                                            Monitoria concluída sem relatório de Atividades
                                         @elseif($selection->sitatl == "Ativo")
                                             Período de avaliação de {{ $selection->schoolclass->schoolterm->start_date_evaluations." à ".$selection->schoolclass->schoolterm->end_date_evaluations}}
                                         @endif

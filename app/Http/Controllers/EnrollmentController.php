@@ -149,6 +149,8 @@ class EnrollmentController extends Controller
             }
         });
 
+        Session::flash('alert-success', 'Inscrição salva com sucesso.');
+        
 
         return redirect('/enrollments');
     }
@@ -276,6 +278,7 @@ class EnrollmentController extends Controller
             }
         });
 
+        Session::flash('alert-success', 'Inscrição atualizada com sucesso.');
         return redirect('/enrollments');
     }
 
@@ -323,6 +326,7 @@ class EnrollmentController extends Controller
                     $query->where("id", $enrollment->student->id);})->delete();
         });
 
+        Session::flash('alert-success', 'Inscrição removida com sucesso.');
         return redirect('/enrollments');
     }
 
@@ -372,7 +376,13 @@ class EnrollmentController extends Controller
             ->with([
                 'schoolrecords' => fn ($query) => $query->where('schoolterm_id', $schoolterm->id),
                 'enrollments' => fn ($query) => $query
-                    ->whereHas('schoolclass', fn ($query) => $query->whereBelongsTo($schoolterm))
+                    ->whereHas('schoolclass', function ($query) use ($schoolterm, $departmentId) {
+                        $query->whereBelongsTo($schoolterm);
+
+                        if ($departmentId !== null) {
+                            $query->where('department_id', $departmentId);
+                        }
+                    })
                     ->with(['schoolclass', 'others_scholarships']),
             ])
             ->when($search, function ($query) use ($search) {

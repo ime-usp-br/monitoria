@@ -20,20 +20,22 @@
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseSchoolTermModal"
-                    title="Escolher Semestre" 
+                    title="Escolher Semestre" aria-label="Escolher Semestre" 
                 >
                     Escolher Semestre
                 </a>
             </p>
             @if (count($ies) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Avaliações dos Docentes" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr>
-                        <th>Professor Responsável</th>
-                        <th>Monitor</th>
-                        <th>Código<br> da<br> Disciplina</th>
-                        <th>Nome da Disciplina</th>
-                        <th></th>
+                        <th scope="col">Professor Responsável</th>
+                        <th scope="col">Monitor</th>
+                        <th scope="col">Código<br> da<br> Disciplina</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
+                        </thead>
                     @foreach($ies as $ie)
                         <tr style="font-size:12px;">
                             <td>{{ $ie->selection->requisition->instructor->nome_exibicao }}</td>

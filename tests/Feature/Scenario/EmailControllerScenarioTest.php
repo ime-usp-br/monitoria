@@ -83,7 +83,7 @@ class EmailControllerScenarioTest extends ScenarioTestCase
         $this->from('/emails/attendanceRecords')->actingAs($env['secretaria'])
             ->get('/emails/attendanceRecords?month=8')
             ->assertRedirect('/emails/attendanceRecords');
-        $this->assertSessionHasWarningContaining('Mês invalido');
+        $this->assertSessionHasWarningContaining('Mês inválido');
     }
 
     public function test_cen_email_005_index_attendance_records_deriva_mes_do_atual_quando_nao_informado()

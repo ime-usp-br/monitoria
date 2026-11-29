@@ -18,7 +18,7 @@
             <p class="text-right">
                 <a class="btn btn-outline-primary"
                     data-toggle="tooltip" data-placement="top"
-                    title="Voltar"
+                    title="Voltar" aria-label="Voltar"
                     href="{{ url()->previous() }}"
                 >
                     <i class="fas fa-arrow-left"></i>
@@ -27,19 +27,21 @@
             </p>
 
             @if (count($turma->enrollments) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Alunos Inscritos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr class="text-center">
-                        <th>N.° USP</th>
-                        <th>Nome do Aluno</th>
-                        <th>Histórico Escolar</th>
-                        <th>Disponibilidade para trabalhar de dia</th>
-                        <th>Disponibilidade para trabalhar de noite</th>
-                        <th>Preferência de trabalhar no período</th>
-                        <th>Voluntário</th>
-                        <th>Observações</th>
-                        <th>Aluno indicado</th>
+                        <th scope="col">N.° USP</th>
+                        <th scope="col">Nome do Aluno</th>
+                        <th scope="col">Histórico Escolar</th>
+                        <th scope="col">Disponibilidade para trabalhar de dia</th>
+                        <th scope="col">Disponibilidade para trabalhar de noite</th>
+                        <th scope="col">Preferência de trabalhar no período</th>
+                        <th scope="col">Voluntário</th>
+                        <th scope="col">Observações</th>
+                        <th scope="col">Aluno indicado</th>
                     </tr>
 
+                        </thead>
                     @foreach($turma->enrollments as $inscricao)
                         <tr>
                             <td class="text-center">{{ $inscricao->student->codpes }}</td>
@@ -51,7 +53,7 @@
                                         <input type='hidden' name='schoolrecord_id' value="{{ $inscricao->student->schoolrecords()->whereBelongsTo($inscricao->schoolclass->schoolterm)->first()->id }}">
                                         <button class="btn btn-link"
                                             data-toggle="tooltip" data-placement="top"
-                                            title="Download"
+                                            title="Download" aria-label="Download"
                                         >
                                             Download
                                         </button>

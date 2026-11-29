@@ -18,7 +18,7 @@
 
             <p class="alert alert-info rounded-0">
                 <b>Atenção:</b>
-                Lembre-se que o monitor só poderar cadastrar a auto avaliação de {{ $schoolterm->start_date_evaluations }} à {{ $schoolterm->end_date_evaluations }}.
+                Lembre-se que o monitor só poderá cadastrar a auto avaliação de {{ $schoolterm->start_date_evaluations }} à {{ $schoolterm->end_date_evaluations }}.
             </p>
             
             <p class="text-right">
@@ -32,20 +32,22 @@
                 </button>
             </p>
             @if (count($selections) > 0)
-                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table aria-label="Tabela: Informar sobre Auto Avaliações" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <thead>
                     <tr>
-                        <th></th>
-                        <th>Monitor</th>
-                        <th>Código da Disciplina</th>
-                        <th>Código da Turma</th>
-                        <th>Nome da Disciplina</th>
-                        <th>Prof(a) Solicitante</th>
+                        <th scope="col"><span class="sr-only">Ações</span></th>
+                        <th scope="col">Monitor</th>
+                        <th scope="col">Código da Disciplina</th>
+                        <th scope="col">Código da Turma</th>
+                        <th scope="col">Nome da Disciplina</th>
+                        <th scope="col">Prof(a) Solicitante</th>
                     </tr>
 
+                        </thead>
                     @foreach($selections as $selection)
                         <tr style="font-size:12px;">
                             <td>
-                                <input id="selections_id" class="checkbox" type="checkbox" name="selections_id[]" value="{{ $selection->id }}">
+                                <input class="checkbox" type="checkbox" name="selections_id[]" value="{{ $selection->id }}">
                             </td>
                             <td style="white-space: nowrap;">
                                 {{ $selection->student->nome_exibicao }}

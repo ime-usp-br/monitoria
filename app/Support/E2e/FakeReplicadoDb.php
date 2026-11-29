@@ -183,7 +183,7 @@ class FakeReplicadoDb
             });
 
             if (strpos($q, 'VP.DTAINIVIN') !== false) {
-                return array_map(fn ($v) => ['tipvin' => $v['tipvin']], $rows);
+                return $rows;
             }
 
             return $rows;

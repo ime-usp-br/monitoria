@@ -105,10 +105,10 @@ def test_cen_mailtemplate_004_validacao_de_campos(page_as):
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
-    assert "name field is required" in body
-    assert "subject must not be greater than 256 characters" in body
-    assert "body must not be greater than 8192 characters" in body
-    assert "sending date field is required unless sending frequency is in Manual" in body
+    assert "nome é obrigatório" in body
+    assert "assunto não pode ter mais de 256 caracteres" in body
+    assert "corpo não pode ter mais de 8192 caracteres" in body
+    assert "data de envio é obrigatório" in body
 
 
 @pytest.mark.p1

@@ -1,8 +1,8 @@
-<div class="modal fade" id="addClassScheduleModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="addClassScheduleModal" role="dialog" aria-modal="true" aria-labelledby="addClassScheduleModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Adicionar horário</h4>
+                <h4 class="modal-title" id="addClassScheduleModalLabel">Adicionar horário</h4>
             </div>
             <div class="modal-body">
                 <div class="row custom-form-group align-items-center">

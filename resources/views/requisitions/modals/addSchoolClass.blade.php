@@ -1,8 +1,8 @@
-<div class="modal fade" id="addSchoolClassModal">
-   <div class="modal-dialog">
+<div class="modal fade" id="addSchoolClassModal" role="dialog" aria-modal="true" aria-labelledby="addSchoolClassModalLabel">
+   <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title">Cadastrar turma</h4>
+                <h4 class="modal-title" id="addSchoolClassModalLabel">Cadastrar turma</h4>
             </div>
             <form id="addSchoolClassesForm" action="{{ route('schoolclasses.create') }}" method="GET"
             enctype="multipart/form-data"

@@ -12,14 +12,16 @@
     </p>
 
     @if (! empty($details))
-        <table cellpadding="6" cellspacing="0" border="0" style="border-collapse: collapse; width: 100%;">
+        <table aria-label="Tabela: Dados" cellpadding="6" cellspacing="0" border="0" style="border-collapse: collapse; width: 100%;">
             @foreach ($details as $key => $value)
+                <thead>
                 <tr>
-                    <th align="left" style="border-bottom: 1px solid #ddd; width: 28%;">{{ $key }}</th>
+                    <th scope="col" align="left" style="border-bottom: 1px solid #ddd; width: 28%;">{{ $key }}</th>
                     <td style="border-bottom: 1px solid #ddd;">{{ is_scalar($value) || $value === null ? $value : json_encode($value) }}</td>
                 </tr>
             @endforeach
-        </table>
+        </thead>
+</table>
     @endif
 
     <p style="margin: 16px 0 0; font-size: 12px; color: #555;">

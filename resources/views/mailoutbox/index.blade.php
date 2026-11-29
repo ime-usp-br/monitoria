@@ -25,18 +25,20 @@
                 <button class="btn btn-outline-warning btn-sm" type="submit">Reenviar apenas falhas</button>
             </form>
 
-            <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+            <table aria-label="Tabela: Caixa de Saída" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <thead>
                 <tr>
-                    <th>#</th>
-                    <th>Mailable</th>
-                    <th>Destinatário</th>
-                    <th>Status</th>
-                    <th>Tentativas</th>
-                    <th>Erro</th>
-                    <th>Enviado em</th>
-                    <th></th>
+                    <th scope="col">#</th>
+                    <th scope="col">Mailable</th>
+                    <th scope="col">Destinatário</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Tentativas</th>
+                    <th scope="col">Erro</th>
+                    <th scope="col">Enviado em</th>
+                    <th scope="col"><span class="sr-only">Ações</span></th>
                 </tr>
                 @forelse ($outbox as $item)
+                    </thead>
                     <tr>
                         <td>{{ $item->id }}</td>
                         <td>{{ class_basename($item->mailable) }}</td>

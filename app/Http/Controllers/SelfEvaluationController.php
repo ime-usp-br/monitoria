@@ -261,7 +261,8 @@ class SelfEvaluationController extends Controller
         $validated = $request->validated();
 
         $selfevaluation->update($validated);
-        
+
+        Session::flash('alert-success', 'Avaliação atualizada com sucesso.');
         return redirect(route("selfevaluations.studentIndex"));
     }
 

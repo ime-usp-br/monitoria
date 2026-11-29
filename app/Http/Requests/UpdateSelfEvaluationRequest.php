@@ -29,7 +29,7 @@ class UpdateSelfEvaluationRequest extends FormRequest
             'secondary_activity'=>'sometimes',
             'workload'=>'required|integer',
             'workload_reason'=>'sometimes',
-            'comments'=>'sometimes',
+            'comments'=>'sometimes|max:'.config('monitoria.forms.comments_max', 1000),
         ];
     }
 }

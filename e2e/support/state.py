@@ -156,11 +156,12 @@ def add_selection(
 
 
 def add_frequency(temp, *, student_id: int, class_id: int, month: int, registered: bool = False) -> int:
+    school_term_id = db.scalar("select school_term_id from school_classes where id=%s", (class_id,))
     frequency_id = db.insert(
         "insert into frequencies "
-        "(registered, month, student_id, school_class_id, created_at, updated_at) "
-        "values (%s, %s, %s, %s, %s, %s)",
-        (1 if registered else 0, month, student_id, class_id, _now(), _now()),
+        "(registered, month, student_id, school_class_id, school_term_id, created_at, updated_at) "
+        "values (%s, %s, %s, %s, %s, %s, %s)",
+        (1 if registered else 0, month, student_id, class_id, school_term_id, _now(), _now()),
     )
     temp.append(("delete from frequencies where id=%s", (frequency_id,)))
     return frequency_id
