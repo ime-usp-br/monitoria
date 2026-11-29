@@ -1,6 +1,5 @@
-<div class="modal fade" id="removalModal" 
-role="dialog" aria-labelledby="removalModalLabel"
-aria-hidden="true"
+<div class="modal fade" id="removalModal" tabindex="-1"
+role="dialog" aria-modal="true" aria-labelledby="removalModalLabel"
 >
     <div class="modal-dialog" role="document">
         <div class="modal-content">

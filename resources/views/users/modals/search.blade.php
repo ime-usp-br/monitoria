@@ -1,4 +1,4 @@
-<div class="modal fade" id="usersSearchModal" role="dialog" aria-modal="true" aria-labelledby="usersSearchModalLabel">
+<div tabindex="-1" class="modal fade" id="usersSearchModal" role="dialog" aria-modal="true" aria-labelledby="usersSearchModalLabel">
    <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">

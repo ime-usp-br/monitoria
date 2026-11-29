@@ -57,14 +57,13 @@
                                 @php $decision = app(\App\Services\DeletionGuard::class)->canDelete($docente); @endphp
                                 <td class="text-center">
                                     @if($decision['allowed'])
-                                        <a class="text-danger text-decoration-none"
+                                        <button type="button" class="btn btn-link text-danger text-decoration-none p-0"
                                             data-toggle="modal"
                                             data-target="#deleteInstructorModal{{ $docente->id }}"
                                             title="Excluir cadastro vazio" aria-label="Excluir cadastro vazio"
-                                            href="{{ route('instructors.destroy', $docente) }}"
                                         >
                                             <i class="fas fa-trash-alt"></i>
-                                        </a>
+                                        </button>
                                         @include('partials.deleteConfirm', [
                                             'modalId' => 'deleteInstructorModal'.$docente->id,
                                             'action' => route('instructors.destroy', $docente),

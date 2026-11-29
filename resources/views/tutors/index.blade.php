@@ -30,14 +30,14 @@
             @include('tutors.modals.revoke')
 
             <p class="text-right">
-                <a  id="btn-chooseSchoolTermModal"
+                <button type="button"  id="btn-chooseSchoolTermModal"
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseSchoolTermModal"
                     title="Escolher Semestre" aria-label="Escolher Semestre" 
                 >
                     Escolher Semestre
-                </a>
+                </button>
             </p>
 
             <form method="GET" action="{{ route('tutors.index') }}" class="form-inline justify-content-center mb-3">

@@ -6,6 +6,38 @@
     function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len = arr.length; for (var i = 0, arr2 = new Array(len); i < len; i++) { arr2[i] = arr[i]; } return arr2; }
     
     $(function () {
+      // Acessibilidade (RGN-006/WCAG 2.1/2.2 AA): ao abrir, leva o foco para
+      // dentro do diálogo; ao fechar, devolve o foco ao controle acionador.
+      $(document).on('show.bs.modal', '.modal', function (event) {
+        var trigger = event.relatedTarget;
+        if (trigger && typeof trigger.focus === 'function') {
+          $(this).data('returnFocus', trigger);
+        }
+      });
+      $(document).on('shown.bs.modal', '.modal', function () {
+        if (!this.contains(document.activeElement)) {
+          this.focus();
+        }
+      });
+      $(document).on('keydown', function (event) {
+        if (event.key !== 'Escape' && event.which !== 27) {
+          return;
+        }
+        var $modal = $('.modal.show').last();
+        if ($modal.length) {
+          event.preventDefault();
+          $modal.modal('hide');
+        }
+      });
+      $(document).on('hidden.bs.modal', '.modal', function () {
+        var trigger = $(this).data('returnFocus');
+        $(this).removeData('returnFocus');
+        if (trigger && document.body.contains(trigger) && typeof trigger.focus === 'function') {
+          trigger.focus();
+        }
+      });
+      document.documentElement.dataset.modalFocus = 'ready';
+
       $('#btn-addClassSchedule2').on('click', function(e) {
         var count = document.getElementById('count-new-classSchedule');
         var id = parseInt(count.value)+1;
@@ -45,7 +77,7 @@
             '<input id="horarios[new'+id+'][horent]" name="horarios[new'+id+'][horent]" type="hidden" value='+horent+'>',
             '<input id="horarios[new'+id+'][horsai]" name="horarios[new'+id+'][horsai]" type="hidden" value='+horsai+'>',
             '<label id="label-horario-new'+id+'" class="font-weight-normal">'+label+'</label>',
-            '<a class="btn btn-link btn-sm text-dark text-decoration-none"',
+            '<button type="button" class="btn btn-link btn-sm text-dark text-decoration-none"',
             '    style="padding-left:0px"',
             '    id="btn-remove-horario-new'+id+'"',
             '    data-remove-horario="new'+id+'"',
@@ -53,7 +85,7 @@
             '    aria-label="Remover horário"',
             '>',
             '    <i class="fas fa-trash-alt"></i>',
-            '</a>',
+            '</button>',
             '<br/>',
         '</div>'].join("\n");
         $('#novos-horarios').append(html);
@@ -88,7 +120,7 @@
               var html = ['<div id="instrutor-new'+id+'">',
                   '<input id="instrutores[new'+id+'][codpes]" name="instrutores[new'+id+'][codpes]" type="hidden" value='+codpes+'>',
                   '<label id="label-instrutor-new'+id+'" class="font-weight-normal">'+nompes+'</label>',
-                  '<a class="btn btn-link btn-sm text-dark text-decoration-none"',
+                  '<button type="button" class="btn btn-link btn-sm text-dark text-decoration-none"',
                   '    style="padding-left:0px"',
                   '    id="btn-remove-instrutor-new'+id+'"',
                   '    data-remove-instrutor="new'+id+'"',
@@ -96,13 +128,11 @@
                   '    aria-label="Remover professor(a)"',
                   '>',
                   '    <i class="fas fa-trash-alt"></i>',
-                  '</a>',
+                  '</button>',
                   '<br/>',
               '</div>'].join("\n");
               $('#novos-instrutores').append(html);
-              $('#addInstructorModal').hide();
-              $('body').removeClass('modal-open');
-              $('.modal-backdrop').remove(); 
+              $('#addInstructorModal').modal('hide');
             } else{
               var error = "<p class='alert alert-warning align-items-center'>Docente não encontrado</p>";
               $('#codpes-div').append(error);
@@ -125,19 +155,17 @@
           var html = ['<div id="indicacao-new'+id+'">',
               '<input id="recommendations[new'+id+'][codpes]" name="recommendations[new'+id+'][codpes]" type="hidden" value='+codpes+'>',
               '<label id="label-indicacao-new'+id+'" class="font-weight-normal">'+nompes+'</label>',
-              '<a class="btn btn-link btn-sm text-dark text-decoration-none"',
+              '<button type="button" class="btn btn-link btn-sm text-dark text-decoration-none"',
               '    style="padding-left:0px"',
               '    id="btn-remove-indicacao-new'+id+'"',
               '    data-remove-recommendation="new'+id+'"',
               '>',
               '    <i class="fas fa-trash-alt"></i>',
-              '</a>',
+              '</button>',
               '<br/>',
           '</div>'].join("\n");
           $('#novas-indicacoes').append(html);
-          $('#addRecommendationModal').hide();
-          $('body').removeClass('modal-open');
-          $('.modal-backdrop').remove(); 
+          $('#addRecommendationModal').modal('hide');
 
         }
       });
@@ -278,4 +306,5 @@
             'copy', 'csv', 'excel', 'pdf'
         ]
       });
+
     });

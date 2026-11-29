@@ -79,11 +79,11 @@
                     Voltar
                 </a>
 
-                <a class="btn btn-outline-primary"
+                <button type="button" class="btn btn-outline-primary"
                     data-toggle="modal" data-target="#selectUnenrolledStudentModal"
                     title="Eleger como monitor aluno não inscrito na Turma" aria-label="Eleger como monitor aluno não inscrito na Turma">
                     Eleger Não Inscrito
-                </a>
+                </button>
             </p>
 
             @include('selections.modals.selectUnenrolledStudentModal')

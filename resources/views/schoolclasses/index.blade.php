@@ -24,46 +24,46 @@
             @include('schoolclasses.modals.addSchoolClass')
             <p class="text-right">
                 @if(Auth::user()->hasPermissionTo('criar turma'))
-                    <a  id="btn-addModal"
+                    <button type="button"  id="btn-addModal"
                         class="btn btn-outline-primary"
                         data-toggle="modal"
                         data-target="#addSchoolClassModal"
-                        title="Cadastrar" aria-label="Cadastrar" 
+                        title="Cadastrar" aria-label="Cadastrar"
                     >
                         <i class="fas fa-plus-circle"></i>
                         Cadastrar
-                    </a>
+                    </button>
                 @endif
 
-                <a  id="btn-chooseSchoolTermModal"
+                <button type="button"  id="btn-chooseSchoolTermModal"
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseSchoolTermModal"
-                    title="Escolher Semestre" aria-label="Escolher Semestre" 
+                    title="Escolher Semestre" aria-label="Escolher Semestre"
                 >
                     Escolher Semestre
-                </a>
-                
+                </button>
+
                 @if(Auth::user()->hasPermissionTo('importar turmas do replicado'))
-                    <a  id="btn-importModal"
+                    <button type="button"  id="btn-importModal"
                         class="btn btn-outline-primary"
                         data-toggle="modal"
                         data-target="#importSchoolClassModal"
-                        title="Importar" aria-label="Importar" 
+                        title="Importar" aria-label="Importar"
                     >
                         <i class="fas fa-file-upload"></i>
                         Importar do Jupiter
-                    </a>
+                    </button>
                 @endif
                 @if(Auth::user()->hasPermissionTo('buscar turmas'))
-                    <a  id="btn-searchModal" 
-                        class="btn btn-outline-primary" 
-                        data-toggle="modal" 
+                    <button type="button"  id="btn-searchModal"
+                        class="btn btn-outline-primary"
+                        data-toggle="modal"
                         data-target="#schoolclassesSearchModal"
                     >
                         <i class="fas fa-search"></i>
                         Buscar
-                    </a>
+                    </button>
                 @endif
             </p>
             @include('schoolclasses.modals.search')
@@ -131,14 +131,13 @@
                                 @if(Auth::user()->hasPermissionTo('deletar turma'))
                                     @php $decision = $deleteDecisions[$turma->id] ?? ['allowed' => false, 'reason' => 'Sem permissão para excluir.', 'dependencies' => []]; @endphp
                                     @if($decision['allowed'])
-                                        <a class="text-danger text-decoration-none"
+                                        <button type="button" class="btn btn-link text-danger text-decoration-none p-0"
                                             data-toggle="modal"
                                             data-target="#deleteSchoolClassModal{{ $turma->id }}"
                                             title="Excluir cadastro vazio" aria-label="Excluir cadastro vazio"
-                                            href="{{ route('schoolclasses.destroy', $turma) }}"
                                         >
                                             <i class="fas fa-trash-alt"></i>
-                                        </a>
+                                        </button>
                                         @include('partials.deleteConfirm', [
                                             'modalId' => 'deleteSchoolClassModal'.$turma->id,
                                             'action' => route('schoolclasses.destroy', $turma),

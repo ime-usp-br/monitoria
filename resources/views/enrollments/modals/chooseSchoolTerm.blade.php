@@ -1,4 +1,4 @@
-<div class="modal fade" id="chooseSchoolTermModal" role="dialog" aria-modal="true" aria-labelledby="chooseSchoolTermModalLabel">
+<div tabindex="-1" class="modal fade" id="chooseSchoolTermModal" role="dialog" aria-modal="true" aria-labelledby="chooseSchoolTermModalLabel">
    <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">

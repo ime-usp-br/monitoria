@@ -40,14 +40,14 @@
                 @endif
                 @if($requisitionTerm)
                     <p class="text-right">
-                        <a class="btn btn-outline-primary"
+                        <button type="button" class="btn btn-outline-primary"
                             data-toggle="modal"
                             data-target="#addSchoolClassModal"
                             title="Cadastrar" aria-label="Cadastrar" 
                         >
                             <i class="fas fa-plus-circle"></i>
                             Cadastrar Nova Turma
-                        </a>
+                        </button>
                     </p>
                 @endif
 
@@ -151,7 +151,7 @@
             @if(Auth::user()->hasAnyRole(['Secretaria', 'Administrador']))
                 @foreach($turmas as $turma)
                     @if($turma->requisition)
-                        <div class="modal fade" id="transferRequisitionModal{{ $turma->requisition->id }}" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="transferRequisitionModal{{ $turma->requisition->id }}Label" aria-hidden="true">
+                        <div class="modal fade" id="transferRequisitionModal{{ $turma->requisition->id }}" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="transferRequisitionModal{{ $turma->requisition->id }}Label">
                             <div class="modal-dialog" role="document">
                                 <form method="POST" action="{{ route('requisitions.transfer', $turma->requisition) }}" class="modal-content">
                                     @csrf
@@ -159,7 +159,7 @@
                                     <div class="modal-header">
                                         <h5 class="modal-title" id="transferRequisitionModal{{ $turma->requisition->id }}Label">Transferir docente responsável</h5>
                                         <button type="button" class="close" data-dismiss="modal" aria-label="Fechar">
-                                            <span aria-hidden="true">&times;</span>
+                                            <span>&times;</span>
                                         </button>
                                     </div>
                                     <div class="modal-body">

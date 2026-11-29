@@ -107,6 +107,21 @@ class FormFeedbackTest extends ScenarioTestCase
         $this->assertStringContainsString("closest('form')", $script);
     }
 
+    public function test_modal_acessivel_devolve_foco_ao_acionador(): void
+    {
+        $partial = (string) file_get_contents(resource_path('views/partials/modal.blade.php'));
+        $script = (string) file_get_contents(resource_path('js/app-legacy.js'));
+
+        $this->assertStringContainsString('tabindex="-1"', $partial);
+        $this->assertStringContainsString('aria-labelledby', $partial);
+        $this->assertStringContainsString('aria-modal="true"', $partial);
+
+        $this->assertStringContainsString("'hidden.bs.modal'", $script);
+        $this->assertStringContainsString("'show.bs.modal'", $script);
+        $this->assertStringContainsString('returnFocus', $script);
+        $this->assertStringContainsString('trigger.focus()', $script);
+    }
+
     public function test_usuario_atualizado_preserva_papel(): void
     {
         $admin = $this->admin();

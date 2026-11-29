@@ -14,7 +14,7 @@
             <br>
             @include('reports.modals.makeReport')
             <p class="text-right">
-                <a  id="btn-addModal"
+                <button type="button"  id="btn-addModal"
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#makeReportModal"
@@ -22,7 +22,7 @@
                 >
                     <i class="icon-file-text"></i>
                     Gerar Relatório
-                </a>
+                </button>
             </p>
         </div>
     </div>

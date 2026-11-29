@@ -25,14 +25,14 @@
             @endif
 
             <p class="text-right">
-                <a  id="btn-chooseMonthModal"
+                <button type="button"  id="btn-chooseMonthModal"
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseMonthModal"
                     title="Escolher Outro Mês" aria-label="Escolher Outro Mês" 
                 >
                     Escolher Mês
-                </a>
+                </button>
 
                 @if (count($frequencies) > 0)
                     <button id="btn-dispatchEmails"type="button" class="btn btn-outline-primary" value=0>

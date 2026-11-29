@@ -46,7 +46,7 @@
     <div class="col-12 col-md-6 text-md-right">
         <label for="department_id" >Departamento *</label>
     </div>
-    <div class="col-12 col-md-6">        
+    <div class="col-12 col-md-6">
         <select id="department_id" name="department_id" class="custom-form-control" style="max-width:520px;">
                 <option value="" {{ old('department_id') ? '' : 'selected'}}></option>
             @foreach(App\Models\Department::where('sglund', 'IME')->get() as $department)
@@ -67,29 +67,28 @@
                 <input id="horarios[{{$horario->id}}][diasmnocp]" name="horarios[{{$horario->id}}][diasmnocp]" type="hidden" value={{ $horario->diasmnocp }}>
                 <input id="horarios[{{$horario->id}}][horent]" name="horarios[{{$horario->id}}][horent]" type="hidden" value={{ $horario->horent }}>
                 <input id="horarios[{{$horario->id}}][horsai]" name="horarios[{{$horario->id}}][horsai]" type="hidden" value={{ $horario->horsai }}>
-                <label id="label-horario-{{$horario->id}}" class="font-weight-normal">{{ $horario->diasmnocp . ' ' . $horario->horent . ' ' . $horario->horsai }}</label> 
-                
-                <a class="btn btn-link btn-sm text-dark text-decoration-none"
+                <label id="label-horario-{{$horario->id}}" class="font-weight-normal">{{ $horario->diasmnocp . ' ' . $horario->horent . ' ' . $horario->horsai }}</label>
+
+                <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none"
                     style="padding-left:0px"
                     id="btn-remove-horario-{{ $horario->id }}"
                     data-remove-horario="{{ $horario->id }}"
-                    title="Remover" aria-label="Remover"
-                    aria-label="Remover horário"
+                    title="Remover" aria-label="Remover horário"
                 >
                     <i class="fas fa-trash-alt"></i>
-                </a>
+                </button>
                 <br/>
             </div>
         @endforeach
 
         <div id="novos-horarios"></div>
-        <label class="font-weight-normal">Adicionar horário</label> 
+        <label class="font-weight-normal">Adicionar horário</label>
         <input id="count-new-classSchedule" value=0 type="hidden" disabled>
-        <a class="btn btn-link btn-sm text-dark text-decoration-none" id="btn-addCassSchedule" 
+        <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none" id="btn-addCassSchedule"
             data-toggle="modal" data-target="#addClassScheduleModal"
             title="Adicionar" aria-label="Adicionar horário">
             <i class="fas fa-plus-circle"></i>
-        </a>
+        </button>
 
         </div>
 </div>
@@ -102,28 +101,28 @@
         @foreach($turma->instructors as $instrutor)
             <div id="instrutor-{{ $instrutor->id }}">
                 <input id="instrutores[{{$instrutor->id}}][codpes]" name="instrutores[{{$instrutor->id}}][codpes]" type="hidden" value="{{ $instrutor->codpes }}">
-                <label id="label-instrutor-{{ $instrutor->id }}" class="font-weight-normal">{{ $instrutor->nome_exibicao }}</label> 
-                
-                <a class="btn btn-link btn-sm text-dark text-decoration-none"
+                <label id="label-instrutor-{{ $instrutor->id }}" class="font-weight-normal">{{ $instrutor->nome_exibicao }}</label>
+
+                <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none"
                     style="padding-left:0px"
                     id="btn-remove-instrutor-{{ $instrutor->id }}"
                     data-remove-instrutor="{{ $instrutor->id }}"
                     title="Remover" aria-label="Remover professor(a)"
                 >
                     <i class="fas fa-trash-alt"></i>
-                </a>
+                </button>
                 <br/>
             </div>
         @endforeach
 
         <div id="novos-instrutores"></div>
-        <label class="font-weight-normal">Adicionar professor(a)</label> 
+        <label class="font-weight-normal">Adicionar professor(a)</label>
         <input id="count-new-instructor" value=0 type="hidden" disabled>
-        <a class="btn btn-link btn-sm text-dark text-decoration-none" id="btn-addInstructor" 
+        <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none" id="btn-addInstructor"
             data-toggle="modal" data-target="#addInstructorModal"
             title="Adicionar" aria-label="Adicionar professor(a)">
             <i class="fas fa-plus-circle"></i>
-        </a>
+        </button>
 
         </div>
 </div>

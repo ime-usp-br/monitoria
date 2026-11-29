@@ -63,5 +63,6 @@ textarea:focus-visible,
 }
 
 #main-content:focus {
-  outline: none;
+  outline: 3px solid #0b5f6b;
+  outline-offset: 2px;
 }

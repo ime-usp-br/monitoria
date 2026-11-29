@@ -77,14 +77,13 @@
                                 @can('deletar periodo letivo')
                                     @php $decision = app(\App\Services\DeletionGuard::class)->canDelete($periodo); @endphp
                                     @if($decision['allowed'])
-                                        <a class="text-danger text-decoration-none ml-2"
+                                        <button type="button" class="btn btn-link text-danger text-decoration-none p-0 ml-2"
                                             data-toggle="modal"
                                             data-target="#deleteSchoolTermModal{{ $periodo->id }}"
                                             title="Excluir cadastro vazio" aria-label="Excluir cadastro vazio"
-                                            href="{{ route('schoolterms.destroy', $periodo) }}"
                                         >
                                             <i class="fas fa-trash-alt"></i>
-                                        </a>
+                                        </button>
                                         @include('partials.deleteConfirm', [
                                             'modalId' => 'deleteSchoolTermModal'.$periodo->id,
                                             'action' => route('schoolterms.destroy', $periodo),

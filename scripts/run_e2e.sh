@@ -24,4 +24,13 @@ echo "[run_e2e] subindo db, senhaunica-faker, mailpit, app, web e seed..."
 "${COMPOSE[@]}" up -d --build --wait db senhaunica mailpit app web seed
 
 echo "[run_e2e] executando pytest..."
-"${COMPOSE[@]}" run --rm e2e pytest -q tests -c pytest.ini "$@"
+# O container roda com WORKDIR /e2e; aceita caminhos relativos ao repositório
+# (ex.: e2e/tests/test_x.py) convertendo-os para o caminho interno.
+pytest_args=()
+for arg in "$@"; do
+    case "$arg" in
+        e2e/*) pytest_args+=("${arg#e2e/}") ;;
+        *) pytest_args+=("$arg") ;;
+    esac
+done
+"${COMPOSE[@]}" run --rm e2e pytest -q tests -c pytest.ini "${pytest_args[@]}"

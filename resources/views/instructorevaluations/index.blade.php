@@ -16,14 +16,14 @@
             @include('instructorevaluations.modals.chooseSchoolTerm')
 
             <p class="text-right">
-                <a  id="btn-chooseSchoolTermModal"
+                <button type="button"  id="btn-chooseSchoolTermModal"
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseSchoolTermModal"
                     title="Escolher Semestre" aria-label="Escolher Semestre" 
                 >
                     Escolher Semestre
-                </a>
+                </button>
             </p>
             @if (count($ies) > 0)
                 <table aria-label="Tabela: Avaliações dos Docentes" class="table table-bordered table-striped table-hover" style="font-size:12px;">

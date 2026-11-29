@@ -16,14 +16,14 @@
 
             <p class="text-right">
             <p style="position: absolute;right: 10px;">
-                <a  id="btn-chooseSchoolTermModal"
+                <button type="button"  id="btn-chooseSchoolTermModal"
                     class="btn btn-outline-primary"
                     data-toggle="modal"
                     data-target="#chooseSchoolTermModal"
                     title="Escolher Semestre" aria-label="Escolher Semestre" 
                 >
                     Escolher Semestre
-                </a>
+                </button>
                 </p>
             </p>
 

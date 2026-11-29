@@ -18,7 +18,7 @@
                     <i class="fas fa-plus-circle"></i>
                     Cadastrar Novo Modelo
                 </a>
-                <a  id="btn-addTestTemplateModal"
+                <button type="button"  id="btn-addTestTemplateModal"
                     class="btn btn-outline-primary my-1"
                     data-toggle="modal"
                     data-target="#testTemplateModal"
@@ -26,7 +26,7 @@
                 >
                     <i class="icon-envelope"></i>
                     Testar Modelo
-                </a>
+                </button>
             </p>
 
             @if (count($mailtemplates) > 0)

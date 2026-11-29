@@ -113,14 +113,14 @@
 <div class="custom-form-group align-items-center">
     <div class="col-md-12 text-lg-left">
         <label for="bodymailtemplate">Corpo*:</label>
-        <a  class="link" style="cursor: pointer;"
+        <button type="button" class="btn btn-link p-0" style="cursor: pointer;"
             data-toggle="modal"
             data-target="#instructionsForUseModal"
             title="Instruções de uso do e-mail" aria-label="Instruções de uso do e-mail" 
         >
             <i class="icon-code"></i>
             Instruções de Uso
-        </a>
+        </button>
     </div>
     <div class="col-md-12">
         <textarea class="custom-form-control" name="body" id="bodymailtemplate">{{ old('body') ?? $mailtemplate->body ?? ''}}</textarea>

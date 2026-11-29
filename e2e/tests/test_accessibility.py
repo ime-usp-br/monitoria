@@ -37,8 +37,40 @@ def test_cen_a11y_002_tabela_e_modal_acessiveis(page_as, manifest):
     expect(modal).to_have_attribute("aria-modal", "true")
     expect(modal).to_have_attribute("aria-labelledby", "chooseSchoolTermModalLabel")
 
-    icon_link = page.locator('a[title="Escolher Semestre"]')
+    icon_link = page.get_by_role("button", name="Escolher Semestre")
     expect(icon_link).to_have_attribute("aria-label", "Escolher Semestre")
+
+
+@pytest.mark.p0
+def test_modal_devolve_foco_ao_acionador(page_as, manifest):
+    page = page_as("admin")
+    page.goto(
+        f"{BASE_URL}/schoolclasses?periodoId={manifest['terms']['open']['id']}",
+        wait_until="domcontentloaded",
+    )
+
+    page.wait_for_selector("html[data-modal-focus='ready']")
+
+    trigger = page.locator("#btn-chooseSchoolTermModal")
+    expect(trigger).to_be_visible()
+    expect(trigger).to_have_attribute("data-toggle", "modal")
+
+    trigger.focus()
+    expect(trigger).to_be_focused()
+    page.keyboard.press("Enter")
+
+    modal = page.locator("#chooseSchoolTermModal")
+    expect(modal).to_be_visible()
+    expect(modal).to_have_attribute("tabindex", "-1")
+    expect(page.locator("#chooseSchoolTermModal select#periodoId-choose")).to_be_visible()
+    expect(page.locator("#chooseSchoolTermModal").get_by_role("button", name="Buscar")).to_be_visible()
+    expect(modal).to_be_focused()
+
+    page.keyboard.press("Escape")
+
+    expect(modal).to_be_hidden()
+    expect(trigger).to_be_focused()
+
 
 
 @pytest.mark.p1
