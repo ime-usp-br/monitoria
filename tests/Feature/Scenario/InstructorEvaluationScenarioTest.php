@@ -4,8 +4,7 @@ namespace Tests\Feature\Scenario;
 
 use App\Models\InstructorEvaluation;
 use App\Models\SchoolTerm;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\URL;
+use App\Support\PublicLink;
 
 class InstructorEvaluationScenarioTest extends ScenarioTestCase
 {
@@ -27,14 +26,13 @@ class InstructorEvaluationScenarioTest extends ScenarioTestCase
 
     private function signedCreateUrl($selection): string
     {
-        return URL::signedRoute('instructorevaluations.create', ['selectionID' => $selection->id]);
+        return PublicLink::instructorEvaluationCreate($selection);
     }
 
-    private function payload($selection, ?string $hash = null, ?string $comments = null): array
+    private function payload($selection, ?string $comments = null): array
     {
         return [
             'selection_id' => $selection->id,
-            'selection_hash' => $hash ?? Hash::make(json_encode($selection->fresh()->toArray())),
             'ease_of_contact' => 1,
             'efficiency' => 1,
             'reliability' => 1,
@@ -118,27 +116,28 @@ class InstructorEvaluationScenarioTest extends ScenarioTestCase
 
         // novo envio atualiza o mesmo registro
         $this->actingAs($fixture['env']['docente'])->from('/instructors/evaluations')
-            ->post('/instructorevaluations', $this->payload($fixture['selection'], null, 'comentario novo'))
+            ->post('/instructorevaluations', $this->payload($fixture['selection'], 'comentario novo'))
             ->assertRedirect(route('instructorevaluations.instructorIndex'));
 
         $this->assertSame(1, InstructorEvaluation::where('selection_id', $fixture['selection']->id)->count());
         $this->assertSame('comentario novo', InstructorEvaluation::where('selection_id', $fixture['selection']->id)->first()->comments);
     }
 
-    public function test_cen_inseval_007_store_por_link_assinado_valida_hash()
+    public function test_cen_inseval_007_store_por_link_assinado_e_uso_unico()
     {
         $fixture = $this->envWithSelection();
         $selection = $fixture['selection'];
-        $validHash = Hash::make(json_encode($selection->fresh()->toArray()));
 
-        // hash válido
-        $this->post('/instructorevaluations', $this->payload($selection, $validHash))->assertRedirect('/');
+        $storeUrl = PublicLink::instructorEvaluationStore($selection);
+
+        $this->post($storeUrl, $this->payload($selection))->assertRedirect('/');
         $this->assertSame(1, InstructorEvaluation::where('selection_id', $selection->id)->count());
 
-        // hash inválido
-        $this->post('/instructorevaluations', $this->payload($selection, 'hash-invalido'))->assertRedirect('/');
+        $this->post($storeUrl, $this->payload($selection, 'segundo'))->assertRedirect('/');
         $this->assertSame(1, InstructorEvaluation::where('selection_id', $selection->id)->count());
-        $this->assertSessionHasWarningContaining('não pertence');
+        $this->assertSessionHasWarningContaining('já foi enviada');
+
+        $this->post('/instructorevaluations', $this->payload($selection))->assertForbidden();
     }
 
     public function test_cen_inseval_008_validacao_do_store()

@@ -32,6 +32,8 @@ class AuditLogger
     public const HISTORY_DOWNLOADED = 'history.downloaded';
     public const REPORT_DOWNLOADED = 'report.downloaded';
     public const SCHOOL_RECORD_WAIVED = 'enrollment.history_waived';
+    public const SELF_EVALUATION_SUBMITTED = 'self_evaluation.submitted';
+    public const INSTRUCTOR_EVALUATION_SUBMITTED = 'instructor_evaluation.submitted';
 
     /**
      * @param  array<string, mixed>|null  $before
@@ -295,6 +297,43 @@ class AuditLogger
                 'period' => $schoolTerm->period,
                 'status' => $schoolTerm->status,
             ], $meta),
+            $actor
+        );
+    }
+
+    public function selfEvaluationSubmitted(\App\Models\SelfEvaluation $evaluation, string $operation = 'created', ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::SELF_EVALUATION_SUBMITTED,
+            \App\Models\SelfEvaluation::class,
+            $evaluation->getKey(),
+            null,
+            [
+                'operation' => $operation,
+                'selection_id' => $evaluation->selection_id,
+                'student_amount' => $evaluation->student_amount,
+                'homework_amount' => $evaluation->homework_amount,
+                'workload' => $evaluation->workload,
+            ],
+            $actor
+        );
+    }
+
+    public function instructorEvaluationSubmitted(\App\Models\InstructorEvaluation $evaluation, string $operation = 'created', ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::INSTRUCTOR_EVALUATION_SUBMITTED,
+            \App\Models\InstructorEvaluation::class,
+            $evaluation->getKey(),
+            null,
+            [
+                'operation' => $operation,
+                'selection_id' => $evaluation->selection_id,
+                'ease_of_contact' => $evaluation->ease_of_contact,
+                'efficiency' => $evaluation->efficiency,
+                'reliability' => $evaluation->reliability,
+                'overall' => $evaluation->overall,
+            ],
             $actor
         );
     }

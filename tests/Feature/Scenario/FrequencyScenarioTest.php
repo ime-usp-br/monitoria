@@ -7,8 +7,8 @@ use App\Models\Requisition;
 use App\Models\SchoolClass;
 use App\Models\Selection;
 use App\Models\Student;
+use App\Support\PublicLink;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\URL;
 
 class FrequencyScenarioTest extends ScenarioTestCase
 {
@@ -66,10 +66,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $env = $this->seedEnvironment();
         $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
 
-        $url = URL::signedRoute('frequencies.show', [
-            'schoolclass' => $env['class']->id,
-            'tutor' => $env['student']->id,
-        ]);
+        $url = PublicLink::frequencyShow($env['class'], $env['student']->id);
 
         $this->get($url)->assertOk();
     }
@@ -115,8 +112,8 @@ class FrequencyScenarioTest extends ScenarioTestCase
             'registered' => false,
         ]);
 
-        $confirmUrl = URL::signedRoute('frequencies.confirm', ['frequency' => $frequency->id]);
-        $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
+        $confirmUrl = PublicLink::frequencyConfirm($frequency);
+        $updateUrl = PublicLink::frequencyUpdate($frequency);
 
         $this->get($confirmUrl)->assertOk()->assertSee('Confirmar Frequência');
         $this->assertSame(0, (int) $frequency->fresh()->registered);
@@ -141,8 +138,8 @@ class FrequencyScenarioTest extends ScenarioTestCase
             'month' => min(12, now()->month + 1),
         ]);
 
-        $confirmUrl = URL::signedRoute('frequencies.confirm', ['frequency' => $frequency->id]);
-        $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
+        $confirmUrl = PublicLink::frequencyConfirm($frequency);
+        $updateUrl = PublicLink::frequencyUpdate($frequency);
 
         $this->get($confirmUrl)->assertOk()->assertSee('Esta monitoria encontra-se com status Concluido.');
         $this->from('/frequencies')->patch($updateUrl, ['registered' => 1])->assertRedirect('/frequencies');
@@ -159,8 +156,8 @@ class FrequencyScenarioTest extends ScenarioTestCase
             'month' => min(12, now()->month + 1),
         ]);
 
-        $confirmUrl = URL::signedRoute('frequencies.confirm', ['frequency' => $frequency->id]);
-        $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
+        $confirmUrl = PublicLink::frequencyConfirm($frequency);
+        $updateUrl = PublicLink::frequencyUpdate($frequency);
 
         $this->get($confirmUrl)->assertOk()->assertSee('liberada');
         $this->from('/frequencies')->patch($updateUrl, ['registered' => 1])->assertRedirect('/frequencies');
@@ -179,8 +176,8 @@ class FrequencyScenarioTest extends ScenarioTestCase
             'month' => now()->month,
         ]);
 
-        $confirmUrl = URL::signedRoute('frequencies.confirm', ['frequency' => $frequency->id]);
-        $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
+        $confirmUrl = PublicLink::frequencyConfirm($frequency);
+        $updateUrl = PublicLink::frequencyUpdate($frequency);
 
         $this->get($confirmUrl)->assertOk()->assertSee('liberada');
         $this->from('/frequencies')->patch($updateUrl, ['registered' => 1])->assertRedirect('/frequencies');
@@ -196,8 +193,8 @@ class FrequencyScenarioTest extends ScenarioTestCase
             'month' => 6,
         ]);
 
-        $confirmUrl = URL::signedRoute('frequencies.confirm', ['frequency' => $frequency->id]);
-        $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
+        $confirmUrl = PublicLink::frequencyConfirm($frequency);
+        $updateUrl = PublicLink::frequencyUpdate($frequency);
 
         $this->get($confirmUrl)->assertOk();
         $this->from('/')->patch($updateUrl, ['registered' => 1])->assertRedirect('/');

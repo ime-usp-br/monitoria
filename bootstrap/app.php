@@ -3,6 +3,7 @@
 use App\Http\Middleware\FreezeE2eClock;
 use App\Http\Middleware\RateLimitLogin;
 use App\Http\Middleware\RedirectIfAuthenticated;
+use App\Http\Middleware\SanitizeLoginRedirect;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustHosts;
 use Illuminate\Foundation\Application;
@@ -38,9 +39,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->prepend(TrustHosts::class);
 
+        $webAppend = [SanitizeLoginRedirect::class];
+
         if (! empty($monitoriaConfig['e2e']['frozen_now'])) {
-            $middleware->web(append: [FreezeE2eClock::class]);
+            $webAppend[] = FreezeE2eClock::class;
         }
+
+        $middleware->web(append: $webAppend);
 
         $middleware->append(RateLimitLogin::class);
         $middleware->append(SecurityHeaders::class);

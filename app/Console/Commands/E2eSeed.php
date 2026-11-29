@@ -21,6 +21,7 @@ use App\Models\Selection;
 use App\Models\SelfEvaluation;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\PublicLink;
 use Carbon\Carbon;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Console\Command;
@@ -463,16 +464,12 @@ class E2eSeed extends Command
         );
 
         $this->manifest['urls'] = [
-            'frequency_signed' => URL::signedRoute('frequencies.show', [
-                'schoolclass' => $active['school_class_id'],
-                'tutor' => $active['student_id'],
-            ]),
-            'self_evaluation_signed' => URL::signedRoute('selfevaluations.create', [
-                'selectionID' => $active['id'],
-            ]),
-            'instructor_evaluation_signed' => URL::signedRoute('instructorevaluations.create', [
-                'selectionID' => $active['id'],
-            ]),
+            'frequency_signed' => PublicLink::frequencyShow(
+                SchoolClass::findOrFail($active['school_class_id']),
+                $active['student_id']
+            ),
+            'self_evaluation_signed' => PublicLink::selfEvaluationCreate(Selection::findOrFail($active['id'])),
+            'instructor_evaluation_signed' => PublicLink::instructorEvaluationCreate(Selection::findOrFail($active['id'])),
         ];
 
         $concluded = $this->manifest['selections']['concluido'];

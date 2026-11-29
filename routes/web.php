@@ -39,14 +39,14 @@ Route::get('/', [MainController::class, 'index'])->name('home');
 Route::post('/csp-report', CspReportController::class)->name('csp.report')->middleware('throttle:30,1');
 Route::post('/schoolterms/download', [SchoolTermController::class, 'download'])->name('schoolterms.download');
 Route::get('/reports/external', [ReportController::class, 'external'])->name('reports.external')->middleware('throttle:20,1');
-Route::get('/frequencies/{schoolclass}/{tutor}', [FrequencyController::class, 'show'])->name('frequencies.show');
-Route::get('frequencies/{frequency}', [FrequencyController::class, 'confirm'])->name('frequencies.confirm');
-Route::patch('frequencies/{frequency}', [FrequencyController::class, 'update'])->name('frequencies.update');
+Route::get('/frequencies/{schoolclass}/{tutor}', [FrequencyController::class, 'show'])->name('frequencies.show')->middleware('throttle:public-frequency');
+Route::get('frequencies/{frequency}', [FrequencyController::class, 'confirm'])->name('frequencies.confirm')->middleware('throttle:public-frequency');
+Route::patch('frequencies/{frequency}', [FrequencyController::class, 'update'])->name('frequencies.update')->middleware('throttle:public-frequency');
 
-Route::get('/selfevaluations/create', [SelfEvaluationController::class, 'create'])->name('selfevaluations.create');
-Route::post('/selfevaluations', [SelfEvaluationController::class, 'store'])->name('selfevaluations.store');
-Route::get('/instructorevaluations/create', [InstructorEvaluationController::class, 'create'])->name('instructorevaluations.create');
-Route::post('/instructorevaluations', [InstructorEvaluationController::class, 'store'])->name('instructorevaluations.store');
+Route::get('/selfevaluations/create', [SelfEvaluationController::class, 'create'])->name('selfevaluations.create')->middleware('throttle:public-evaluation');
+Route::post('/selfevaluations', [SelfEvaluationController::class, 'store'])->name('selfevaluations.store')->middleware('throttle:public-evaluation');
+Route::get('/instructorevaluations/create', [InstructorEvaluationController::class, 'create'])->name('instructorevaluations.create')->middleware('throttle:public-evaluation');
+Route::post('/instructorevaluations', [InstructorEvaluationController::class, 'store'])->name('instructorevaluations.store')->middleware('throttle:public-evaluation');
 
 // Autenticado
 Route::middleware(['auth', 'throttle:authenticated'])->group(function () {

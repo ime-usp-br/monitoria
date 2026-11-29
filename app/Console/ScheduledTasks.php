@@ -18,6 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
+use App\Support\PublicLink;
 
 class ScheduledTasks
 {
@@ -124,10 +125,7 @@ class ScheduledTasks
                     continue;
                 }
 
-                $link = URL::signedRoute('frequencies.show', [
-                    'schoolclass' => $frequency->schoolclass->id,
-                    'tutor' => $frequency->student->id,
-                ]);
+                $link = PublicLink::frequencyShow($frequency->schoolclass, $frequency->student->id);
 
                 foreach ($frequency->schoolclass->instructors as $instructor) {
                     if ($instructor->codema) {
@@ -171,7 +169,7 @@ class ScheduledTasks
                     $outbox->queue(
                         new NotifyStudentAboutSelfEvaluation(
                             $selection,
-                            URL::signedRoute('selfevaluations.create', ['selectionID' => $selection->id]),
+                            PublicLink::selfEvaluationCreate($selection),
                             $mailtemplate
                         ),
                         $selection->student->codema
@@ -184,7 +182,7 @@ class ScheduledTasks
             })->where('sitatl', 'Ativo')->doesntHave('instructorevaluation')->get();
 
             foreach ($selections as $selection) {
-                $link = URL::signedRoute('instructorevaluations.create', ['selectionID' => $selection->id]);
+                $link = PublicLink::instructorEvaluationCreate($selection);
 
                 foreach ($selection->schoolclass->instructors as $instructor) {
                     if ($instructor->codema) {

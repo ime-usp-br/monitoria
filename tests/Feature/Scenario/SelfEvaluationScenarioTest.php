@@ -5,7 +5,7 @@ namespace Tests\Feature\Scenario;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
 use App\Models\SelfEvaluation;
-use Illuminate\Support\Facades\Hash;
+use App\Support\PublicLink;
 use Illuminate\Support\Facades\URL;
 
 class SelfEvaluationScenarioTest extends ScenarioTestCase
@@ -28,7 +28,7 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
 
     private function signedCreateUrl(Selection $selection): string
     {
-        return URL::signedRoute('selfevaluations.create', ['selectionID' => $selection->id]);
+        return PublicLink::selfEvaluationCreate($selection);
     }
 
     public function test_cen_selfeval_001_index_exige_permissao_visualizar_auto_avaliacoes()
@@ -113,7 +113,7 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
         $this->get('/selfevaluations/create?selectionID='.$fixture['selection']->id.'&signature=invalida')->assertForbidden();
 
         // seleção inexistente (com assinatura válida)
-        $this->from('/')->get(URL::signedRoute('selfevaluations.create', ['selectionID' => 999999]))->assertRedirect('/');
+        $this->from('/')->get(URL::temporarySignedRoute('selfevaluations.create', now()->addDay(), ['selectionID' => 999999]))->assertRedirect('/');
         $this->assertSessionHasWarningContaining('não encontrada');
     }
 
@@ -154,20 +154,24 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
         $this->assertSame('atualizado', SelfEvaluation::where('selection_id', $fixture['selection']->id)->first()->comments);
     }
 
-    public function test_cen_selfeval_010_store_via_link_assinado_valida_hash_do_json_da_selecao()
+    public function test_cen_selfeval_010_store_via_link_assinado_e_uso_unico()
     {
         $fixture = $this->envWithSelection();
         $selection = $fixture['selection'];
-        $validHash = Hash::make(json_encode($selection->fresh()->toArray()));
 
-        // hash válido
-        $this->post('/selfevaluations', $this->selfEvalPayload($selection, $validHash))->assertRedirect('/');
+        $storeUrl = PublicLink::selfEvaluationStore($selection);
+
+        // URL assinada temporária válida permite o envio sem login.
+        $this->post($storeUrl, $this->selfEvalPayload($selection))->assertRedirect('/');
         $this->assertSame(1, SelfEvaluation::where('selection_id', $selection->id)->count());
 
-        // hash inválido
-        $this->post('/selfevaluations', $this->selfEvalPayload($selection, 'hash-invalido'))->assertRedirect('/');
+        // Segundo envio público é bloqueado: a resposta única já foi usada.
+        $this->post($storeUrl, $this->selfEvalPayload($selection, null, null, 'segundo'))->assertRedirect('/');
         $this->assertSame(1, SelfEvaluation::where('selection_id', $selection->id)->count());
-        $this->assertSessionHasWarningContaining('não pertence');
+        $this->assertSessionHasWarningContaining('já foi enviada');
+
+        // Store público sem assinatura é recusado.
+        $this->post('/selfevaluations', $this->selfEvalPayload($selection))->assertForbidden();
     }
 
     public function test_cen_selfeval_011_store_exige_selecao_pertencer_ao_usuario_autenticado()
@@ -194,7 +198,6 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
 
         $cases = [
             'selection_id_ausente' => ['selection_id' => null],
-            'selection_hash_ausente' => ['selection_hash' => null],
             'student_amount_nao_inteiro' => ['student_amount' => 'x'],
             'homework_amount_nao_inteiro' => ['homework_amount' => 'x'],
             'workload_nao_inteiro' => ['workload' => 'x'],
@@ -207,7 +210,7 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
 
         // opcionais aceitos como texto (aluno dono autenticado pelo request anterior)
         $this->actingAs($fixture['env']['aluno'])->from('/students/selfevaluations')
-            ->post('/selfevaluations', $this->selfEvalPayload($selection, Hash::make(json_encode($selection->fresh()->toArray())), 'ativ. extra', 'motivo', 'comentario'))
+            ->post('/selfevaluations', $this->selfEvalPayload($selection, 'ativ. extra', 'motivo', 'comentario'))
             ->assertRedirect(route('selfevaluations.studentIndex'));
 
         $this->assertSame(1, SelfEvaluation::where('selection_id', $selection->id)->count());
@@ -287,11 +290,10 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
 
     // ------------------------------------------------------------------
 
-    protected function selfEvalPayload(Selection $selection, ?string $hash = null, ?string $secondary = null, ?string $reason = null, ?string $comments = null): array
+    protected function selfEvalPayload(Selection $selection, ?string $secondary = null, ?string $reason = null, ?string $comments = null): array
     {
         return [
             'selection_id' => $selection->id,
-            'selection_hash' => $hash ?? Hash::make(json_encode($selection->toArray())),
             'student_amount' => 1,
             'homework_amount' => 2,
             'secondary_activity' => $secondary,

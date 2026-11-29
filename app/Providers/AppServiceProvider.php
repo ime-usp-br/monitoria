@@ -67,6 +67,16 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($maxAttempts)->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('public-evaluation', function (Request $request) {
+            $selection = $request->input('selectionID', $request->input('selection_id', ''));
+
+            return Limit::perMinute(10)->by($request->ip().'|'.$selection);
+        });
+
+        RateLimiter::for('public-frequency', function (Request $request) {
+            return Limit::perMinute(20)->by($request->ip());
+        });
+
         Schema::defaultStringLength(191);
 
         if (config('monitoria.force_https')) {

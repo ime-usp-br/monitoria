@@ -13,6 +13,8 @@ resume as decisões de segurança.
   rede Docker da aplicação.
 - O NPM é o único ponto HTTP e não expõe banco.
 - A aplicação não publica portas, não monta o código-fonte e não sobe banco.
+- Links públicos de frequência e avaliação são **assinados temporários** (`temporarySignedRoute`): frequência expira ao fim do mês corrente e avaliação ao fim da janela do período. O envio público revalida assinatura, janela e estado elegível, aplica `throttle` e é de **uso único** para avaliações; edição posterior exige login do titular (`DEC-14`).
+- O parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos (`InternalRedirect`), impedindo open redirect (`TEC-05`).
 
 ## Pré-requisitos
 

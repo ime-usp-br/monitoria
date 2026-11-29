@@ -153,18 +153,15 @@ def test_cen_selfeval_009_store_cria_e_atualiza(page_as, manifest, temp):
 
 
 @pytest.mark.p0
-def test_cen_selfeval_010_store_por_link_assinado_valida_hash(anonymous_page, manifest, temp):
+def test_cen_selfeval_010_store_por_link_assinado_e_uso_unico(anonymous_page, manifest, temp):
     anonymous_page.goto(manifest["urls"]["self_evaluation_signed"])
-    selection_hash = anonymous_page.locator("input[name=selection_hash]").input_value()
-    payload = {
-        "selection_id": str(manifest["selections"]["ativo"]["id"]),
-        "selection_hash": selection_hash,
-        "student_amount": "1",
-        "homework_amount": "1",
-        "workload": "2",
-    }
-    response = http.submit(anonymous_page, "POST", "/selfevaluations", payload)
-    http.goto_response(anonymous_page, response)
+    action = anonymous_page.locator("form").get_attribute("action")
+    anonymous_page.locator("#student_amount").fill("1")
+    anonymous_page.locator("#homework_amount").fill("1")
+    anonymous_page.locator("#workload").select_option("2")
+    anonymous_page.get_by_role("button", name="Cadastrar").click()
+    anonymous_page.wait_for_load_state("domcontentloaded")
+
     row = db.fetch_one(
         "select id from self_evaluations where selection_id=%s",
         (manifest["selections"]["ativo"]["id"],),
@@ -172,11 +169,20 @@ def test_cen_selfeval_010_store_por_link_assinado_valida_hash(anonymous_page, ma
     assert row is not None
     temp.append(("delete from self_evaluations where id=%s", (row["id"],)))
 
-    anonymous_page.goto(manifest["urls"]["self_evaluation_signed"])
-    payload["selection_hash"] = "hash-invalido"
-    response = http.submit(anonymous_page, "POST", "/selfevaluations", payload)
+    # O mesmo link assinado não pode ser reutilizado para nova submissão pública.
+    response = http.submit(
+        anonymous_page,
+        "POST",
+        action,
+        {
+            "selection_id": str(manifest["selections"]["ativo"]["id"]),
+            "student_amount": "1",
+            "homework_amount": "1",
+            "workload": "2",
+        },
+    )
     http.goto_response(anonymous_page, response)
-    expect(anonymous_page.locator("body")).to_contain_text("Essa monitoria não pertence a você")
+    expect(anonymous_page.locator("body")).to_contain_text("já foi enviada")
 
 
 @pytest.mark.p2
@@ -217,7 +223,6 @@ def test_cen_selfeval_012_validacao_do_store(page_as, manifest):
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
     assert "selection id must be an integer" in body
-    assert "selection hash field is required" in body
     assert "student amount must be an integer" in body
 
 
@@ -337,18 +342,16 @@ def test_cen_inseval_006_store_cria_e_atualiza(page_as, manifest, temp):
 
 
 @pytest.mark.p0
-def test_cen_inseval_007_store_por_link_valida_hash(anonymous_page, manifest, temp):
+def test_cen_inseval_007_store_por_link_e_uso_unico(anonymous_page, manifest, temp):
     anonymous_page.goto(manifest["urls"]["instructor_evaluation_signed"])
-    selection_hash = anonymous_page.locator("input[name=selection_hash]").input_value()
-    payload = {
-        "selection_id": str(manifest["selections"]["ativo"]["id"]),
-        "selection_hash": selection_hash,
-        "ease_of_contact": "1",
-        "efficiency": "1",
-        "reliability": "1",
-        "overall": "1",
-    }
-    response = http.submit(anonymous_page, "POST", "/instructorevaluations", payload)
+    action = anonymous_page.locator("form").get_attribute("action")
+    anonymous_page.locator("#ease_of_contact").select_option("1")
+    anonymous_page.locator("#efficiency").select_option("1")
+    anonymous_page.locator("#reliability").select_option("1")
+    anonymous_page.locator("#overall").select_option("1")
+    anonymous_page.get_by_role("button", name="Cadastrar").click()
+    anonymous_page.wait_for_load_state("domcontentloaded")
+
     row = db.fetch_one(
         "select id from instructor_evaluations where selection_id=%s",
         (manifest["selections"]["ativo"]["id"],),
@@ -356,10 +359,20 @@ def test_cen_inseval_007_store_por_link_valida_hash(anonymous_page, manifest, te
     assert row is not None
     temp.append(("delete from instructor_evaluations where id=%s", (row["id"],)))
 
-    anonymous_page.goto(manifest["urls"]["instructor_evaluation_signed"])
-    payload["selection_hash"] = "invalido"
-    response = http.submit(anonymous_page, "POST", "/instructorevaluations", payload, follow=True)
-    assert response.status == 200
+    response = http.submit(
+        anonymous_page,
+        "POST",
+        action,
+        {
+            "selection_id": str(manifest["selections"]["ativo"]["id"]),
+            "ease_of_contact": "1",
+            "efficiency": "1",
+            "reliability": "1",
+            "overall": "1",
+        },
+    )
+    http.goto_response(anonymous_page, response)
+    expect(anonymous_page.locator("body")).to_contain_text("já foi enviada")
 
 
 @pytest.mark.p1

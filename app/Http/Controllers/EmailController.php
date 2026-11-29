@@ -25,6 +25,7 @@ use App\Models\Selection;
 use App\Enums\SelectionStatus;
 use App\Services\SchoolTermLocator;
 use App\Services\SelectionConfirmationService;
+use App\Support\PublicLink;
 use Illuminate\Validation\ValidationException;
 use Session;
 
@@ -275,10 +276,7 @@ class EmailController extends Controller
                 continue;
             }
 
-            $link = URL::signedRoute('frequencies.show', [
-                'schoolclass' => $frequency->schoolclass->id,
-                'tutor' => $frequency->student->id,
-            ]);
+            $link = PublicLink::frequencyShow($frequency->schoolclass, $frequency->student->id);
 
             foreach($frequency->schoolclass->instructors as $docente){
                 if(empty($docente->codema)){
@@ -320,7 +318,7 @@ class EmailController extends Controller
             app(MailOutboxService::class)->queue(
                 new NotifyStudentAboutSelfEvaluation(
                     $selection,
-                    URL::signedRoute('selfevaluations.create', ['selectionID' => $selection->id]),
+                    PublicLink::selfEvaluationCreate($selection),
                     $mailtemplate
                 ),
                 $selection->student->codema
@@ -353,7 +351,7 @@ class EmailController extends Controller
                 continue;
             }
 
-            $link = URL::signedRoute('instructorevaluations.create', ['selectionID' => $selection->id]);
+            $link = PublicLink::instructorEvaluationCreate($selection);
 
             foreach($selection->schoolclass->instructors as $docente){
                 if(empty($docente->codema)){

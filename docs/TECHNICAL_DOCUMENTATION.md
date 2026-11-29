@@ -534,9 +534,9 @@ Regras normativas:
 | Método | Guarda | Comportamento implementado (`P0-C13`) |
 |--------|--------|---------------|
 | `index` | `Docente` ou `Secretaria`/`Admin` com `registrar frequencia` | Lista seleções `Ativo` do período `Em Andamento`. Docente vê as turmas em que é **docente atual** (`schoolclass.instructors`), inclusive após troca de carga didática; Secretaria/Admin veem todas. |
-| `show` | URL assinada OU docente atual da turma OU Secretaria/Admin com `registrar frequencia`, e o tutor pertence à turma | Exibe os registros de frequência mensal do tutor, o estado do período e o aviso de retificação. |
-| `confirm` (`GET frequencies/{frequency}`) | URL assinada OU docente/Secretaria | Abre a confirmação com o **estado solicitado explícito** (`registered=1/0`). |
-| `update` (`PATCH frequencies/{frequency}`) | URL assinada OU docente atual da turma OU Secretaria/Admin | `UpdateFrequencyRequest` exige `registered` booleano e grava exatamente o valor desejado (idempotente, sem toggle). Bloqueia seleção não `Ativo`, período `Encerrado`, mês fora do semestre e mês futuro/antes do dia 20. Cada alteração grava `frequency.changed` com `before`/`after` via `AuditLogger::frequencyChanged`. |
+| `show` | URL assinada temporária OU docente atual da turma OU Secretaria/Admin com `registrar frequencia`, e o tutor pertence à turma | Exibe os registros de frequência mensal do tutor, o estado do período e o aviso de retificação. |
+| `confirm` (`GET frequencies/{frequency}`) | URL assinada temporária OU docente/Secretaria | Abre a confirmação com o **estado solicitado explícito** (`registered=1/0`). |
+| `update` (`PATCH frequencies/{frequency}`) | URL assinada temporária OU docente atual da turma OU Secretaria/Admin | `UpdateFrequencyRequest` exige `registered` booleano e grava exatamente o valor desejado (idempotente, sem toggle). Bloqueia seleção não `Ativo`, período `Encerrado`, mês fora do semestre e mês futuro/antes do dia 20. Cada alteração grava `frequency.changed` com `before`/`after` via `AuditLogger::frequencyChanged`. |
 
 ### 6.10 Monitores — `TutorController`
 
@@ -600,8 +600,8 @@ Modalidades e regras implementadas (`P0-C14`):
 |--------|--------|---------------|
 | `index` | `Visualizar auto avaliações` | Lista autoavaliações do período (por ano+periodo). |
 | `studentIndex` | `Aluno` | Lista as seleções `Ativo`/`Concluído` do próprio aluno, da mais recente para a mais antiga (mesmo filtro de "monitor efetivo"). |
-| `create` | URL assinada OU `Aluno` autenticado | A seleção deve existir; o período deve estar na janela de avaliação (`isInEvaluationPeriod`); se autenticado, a seleção deve pertencer ao usuário. |
-| `store` | URL assinada (verificação por hash) OU `Aluno` autenticado dono | Verifica se a seleção pertence ao usuário, ou (não autenticado) verifica `Hash::check(json_encode(selection->toArray()), selection_hash)` — o fluxo do link assinado. Usa `updateOrCreate(['selection_id'])`. |
+| `create` | URL assinada temporária OU `Aluno` autenticado | A seleção deve existir; o período deve estar na janela de avaliação (`isInEvaluationPeriod`); a monitoria deve estar `Ativo`; se autenticado, a seleção deve pertencer ao usuário. No fluxo público, um link já submetido informa que a edição exige login. |
+| `store` | URL assinada temporária do `store` OU `Aluno` autenticado dono | Sem login, exige `hasValidSignature()` e que o `selection_id` do corpo coincida com o `selectionID` assinado na URL; revalida janela, estado `Ativo` e inexistência de avaliação prévia (uso único). Autenticado, permite atualizar a própria avaliação. Usa `DB::transaction`, `updateOrCreate(['selection_id'])` e `AuditLogger`. |
 | `show` | Aluno dono, ou `Visualizar auto avaliações` | Exibe uma avaliação. |
 | `edit`/`update` | `Aluno` dono | Edita/atualiza a própria avaliação. |
 | `destroy` | — | Stub vazio. |
@@ -611,8 +611,8 @@ Modalidades e regras implementadas (`P0-C14`):
 Espelha a autoavaliação, mas para docentes:
 - `index` exige `Visualizar avaliações dos docentes`.
 - `instructorIndex` exige `Docente` e lista seleções `Ativo`/`Concluído` das **turmas em que é docente atual** (não apenas solicitante).
-- `create` exige URL assinada ou `Docente` autenticado **docente atual da turma** da seleção; período na janela de avaliação.
-- `store` verifica a propriedade (ou hash sobre o JSON da seleção para links assinados) via `updateOrCreate(['selection_id'])`.
+- `create` exige URL assinada temporária ou `Docente` autenticado **docente atual da turma** da seleção; período na janela de avaliação e monitoria `Ativo`.
+- `store` sem login exige assinatura temporária válida e `selection_id` igual ao `selectionID` assinado; revalida janela/estado e bloqueia nova submissão pública (uso único), com `DB::transaction`, `updateOrCreate(['selection_id'])` e `AuditLogger`. Autenticado, o docente atual atualiza a avaliação.
 - `show` restringe a **docente atual da turma** ou a quem tem a permissão.
 - `edit`/`update` pelo **docente atual da turma**.
 
@@ -626,9 +626,9 @@ Espelha a autoavaliação, mas para docentes:
 | `indexSelfEvaluations` | `Disparar emails` | Seleções **Ativas** sem autoavaliação. |
 | `indexInstructorEvaluations` | `Disparar emails` | Seleções **Ativas** sem avaliação de docente. |
 | `triggerSelections` | `Disparar emails` | Exige modelo ativo **Manual** para `NotifyInstructorAboutSelectAssistant` e `NotifySelectStudent`. Para cada turma selecionada: envia e-mail para o instrutor + cada aluno `Ativo`. |
-| `triggerAttendanceRecords` | `Disparar emails` | Exige modelo ativo Manual para `NotifyInstructorAboutAttendanceRecord`. Para cada frequência: envia e-mail a **todos os docentes atuais da turma** com **URL assinada** para a página de frequência. |
-| `triggerSelfEvaluations` | `Disparar emails` | Exige modelo ativo Manual para `NotifyStudentAboutSelfEvaluation`. Envia e-mail a cada aluno de **monitoria Ativa** sem autoavaliação, com URL assinada para o formulário.
-| `triggerInstructorEvaluations` | `Disparar emails` | Exige modelo ativo Manual para `NotifyInstructorAboutEvaluation`. Envia e-mail a **todos os docentes atuais da turma** com URL assinada. |
+| `triggerAttendanceRecords` | `Disparar emails` | Exige modelo ativo Manual para `NotifyInstructorAboutAttendanceRecord`. Para cada frequência: envia e-mail a **todos os docentes atuais da turma** com **URL assinada temporária** para a página de frequência. |
+| `triggerSelfEvaluations` | `Disparar emails` | Exige modelo ativo Manual para `NotifyStudentAboutSelfEvaluation`. Envia e-mail a cada aluno de **monitoria Ativa** sem autoavaliação, com URL assinada temporária para o formulário.
+| `triggerInstructorEvaluations` | `Disparar emails` | Exige modelo ativo Manual para `NotifyInstructorAboutEvaluation`. Envia e-mail a **todos os docentes atuais da turma** com URL assinada temporária. |
 
 Regras normativas (`DEC-13`, `DEC-14`):
 
@@ -638,10 +638,9 @@ Regras normativas (`DEC-13`, `DEC-14`):
 - **Frequência e avaliação:** avisos enviados a **todos os docentes vinculados à turma**, e somente para monitorias **Ativas** (nunca para *Desligadas*, *Recusadas* ou *Aguardando Confirmação*).
 - **Links assinados temporários:** expiram ao fim da janela de avaliação ou do ciclo mensal de frequência; a ação de salvar valida assinatura, janela, estado elegível e aplica `throttle`; após o envio único da avaliação, o link público é invalidado (edição posterior exige login do titular).
 
-> **Implementado (`P1-C04`, `DEC-13`):** caixa de saída em `mail_outbox`,
-> reenvio apenas de falhas (`/mailoutbox`), disparo a todos os docentes atuais
-> da turma e somente monitorias `Ativo`; a temporariedade e a invalidação após
-> submissão única dos links seguem o `P0-C12`.
+> **Implementado (`P1-C05`, `DEC-14`/`TEC-05`):** links públicos gerados por
+> `temporarySignedRoute`, `store` revalida assinatura/janela/estado, uso único
+> aplicado com auditoria e `throttle` nas rotas públicas; login sem open redirect.
 
 ### 6.16 Usuários — `UserController`
 
@@ -760,7 +759,7 @@ histórico preservado.
   - mês letivo válido para o semestre;
   - mês não futuro e >= dia 20 do mês atual.
 - A **retificação retroativa** de meses passados é permitida enquanto o período estiver `Em Andamento` e a monitoria `Ativo`; cada alteração gera `frequency.changed` com antes/depois.
-- Instrutores **atuais da turma** e a Secretaria/Admin com `registrar frequencia` visualizam/registram via `frequencies.show` (URL assinada ou login), com auditoria.
+- Instrutores **atuais da turma** e a Secretaria/Admin com `registrar frequencia` visualizam/registram via `frequencies.show` (URL assinada temporária ou login), com auditoria.
 
 ### 7.6 Inscrição em uma disciplina (múltiplas turmas)
 Quando um aluno se inscreve, uma `Enrollment` é criada **por turma** que compartilha a mesma `coddis` no período de inscrições. Edição/exclusão operam sobre esse conjunto completo como uma unidade.
@@ -872,7 +871,7 @@ Catálogo central (`App\Enums\MailSendingFrequency`): `Única`, `Mensal`, `Inici
 - `Única`, `Mensal`, `Inicio do período de avaliação`, `Final do período de avaliação`: agendadas pelo `ScheduledTasks` no serviço `scheduler` (ver Seção 8).
 
 ### 11.3 URLs assinadas
-Os links de autoavaliação, avaliação de docente, confirmação de seleção e frequência são gerados com `URL::signedRoute(...)`. Eles permitem acesso direto sem login, mas passam a ser **temporários** (`DEC-14`): expiram ao fim da janela de avaliação ou do ciclo mensal de frequência. O controller valida `hasValidSignature()`; o envio (`store`/`update`) revalida assinatura, janela e estado elegível, aplica `throttle` e, na avaliação, invalida o link após a submissão única (edição posterior exige login do titular).
+Os links de autoavaliação, avaliação de docente e frequência são gerados por `App\Support\PublicLink` com `URL::temporarySignedRoute(...)` (`DEC-14`/`TEC-05`). A expiração usa `CalendarWindow` no fuso `America/Sao_Paulo`: frequência ao fim do mês corrente (23:59:59) e avaliação ao fim de `end_date_evaluations` do período. O controller valida `hasValidSignature()`; o envio público (`store`) revalida a assinatura, exige que o identificador do corpo coincida com o parâmetro assinado, confere janela e estado `Ativo`, aplica `DB::transaction`/auditoria e invalida o link após a submissão única (edição posterior exige login do titular). As rotas públicas usam `throttle:public-evaluation` (10/min por IP+seleção) e `throttle:public-frequency` (20/min por IP). O parâmetro `redirect` do login SenhaÚnica é sanitizado por `App\Rules\InternalRedirect` no middleware `SanitizeLoginRedirect` (apenas caminhos internos relativos).
 
 **Desvio global de e-mail (corrigido — `TEC-07`):** não há
 `Mail::alwaysTo(MAIL_DEV_TEST)` em ambiente algum. Desenvolvimento usa Mailpit
@@ -1119,7 +1118,7 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 - [x] Janela de mês: bloqueada antes do dia 20 e para meses futuros; valida mês letivo do semestre.
 - [x] Retificação retroativa permitida em `Em Andamento`, com `frequency.changed` (antes/depois).
 - [x] Todos os docentes atuais da turma e a Secretaria/Admin com `registrar frequencia` podem registrar/retificar, com auditoria.
-- [x] `show` acessível via URL assinada válida; docente autenticado da turma + tutor pertence à turma.
+- [x] `show` acessível via URL assinada temporária válida; docente autenticado da turma + tutor pertence à turma.
 
 ### 16.7 Monitores
 - [ ] Revoke exige Secretaria/Admin + `Ativo`; exclui frequências futuras não registradas; define Desligado + motdes + dtafimvin.
@@ -1141,7 +1140,7 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 ### 16.10 E-mails
 - [ ] Trigger exige modelo ativo Manual por classe de e-mail (senão aviso).
 - [ ] Trigger de seleção envia e-mail ao instrutor + todos os alunos selecionados.
-- [ ] Trigger de frequência envia e-mail a **todos os docentes da turma** com link assinado; e-mail cancelado se monitor não `Ativo`.
+- [ ] Trigger de frequência envia e-mail a **todos os docentes da turma** com link assinado temporário; e-mail cancelado se monitor não `Ativo`.
 - [ ] Triggers de autoavaliação/avaliação de docente apenas para seleções sem avaliação.
 - [ ] Validação de mês para registros de frequência (meses permitidos, clamp nos limites).
 - [ ] Todos os mailables em fila, com isolamento por destinatário e histórico (caixa de saída).

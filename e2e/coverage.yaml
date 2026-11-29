@@ -1051,7 +1051,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_evaluations.py
-    nodeid: "tests/test_evaluations.py::test_cen_selfeval_010_store_por_link_assinado_valida_hash[chromium]"
+    nodeid: "tests/test_evaluations.py::test_cen_selfeval_010_store_por_link_assinado_e_uso_unico[chromium]"
     status: implemented
   - cen: CEN-SELFEVAL-011
     module: SELFEVAL
@@ -1136,7 +1136,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_evaluations.py
-    nodeid: "tests/test_evaluations.py::test_cen_inseval_007_store_por_link_valida_hash[chromium]"
+    nodeid: "tests/test_evaluations.py::test_cen_inseval_007_store_por_link_e_uso_unico[chromium]"
     status: implemented
   - cen: CEN-INSEVAL-008
     module: INSEVAL

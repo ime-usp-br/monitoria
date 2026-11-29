@@ -15,6 +15,7 @@ use App\Mail\NotifySelectStudent;
 use App\Mail\NotifyStudentAboutSelfEvaluation;
 use App\Mail\NotifyStudentAboutSelectionConfirmation;
 use App\Mail\NotifyInstructorAboutEvaluation;
+use App\Support\PublicLink;
 use \Illuminate\Support\Facades\URL;
 use Session;
 
@@ -226,7 +227,7 @@ class MailTemplateController extends Controller
             $outbox->queue(
                 new NotifyInstructorAboutAttendanceRecord(
                     $frequency,
-                    URL::signedRoute('frequencies.show', ['schoolclass' => $frequency->schoolclass->id, 'tutor' => $frequency->student->id]),
+                    PublicLink::frequencyShow($frequency->schoolclass, $frequency->student->id),
                     $mailtemplate,
                     $instructor
                 ),
@@ -283,7 +284,7 @@ class MailTemplateController extends Controller
             $outbox->queue(
                 new NotifyStudentAboutSelfEvaluation(
                     $selection,
-                    URL::signedRoute('selfevaluations.create', ['selectionID' => $selection->id]),
+                    PublicLink::selfEvaluationCreate($selection),
                     $mailtemplate
                 ),
                 $validated["email"]
@@ -299,7 +300,7 @@ class MailTemplateController extends Controller
             $outbox->queue(
                 new NotifyInstructorAboutEvaluation(
                     $selection,
-                    URL::signedRoute('instructorevaluations.create', ['selectionID' => $selection->id]),
+                    PublicLink::instructorEvaluationCreate($selection),
                     $mailtemplate
                 ),
                 $validated["email"]

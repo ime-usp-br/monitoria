@@ -846,8 +846,8 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o acesso é negado
 - **Implementado (`P0-C13`/`P1-C01`):** o `index` exige Docente **ou** Secretaria/Admin com `registrar frequencia`; a matriz única mantém a permissão da Secretaria com escopo `global` (`PermissionMatrixTest`). No `P1-C02` a listagem do Docente passa a usar `schoolclass.instructors` (docentes atuais), não `requisition.instructor`.
 
-### CEN-FREQUENCY-003 — Show via URL assinada válida
-- **Dado** uma frequência de um tutor numa turma e uma URL assinada válida para `frequencies.show`
+### CEN-FREQUENCY-003 — Show via URL assinada temporária válida
+- **Dado** uma frequência de um tutor numa turma e uma URL assinada temporária válida para `frequencies.show`
 - **Quando** qualquer usuário (inclusive não autenticado) acessa a URL assinada
 - **Então** os registros de frequência mensal do tutor na turma são exibidos
 
@@ -861,13 +861,13 @@ Para todos os cenários, assumir disponíveis:
 - **Verificação (`P1-C02`):** `FrequencyScenarioTest` e `SecretaryRequisitionManagementTest::test_frequencia_acompanha_docentes_atuais_da_turma_apos_troca`.
 
 ### CEN-FREQUENCY-005 — Show negado para tutor que não pertence à turma
-- **Dado** uma URL assinada válida, porém o tutor da rota não pertence à turma da rota
+- **Dado** uma URL assinada temporária válida, porém o tutor da rota não pertence à turma da rota
 - **Quando** o acesso é feito
 - **Então** o acesso é negado
 
 ### CEN-FREQUENCY-006 — Update grava o estado desejado e exige seleção Ativo (idempotente — `TEC-02`)
 - **Dado** uma frequência cuja seleção possui `sitatl="Ativo"` no mês liberado
-- **Quando** um usuário autorizado (URL assinada, docente atual da turma ou Secretaria) envia `PATCH frequencies/{frequency}` com `registered=true` (ou `false`)
+- **Quando** um usuário autorizado (URL assinada temporária, docente atual da turma ou Secretaria) envia `PATCH frequencies/{frequency}` com `registered=true` (ou `false`)
 - **Então** `registered` assume exatamente o valor desejado
 - **E** envios repetidos com o mesmo valor não invertem o estado
 - **E** a frequência valida o **ano/semestre** da monitoria via `school_term_id` (março–junho no 1º; agosto–novembro no 2º), rejeitando período divergente
@@ -896,7 +896,7 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `frequencies.update` é chamado
 - **Então** a operação é executada e `registered` assume o estado desejado (idempotente)
 
-### CEN-FREQUENCY-011 — Update requer autorização (URL assinada, docente atual da turma ou Secretaria)
+### CEN-FREQUENCY-011 — Update requer autorização (URL assinada temporária, docente atual da turma ou Secretaria)
 - **Dado** um requester sem URL assinada e sem vínculo de docente com a turma
 - **Quando** `frequencies.update` é chamado
 - **Então** o acesso é negado
@@ -1063,13 +1063,13 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele acessa `selfevaluations.create`
 - **Então** a página de criação é exibida
 
-### CEN-SELFEVAL-007 — Create via URL assinada para dono ou com seleção existente
-- **Dado** uma seleção existente e uma URL assinada válida
+### CEN-SELFEVAL-007 — Create via URL assinada temporária para dono ou com seleção existente
+- **Dado** uma seleção existente e uma URL assinada temporária válida
 - **Quando** `selfevaluations.create` é acessado por um usuário não autenticado
 - **Então** a página é exibida (fluxo do link assinado)
-- **Dado** uma seleção inexistente (ou URL inválida)
+- **Dado** uma seleção inexistente, URL inválida/expirada ou seleção já submetida
 - **Quando** `selfevaluations.create` é acessado
-- **Então** o acesso é bloqueado
+- **Então** o acesso é bloqueado ou há aviso de que a edição exige login
 
 ### CEN-SELFEVAL-008 — Create por aluno cuja seleção não é sua (autenticado) é negado
 - **Dado** um aluno autenticado tentando avaliar uma seleção de outro aluno
@@ -1082,13 +1082,14 @@ Para todos os cenários, assumir disponíveis:
 - **Então** `updateOrCreate(['selection_id'])` persiste a autoavaliação
 - **E** um segundo envio atualiza o mesmo registro (uma avaliação por seleção)
 
-### CEN-SELFEVAL-010 — Store via link assinado valida hash do JSON da seleção
-- **Dado** um payload com `selection_id` e `selection_hash`
+### CEN-SELFEVAL-010 — Store via link assinado temporário e uso único
+- **Dado** um payload com `selection_id` e a URL temporária de `selfevaluations.store` assinada para a mesma seleção
 - **Quando** o fluxo do link assinado executa `selfevaluations.store` sem autenticação
-- **Então** `Hash::check(json_encode(selection->toArray()), selection_hash)` é verificado
-- **E** com hash válido a avaliação é persistida
+- **Então** `hasValidSignature()` é verificado e o `selection_id` do corpo deve coincidir com o `selectionID` assinado
+- **E** a janela de avaliação e o estado `Ativo` são revalidados
+- **E** com assinatura válida a avaliação é persistida em transação com auditoria
 - **E** o link público de resposta única é invalidado para novas submissões (`DEC-14`)
-- **E** com hash inválido a operação é negada
+- **E** sem assinatura, com assinatura inválida/expirada ou em segunda submissão pública a operação é negada
 
 ### CEN-SELFEVAL-011 — Store exige seleção pertencer ao usuário autenticado
 - **Dado** um aluno autenticado tentando avaliar a seleção de outro aluno
@@ -1097,7 +1098,7 @@ Para todos os cenários, assumir disponíveis:
 
 ### CEN-SELFEVAL-012 — Validação do store
 - **Dado** o endpoint `selfevaluations.store`
-- **Quando** enviados payloads inválidos: ausência de `selection_id`/`selection_hash`, `student_amount`/`homework_amount`/`workload` não inteiros
+- **Quando** enviados payloads inválidos: ausência de `selection_id`, `student_amount`/`homework_amount`/`workload` não inteiros
 - **Então** a validação falha
 - **Quando** `secondary_activity`, `workload_reason` e `comments` são enviados como texto
 - **Então** são aceitos como opcionais
@@ -1159,11 +1160,12 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele envia `instructorevaluations.store` com `ease_of_contact`, `efficiency`, `reliability`, `overall` e `comments`
 - **Então** a avaliação é criada (ou atualizada em novo envio) por `updateOrCreate(['selection_id'])`
 
-### CEN-INSEVAL-007 — Store por link assinado valida hash
-- **Dado** o fluxo de link assinado sem autenticação
+### CEN-INSEVAL-007 — Store por link assinado temporário e uso único
+- **Dado** o fluxo de link assinado temporário sem autenticação
 - **Quando** `instructorevaluations.store` é executado
-- **Então** é verificado o hash sobre o JSON da seleção (`Hash::check`)
-- **E** com hash válido a avaliação é persistida; inválido nega
+- **Então** `hasValidSignature()` é verificado e o `selection_id` do corpo deve coincidir com o `selectionID` assinado
+- **E** janela de avaliação e estado `Ativo` são revalidados
+- **E** com assinatura válida a avaliação é persistida em transação com auditoria; inválida/expirada ou segunda submissão pública nega
 - **E** o link público de resposta única é invalidado após a submissão (`DEC-14`)
 
 ### CEN-INSEVAL-008 — Validação do store
@@ -1718,10 +1720,10 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | `CEN-STUDENT-*` / `CEN-SCHOOLRECORD-*` | §6.5, §6.7, §13 (Student), §14 |
 | `CEN-ENROLLMENT-*` (001–016) | §6.6, §7.6 (multi-turmas), §7.7 (guarda de desinscrição), §14 |
 | `CEN-SELECTION-*` (001–018) | §6.8.1 (5 estados, preterir vs. desligar, unicidade), §7.2–7.3, §8 (frequência na confirmação), §4.14 |
-| `CEN-FREQUENCY-*` (001–011) | §6.9, §7.5 (janela mensal), §11.3 (URLs assinadas) |
+| `CEN-FREQUENCY-*` (001–011) | §6.9, §7.5 (janela mensal), §11.3 (URLs assinadas temporárias) |
 | `CEN-TUTOR-*` (001–011) | §6.10, §7.3 (desligamento), §7.4 (voluntário) |
 | `CEN-CERTIFICATE-*` (001–007) | §6.11 (Atestado de Monitoria, modalidades, protocolo), §12 (LaTeX) |
-| `CEN-SELFEVAL-*` (001–015) | §6.13, §11.3 (hash/link assinado), §14 |
+| `CEN-SELFEVAL-*` (001–015) | §6.13, §11.3 (link assinado temporário e uso único), §14 |
 | `CEN-INSEVAL-*` (001–010) | §6.14, §11.3, §14 |
 | `CEN-MAILTEMPLATE-*` (001–013) | §6.12, §11.1, §14 |
 | `CEN-EMAIL-*` (001–016) | §6.15, §11.1–11.3 |

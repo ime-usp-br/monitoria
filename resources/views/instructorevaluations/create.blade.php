@@ -14,11 +14,10 @@
             <h4 class='text-center mb-5'>{{ $selection->schoolclass->schoolterm->period . ' de ' . $selection->schoolclass->schoolterm->year }}</h4>
 
             <form method="POST"
-                action="{{ route('instructorevaluations.store') }}"
+                action="{{ $storeUrl }}"
             >
                 @csrf
                 <input name="selection_id" value="{{$selection->id}}" type="hidden">
-                <input name="selection_hash" value="{{ Illuminate\Support\Facades\Hash::make(json_encode($selection->toArray())) }}" type="hidden">
 
                 @include('instructorevaluations.partials.form', ['buttonText' => 'Cadastrar'])
             </form>

@@ -887,8 +887,10 @@ Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 
 ### 12.3 Links assinados
 
-- Preferir URLs obtidas do Mailpit (fluxo real) ou do manifesto do seed (URLs pré-calculadas para as seleções semeadas).
-- Testar URL válida, URL com hash alterado e URL de outro usuário.
+- Os links de frequência e avaliação são **temporários** (`temporarySignedRoute`): frequência expira no fim do mês corrente e avaliação no fim da janela de `end_date_evaluations` (`DEC-14`).
+- Preferir URLs obtidas do Mailpit (fluxo real) ou do manifesto do seed (URLs temporárias pré-calculadas para as seleções semeadas). Todas as URLs do manifesto expiram no fuso `America/Sao_Paulo`.
+- Testar URL válida, URL com assinatura alterada/expirada e URL de outro usuário.
+- A submissão pública das avaliações usa a URL assinada de `store`; após o primeiro envio a mesma URL é recusada (uso único), restando a edição autenticada pelo titular.
 - Não reutilizar URL assinada entre testes; elas carregam IDs e expiração.
 - O runner **não** precisa de `docker.sock`: a geração ad-hoc via `e2e:signed-url` é apenas uma ferramenta de manutenção/depuração no host.
 

@@ -6,10 +6,12 @@ use App\Http\Requests\StoreSelfEvaluationRequest;
 use App\Http\Requests\UpdateSelfEvaluationRequest;
 use App\Http\Requests\IndexSelfEvaluationRequest;
 use App\Http\Requests\CreateSelfEvaluationRequest;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use App\Models\SelfEvaluation;
 use App\Models\SchoolTerm;
+use App\Services\AuditLogger;
 use App\Services\SchoolTermLocator;
+use App\Support\PublicLink;
 use App\Models\Selection;
 use App\Enums\SelectionStatus;
 use App\Models\Student;
@@ -80,7 +82,9 @@ class SelfEvaluationController extends Controller
      */
     public function create(CreateSelfEvaluationRequest $request)
     {
-        if($request->has("signature")){
+        $signed = $request->has("signature");
+
+        if($signed){
             if(!$request->hasValidSignature()){
                 abort(403);
             }
@@ -94,7 +98,8 @@ class SelfEvaluationController extends Controller
 
         $validated = $request->validated();
 
-        $selection = Selection::find($validated["selectionID"]);
+        $selection = Selection::with(['student', 'schoolclass.schoolterm', 'selfevaluation'])
+            ->find($validated["selectionID"]);
 
         if(!$selection){
             Session::flash('alert-warning', 'Monitoria não encontrada.');
@@ -102,14 +107,24 @@ class SelfEvaluationController extends Controller
         }elseif(!$selection->schoolclass->schoolterm->isInEvaluationPeriod()){
             Session::flash('alert-warning', 'Período de avaliação encerrado.');
             return redirect("/");
+        }elseif($selection->status_enum !== SelectionStatus::Ativo){
+            Session::flash('alert-warning', 'Esta monitoria encontra-se com status '.$selection->sitatl.'.');
+            return redirect("/");
         }elseif(Auth::check()){
             if($selection->student->codpes != Auth::user()->codpes){
                 Session::flash('alert-warning', 'Essa monitoria não pertence a você.');
                 return redirect("/");
             }
+        }elseif($selection->selfevaluation){
+            Session::flash('alert-warning', 'Esta avaliação já foi enviada. Para editá-la, entre com a SenhaÚnica.');
+            return redirect("/");
         }
 
-        return view("selfevaluations.create", compact("selection"));
+        $storeUrl = $signed
+            ? PublicLink::selfEvaluationStore($selection)
+            : route("selfevaluations.store");
+
+        return view("selfevaluations.create", compact("selection", "storeUrl"));
         
     }
 
@@ -123,28 +138,55 @@ class SelfEvaluationController extends Controller
     {
         $validated = $request->validated();
 
-        $selection = Selection::find($validated["selection_id"]);
+        $selection = Selection::with(['student', 'schoolclass.schoolterm'])
+            ->find($validated["selection_id"]);
 
         if(!$selection){
             Session::flash('alert-warning', 'Monitoria não encontrada.');
             return redirect("/");
-        }elseif(Auth::check()){
-            if($selection->student->codpes != Auth::user()->codpes){
+        }
+
+        $authenticated = Auth::check();
+
+        if($authenticated){
+            if(!$selection->student || (string) $selection->student->codpes !== (string) Auth::user()->codpes){
                 Session::flash('alert-warning', 'Essa monitoria não pertence a você.');
                 return redirect("/");
             }
-        }elseif(!Hash::check(json_encode($selection->toArray()),$validated["selection_hash"])){
-            Session::flash('alert-warning', 'Essa monitoria não pertence a você.');
+        }else{
+            abort_unless($request->hasValidSignature(), 403);
+            abort_unless((int) $request->query("selectionID") === (int) $selection->id, 403);
+        }
+
+        if(!$selection->schoolclass?->schoolterm?->isInEvaluationPeriod()){
+            Session::flash('alert-warning', 'Período de avaliação encerrado.');
             return redirect("/");
         }
 
-        SelfEvaluation::updateOrCreate(["selection_id"=>$selection->id],$validated);
+        if($selection->status_enum !== SelectionStatus::Ativo){
+            Session::flash('alert-warning', 'Esta monitoria encontra-se com status '.$selection->sitatl.'.');
+            return redirect("/");
+        }
+
+        $existing = SelfEvaluation::where("selection_id", $selection->id)->exists();
+
+        if(!$authenticated && $existing){
+            Session::flash('alert-warning', 'Esta avaliação já foi enviada. Para editá-la, entre com a SenhaÚnica.');
+            return redirect("/");
+        }
+
+        $payload = collect($validated)->except(["selection_id", "selection_hash"])->all();
+
+        DB::transaction(function () use ($selection, $payload, $existing) {
+            $evaluation = SelfEvaluation::updateOrCreate(["selection_id" => $selection->id], $payload);
+
+            app(AuditLogger::class)->selfEvaluationSubmitted($evaluation, $existing ? "updated" : "created");
+        });
 
         Session::flash('alert-success', 'Avaliação cadastrada com sucesso.');
 
-        if(!Auth::check()){
+        if(!$authenticated){
             return redirect("/");
-
         }
 
         return redirect(route("selfevaluations.studentIndex"));

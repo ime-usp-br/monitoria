@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Services\AuditLogger;
 use App\Services\FrequencyService;
 use App\Services\SchoolTermLocator;
+use App\Support\CalendarWindow;
 use Auth;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -115,6 +116,7 @@ class FrequencyController extends Controller
             'monitor' => $tutor,
             'turma' => $schoolclass,
             'signature' =>$request->signature,
+            'expires' => $this->linkExpiration($request),
         ]);
     }
 
@@ -155,6 +157,7 @@ class FrequencyController extends Controller
             'targetRegistered' => $targetRegistered,
             'monthName' => $this->monthName((int) $frequency->month),
             'blockedReason' => $this->frequencyService->blockedReason($frequency),
+            'expires' => $this->linkExpiration($request),
         ]);
     }
 
@@ -236,6 +239,17 @@ class FrequencyController extends Controller
             11 => 'novembro',
             12 => 'dezembro',
         ][$month] ?? (string) $month;
+    }
+
+    private function linkExpiration(Request $request): int
+    {
+        $expires = $request->query('expires');
+
+        if (is_numeric($expires) && (int) $expires > CalendarWindow::now()->getTimestamp()) {
+            return (int) $expires;
+        }
+
+        return CalendarWindow::now()->endOfMonth()->getTimestamp();
     }
 
     /**

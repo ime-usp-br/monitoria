@@ -33,9 +33,9 @@
                                     <td>{{ $frequencia->registered ? 'Sim' : 'Não' }}</td>
 
                                     @if($frequencia->registered)
-                                        <td style="width: 150px;"><a href="{{ \Illuminate\Support\Facades\URL::signedRoute('frequencies.confirm',['frequency'=>$frequencia->id,'registered'=>0]) }}" class="btn btn-outline-danger btn-sm">Desmarcar</a></td>
+                                        <td style="width: 150px;"><a href="{{ \Illuminate\Support\Facades\URL::temporarySignedRoute('frequencies.confirm', $expires, ['frequency'=>$frequencia->id,'registered'=>0]) }}" class="btn btn-outline-danger btn-sm">Desmarcar</a></td>
                                     @else
-                                        <td style="width: 150px;"><a href="{{ \Illuminate\Support\Facades\URL::signedRoute('frequencies.confirm',['frequency'=>$frequencia->id,'registered'=>1]) }}" class="btn btn-outline-success btn-sm">Registrar</a></td>
+                                        <td style="width: 150px;"><a href="{{ \Illuminate\Support\Facades\URL::temporarySignedRoute('frequencies.confirm', $expires, ['frequency'=>$frequencia->id,'registered'=>1]) }}" class="btn btn-outline-success btn-sm">Registrar</a></td>
                                     @endif
                                 </tr>
                             @endforeach

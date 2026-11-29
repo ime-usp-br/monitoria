@@ -28,11 +28,11 @@
                     @if($blockedReason)
                         <div class="alert alert-warning">{{ $blockedReason }}</div>
 
-                        <a href="{{ \Illuminate\Support\Facades\URL::signedRoute('frequencies.show', ['schoolclass' => $frequency->schoolclass->id, 'tutor' => $frequency->student->id]) }}"
+                        <a href="{{ \Illuminate\Support\Facades\URL::temporarySignedRoute('frequencies.show', $expires, ['schoolclass' => $frequency->schoolclass->id, 'tutor' => $frequency->student->id]) }}"
                            class="btn btn-secondary">Voltar</a>
                     @else
                         <form method="POST"
-                              action="{{ \Illuminate\Support\Facades\URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]) }}">
+                              action="{{ \Illuminate\Support\Facades\URL::temporarySignedRoute('frequencies.update', $expires, ['frequency' => $frequency->id]) }}">
                             @csrf
                             @method('PATCH')
                             <input type="hidden" name="registered" value="{{ $targetRegistered ? 1 : 0 }}">
@@ -41,7 +41,7 @@
                                 Confirmar {{ $targetRegistered ? 'registro' : 'desmarcação' }}
                             </button>
 
-                            <a href="{{ \Illuminate\Support\Facades\URL::signedRoute('frequencies.show', ['schoolclass' => $frequency->schoolclass->id, 'tutor' => $frequency->student->id]) }}"
+                            <a href="{{ \Illuminate\Support\Facades\URL::temporarySignedRoute('frequencies.show', $expires, ['schoolclass' => $frequency->schoolclass->id, 'tutor' => $frequency->student->id]) }}"
                                class="btn btn-secondary">Cancelar</a>
                         </form>
                     @endif
