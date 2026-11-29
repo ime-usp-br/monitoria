@@ -10,6 +10,7 @@ use App\Models\Enrollment;
 use App\Models\Requisition;
 use App\Models\SelfEvaluation;
 use App\Models\SchoolTerm;
+use App\Enums\SelectionStatus;
 use Carbon\Carbon;
 
 
@@ -26,13 +27,18 @@ class Selection extends Model
         'selecionado_sem_inscricao',
         'codpescad',# Código da Pessoal que Cadastrou
         'dtafimvin',# Data Fim Vinculo
-        'sitatl',# Situação Atual - Ativo, Concluido e Desligado 
+        'sitatl',# Situação Atual - Aguardando Confirmação, Recusado, Ativo, Concluído e Desligado
         'motdes',# Motivo do Desligamento
     ];
 
     protected $casts = [
         'dtafimvin' => 'date:d/m/Y',
     ];
+
+    public function getStatusEnumAttribute(): ?SelectionStatus
+    {
+        return SelectionStatus::fromLegacy($this->attributes['sitatl'] ?? null);
+    }
 
     public function setDtafimvinAttribute($value)
     {

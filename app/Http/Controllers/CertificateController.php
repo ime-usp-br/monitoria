@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SelectionStatus;
 use App\Http\Requests\IndexCertificateRequest;
 use Illuminate\Http\Request;
 use App\Models\Selection;
@@ -80,11 +81,13 @@ class CertificateController extends Controller
             return redirect("login");
         }
 
-        if($selection->sitatl == "Concluido" || $selection->sitatl == "Ativo"){
+        $status = SelectionStatus::fromLegacy($selection->sitatl);
+
+        if($status === SelectionStatus::Concluido || $status === SelectionStatus::Ativo){
             // Para a Secretaria/Administrador, que encaminha ao USP ASSINA,
             // o certificado é gerado normalmente (sem assinatura em foto).
             if($isSecretariaAdmin){
-                $template = $selection->sitatl == "Concluido" ? "certificates.completed" : "certificates.ongoing";
+                $template = $status === SelectionStatus::Concluido ? "certificates.completed" : "certificates.ongoing";
                 return (new LaraTeX($template))->with([
                     'selection' => $selection,
                 ])->download('atestado_' . $selection->student->codpes . '.pdf');

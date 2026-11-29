@@ -9,6 +9,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolRecord;
 use App\Models\Course;
 use App\Models\Selection;
+use App\Enums\SchoolTermStatus;
 use Carbon\Carbon;
 
 class SchoolTerm extends Model
@@ -123,6 +124,11 @@ class SchoolTerm extends Model
         return $value ? Carbon::parse($value)->format('d/m/Y') : '';
     }
 
+    public function getStatusEnumAttribute(): ?SchoolTermStatus
+    {
+        return SchoolTermStatus::fromLegacy($this->attributes['status'] ?? null);
+    }
+
     public function schoolclasses()
     {
         return $this->hasMany(SchoolClass::class);
@@ -205,7 +211,7 @@ class SchoolTerm extends Model
 
     public static function getOpenSchoolTerm()
     {
-        return SchoolTerm::where(['status'=>'Aberto'])->first();
+        return SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->first();
     }
 
     public static function getLatest()

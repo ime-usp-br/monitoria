@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Enums\SelectionStatus;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -66,7 +67,7 @@ class NotifyCertificateRequest extends Mailable implements ShouldQueue
         // Gera o certificado (atestado) em PDF e anexa ao e-mail enviado à
         // Secretaria, para que ela possa encaminhar ao USP ASSINA para
         // validação e posterior envio ao aluno.
-        $template = $this->selection->sitatl == "Concluido"
+        $template = SelectionStatus::fromLegacy($this->selection->sitatl) === SelectionStatus::Concluido
             ? "certificates.completed"
             : "certificates.ongoing";
 

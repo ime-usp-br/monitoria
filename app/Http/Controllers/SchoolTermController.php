@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SchoolTermStatus;
 use App\Http\Requests\StoreSchoolTermRequest;
 use App\Http\Requests\UpdateSchoolTermRequest;
 use App\Http\Requests\DownloadPublicNoticeRequest;
@@ -59,8 +60,8 @@ class SchoolTermController extends Controller
 
         $validated = $request->validated();
 
-        if($validated['status'] == 'Aberto'){
-            $estadoEmAberto = SchoolTerm::where('status', 'Aberto')->first();
+        if(SchoolTermStatus::fromLegacy($validated['status']) === SchoolTermStatus::EmAndamento){
+            $estadoEmAberto = SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->first();
             if($estadoEmAberto){
                 Session::flash("alert-warning", "O período letivo {$estadoEmAberto->period} de {$estadoEmAberto->year} consta com estado em aberto, o sistema permite apenas um período letivo com 
                 estado em aberto por vez.");
@@ -121,8 +122,8 @@ class SchoolTermController extends Controller
 
         $validated = $request->validated();
 
-        if($validated['status'] == 'Aberto'){
-            $estadoEmAberto = SchoolTerm::where('status', 'Aberto')->where('id', '!=', $schoolterm->id)->first();
+        if(SchoolTermStatus::fromLegacy($validated['status']) === SchoolTermStatus::EmAndamento){
+            $estadoEmAberto = SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->where('id', '!=', $schoolterm->id)->first();
             if($estadoEmAberto){
                 Session::flash("alert-warning", "O período letivo {$estadoEmAberto->period} de {$estadoEmAberto->year} consta com estado em aberto, o sistema permite apenas um período letivo com 
                 estado em aberto por vez.");

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SchoolTermStatus;
 use App\Http\Requests\StoreSelectionRequest;
 use App\Http\Requests\UpdateSelectionRequest;
 use App\Http\Requests\SelectUnenrolledSelectionRequest;
@@ -106,7 +107,7 @@ class SelectionController extends Controller
         }
 
         if($inscricao->student->selections()
-                              ->whereHas('schoolclass.schoolterm', function ($query) {return $query->where(['status'=>'Aberto']);})
+                              ->whereHas('schoolclass.schoolterm', function ($query) {return $query->whereIn('status', SchoolTermStatus::openValues());})
                               ->where('school_class_id', '!=', $inscricao->schoolclass->id)->exists()){
             Session::flash('alert-warning', 'Aluno já foi eleito monitor de outra turma.');
             return back();

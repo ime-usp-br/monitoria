@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Enums\SchoolTermStatus;
+use App\Enums\SelectionStatus;
 use App\Models\Activity;
 use App\Models\ClassSchedule;
 use App\Models\Department;
@@ -167,8 +169,8 @@ abstract class ScenarioTestCase extends TestCase
     }
 
     /**
-     * Creates an "Aberto" SchoolTerm whose requisition/enrollment/evaluation
-     * windows include today, so requisition/enrollment flows are allowed.
+     * Creates an open ("Em Andamento") SchoolTerm whose requisition/enrollment/
+     * evaluation windows include today, so those flows are allowed.
      */
     protected function createOpenTerm(array $overrides = []): SchoolTerm
     {
@@ -188,7 +190,7 @@ abstract class ScenarioTestCase extends TestCase
         return [
             'year' => (int) $today->format('Y'),
             'period' => '1° Semestre',
-            'status' => 'Aberto',
+            'status' => SchoolTermStatus::EmAndamento->value,
             'max_enrollments' => 5,
             'started_at' => $date(-30),
             'finished_at' => $date(60),
@@ -211,7 +213,7 @@ abstract class ScenarioTestCase extends TestCase
         return SchoolTerm::create(array_merge([
             'year' => (int) $today->format('Y') - 1,
             'period' => '2° Semestre',
-            'status' => 'Fechado',
+            'status' => SchoolTermStatus::Encerrado->value,
             'max_enrollments' => 5,
             'started_at' => $date(-600),
             'finished_at' => $date(-300),
@@ -253,11 +255,11 @@ abstract class ScenarioTestCase extends TestCase
 
     protected function createRequisition(array $attributes = []): Requisition
     {
-        $instructor = $attributes['instructor_id']
+        $instructor = isset($attributes['instructor_id'])
             ? Instructor::find($attributes['instructor_id'])
             : $this->createInstructor();
 
-        $class = $attributes['school_class_id']
+        $class = isset($attributes['school_class_id'])
             ? SchoolClass::find($attributes['school_class_id'])
             : $this->createSchoolClass();
 
@@ -281,8 +283,8 @@ abstract class ScenarioTestCase extends TestCase
 
     protected function createEnrollment(array $attributes = []): Enrollment
     {
-        $student = $attributes['student_id'] ? Student::find($attributes['student_id']) : $this->createStudent();
-        $class = $attributes['school_class_id'] ? SchoolClass::find($attributes['school_class_id']) : $this->createSchoolClass();
+        $student = isset($attributes['student_id']) ? Student::find($attributes['student_id']) : $this->createStudent();
+        $class = isset($attributes['school_class_id']) ? SchoolClass::find($attributes['school_class_id']) : $this->createSchoolClass();
 
         return Enrollment::create(array_merge([
             'student_id' => $student->id,
@@ -314,7 +316,7 @@ abstract class ScenarioTestCase extends TestCase
                     'requisition_id' => $requisition->id,
                     'selecionado_sem_inscricao' => 0,
                     'codpescad' => 1,
-                    'sitatl' => 'Ativo',
+                    'sitatl' => SelectionStatus::Ativo->value,
                     'motdes' => null,
                 ],
                 \Illuminate\Support\Arr::except($attributes, ['dtafimvin', 'selection_id', 'student_id', 'school_class_id', 'enrollment_id', 'requisition_id'])

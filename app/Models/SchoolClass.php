@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SchoolTermStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\SchoolTerm;
@@ -107,7 +108,7 @@ class SchoolClass extends Model
     public static function whereInOpenSchoolTerm()
     {
         return SchoolClass::whereHas('schoolterm', function($query){
-            $query->where(['status'=>'Aberto']);
+            $query->whereIn('status', SchoolTermStatus::openValues());
         });
     }
 
@@ -129,11 +130,7 @@ class SchoolClass extends Model
     }
 
     public function isSchoolTermOpen(){
-        if($this->schoolterm->status == "Aberto"){
-            return true;
-        }else{
-            return false;
-        }
+        return $this->schoolterm->status_enum?->isAndamento() === true;
     }
 
     public function isRequisitionPeriod()

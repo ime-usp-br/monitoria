@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Enums\SchoolTermStatus;
 use App\Models\SchoolTerm;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -25,7 +26,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
 
         $this->assertSessionHasWarningContaining('apenas um período letivo');
         $this->assertSame($countBefore, SchoolTerm::count());
-        $this->assertDatabaseHas('school_terms', ['id' => $open->id, 'status' => 'Aberto']);
+        $this->assertDatabaseHas('school_terms', ['id' => $open->id, 'status' => 'Em Andamento']);
     }
 
     public function test_cen_schoolterm_002_criar_periodo_fechado_com_outro_aberto_eh_permitido()
@@ -38,7 +39,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
             ->assertRedirect('/schoolterms');
 
         $this->assertDatabaseHas('school_terms', ['year' => 2027, 'period' => '1° Semestre', 'status' => 'Fechado']);
-        $this->assertSame(1, SchoolTerm::where('status', 'Aberto')->count());
+        $this->assertSame(1, SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->count());
     }
 
     public function test_cen_schoolterm_003_criar_periodo_com_inicio_depois_do_fim_rejeitado()
@@ -143,7 +144,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
 
         $this->assertSessionHasWarningContaining('apenas um período letivo');
         $this->assertDatabaseHas('school_terms', ['id' => $b->id, 'status' => 'Fechado']);
-        $this->assertDatabaseHas('school_terms', ['id' => $a->id, 'status' => 'Aberto']);
+        $this->assertDatabaseHas('school_terms', ['id' => $a->id, 'status' => 'Em Andamento']);
     }
 
     public function test_cen_schoolterm_010_atualizar_proprio_periodo_aberto_manter_aberto_permitido()
@@ -157,7 +158,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
             ->assertRedirect('/schoolterms');
 
         $this->assertDatabaseHas('school_terms', ['id' => $a->id, 'status' => 'Aberto', 'max_enrollments' => 9]);
-        $this->assertSame(1, SchoolTerm::where('status', 'Aberto')->count());
+        $this->assertSame(1, SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->count());
     }
 
     public function test_cen_schoolterm_011_atualizar_de_fechado_para_aberto_sem_outro_aberto_permitido()
@@ -175,7 +176,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
             ->assertRedirect('/schoolterms');
 
         $this->assertDatabaseHas('school_terms', ['id' => $b->id, 'status' => 'Aberto']);
-        $this->assertSame(1, SchoolTerm::where('status', 'Aberto')->count());
+        $this->assertSame(1, SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->count());
     }
 
     public function test_cen_schoolterm_012_substituir_edital_na_atualizacao()

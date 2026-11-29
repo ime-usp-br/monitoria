@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SchoolTermStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Student;
@@ -54,7 +55,7 @@ class Enrollment extends Model
         return $this->student->selections()->whereHas('schoolclass', function ($query) use ($schoolclass_id){
             return $query->where('id', '!=', $schoolclass_id)
                          ->whereHas('schoolterm', function($query){
-                            $query->where(['status'=>'Aberto']);
+                            $query->whereIn('status', SchoolTermStatus::openValues());
                         });
         })->first() ? 1 : 0;
     }

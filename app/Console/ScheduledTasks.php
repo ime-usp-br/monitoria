@@ -2,6 +2,7 @@
 
 namespace App\Console;
 
+use App\Enums\SelectionStatus;
 use App\Mail\NotifyInstructorAboutAttendanceRecord;
 use App\Mail\NotifyInstructorAboutEvaluation;
 use App\Mail\NotifyInstructorAboutSelectAssistant;
@@ -81,7 +82,7 @@ class ScheduledTasks
             })->where('sitatl', 'Ativo')->get();
 
             foreach ($selections as $selection) {
-                $selection->sitatl = 'Concluido';
+                $selection->sitatl = SelectionStatus::Concluido->value;
                 $selection->save();
             }
         }

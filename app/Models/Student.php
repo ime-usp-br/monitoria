@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SchoolTermStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Uspdev\Replicado\DB;
@@ -81,7 +82,7 @@ class Student extends Model
     {
         return $this->selections()->whereHas('schoolclass', function ($query){
             return $query->whereHas('schoolterm', function ($query){
-                return $query->where(['status'=>'Aberto']);
+                return $query->whereIn('status', SchoolTermStatus::openValues());
             });
         })->first();
     }
@@ -89,7 +90,7 @@ class Student extends Model
     public function getSchoolRecordFromOpenSchoolTerm()
     {
         $record = $this->schoolrecords()->whereHas('schoolterm', function($query){
-                        $query->where('status','=', 'Aberto');
+                        $query->whereIn('status', SchoolTermStatus::openValues());
                     })->first();
         return $record;
     }

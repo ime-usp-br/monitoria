@@ -62,8 +62,16 @@ Para todos os cenários, assumir disponíveis:
 7. **Solicitação de monitor:** `Requisition` do docente para a turma com `requested_number=1`, `priority=1`, com as 3 atividades padrão.
 8. **Aluno cadastrado:** `Student` com codpes/nompes/codema; `SchoolRecord` do período enviado.
 9. **Inscrição:** `Enrollment` do aluno na turma.
+10. **Status canônicos (`P0-C03`):**
+    - Período letivo (`SchoolTermStatus`): `Em Preparação`, `Em Andamento`, `Encerrado`.
+    - Monitoria (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído`, `Desligado`.
+    - `ScenarioTestCase::createOpenTerm()` cria `Em Andamento` e
+      `createClosedTerm()` cria `Encerrado`; `createSelection()` usa `Ativo`.
+    - `fromLegacy()` mantém a leitura de `Aberto`/`Fechado`/`Selecionado`/`Concluido`
+      durante a transição, e a migration `normalize_legacy_statuses` normaliza os
+      dados existentes (`EnumsTest`, `StatusMigrationTest`).
 
-> **Nota (`DEC-07B`):** o Período Letivo opera em **3 estados**: **Em Preparação** (máx. 1), **Em Andamento** (máx. 1) e **Encerrado**. Pode existir 1 Em Preparação e 1 Em Andamento ao mesmo tempo. Os cenários usam **"período vigente"** para o estado correspondente à etapa (Em Preparação/Em Andamento); onde a implementação atual ainda usar `status="Aberto"`, leia-se o estado correspondente.
+> **Nota (`DEC-07B`):** o Período Letivo opera em **3 estados**: **Em Preparação** (máx. 1), **Em Andamento** (máx. 1) e **Encerrado**. Pode existir 1 Em Preparação e 1 Em Andamento ao mesmo tempo. Os cenários usam **"período vigente"** para o estado correspondente à etapa (Em Preparação/Em Andamento); o vocabulário legado `Aberto`/`Fechado` é aceito apenas como compatibilidade de leitura e é normalizado pela migration.
 
 ### 1.3 Estratégia de verificação aprovada (`DEC-21`)
 
@@ -77,6 +85,8 @@ Para todos os cenários, assumir disponíveis:
 ---
 
 ## 2. Cenários — Período Letivo (`SchoolTerm`)
+
+**Fundação implementada (`P0-C03`):** `SchoolTermStatus` é a fonte única dos estados e `SchoolTerm::status_enum` lê tanto o vocabulário canônico quanto o legado. A migration `normalize_legacy_statuses` converteu `Aberto`→`Em Andamento` e `Fechado`→`Encerrado`, com `down()` reversível; `StatusMigrationTest` cobre os dois sentidos. A regra de slots e a rejeição de duplicidade continuam no `P0-C07`.
 
 ### CEN-SCHOOLTERM-001 — Criar segundo período Em Andamento (ou segundo Em Preparação) é bloqueado (`DEC-07B`)
 - **Dado** que existe um `SchoolTerm` com `status="Em Andamento"` e outro com `status="Em Preparação"`

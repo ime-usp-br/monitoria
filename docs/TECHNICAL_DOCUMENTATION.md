@@ -112,7 +112,7 @@ O sistema **deixa de assumir um único semestre "Aberto" global** e passa a oper
 
 - A preparação do próximo semestre pode ocorrer **simultaneamente** ao semestre atual em andamento (`DEC-07B`).
 - Cada tela e funcionalidade opera explicitamente sobre o semestre correspondente à sua etapa. Telas administrativas exibem o seletor do semestre na URL e no cabeçalho.
-- A conclusão automática de um semestre **Em Andamento** transforma `Ativo` → `Concluido` quando sua data final é atingida, com **recuperação de atrasos** pelo agendador dedicado (`DEC-07`).
+- A conclusão automática de um semestre **Em Andamento** transforma `Ativo` → `Concluído` quando sua data final é atingida, com **recuperação de atrasos** pelo agendador dedicado (`DEC-07`).
 
 As janelas de datas continuam controlando o acesso:
 
@@ -122,13 +122,18 @@ As janelas de datas continuam controlando o acesso:
 | `isEnrollmentPeriod()` | `start_date_enrollments <= now() <= end_date_enrollments` |
 | `isEvaluationPeriod()` (estático) / `isInEvaluationPeriod()` (instância) | `start_date_evaluations <= now() <= end_date_evaluations` |
 
+- **Fundação implementada (`P0-C03`):** `app/Enums/SchoolTermStatus.php` define
+  `EmPreparacao`, `EmAndamento` e `Encerrado`, com `label()`, `values()`,
+  `fromLegacy()` e o mapeamento `Aberto`→`Em Andamento` / `Fechado`→`Encerrado`.
+  A migration `normalize_legacy_statuses` normaliza os dados existentes e tem
+  `down()` reversível. `SchoolTerm::status_enum` expõe o Enum sem quebrar a
+  coluna legada `status`.
 - **Datas civis inclusivas:** todas as janelas valem **até 23:59:59 do último dia**, no fuso `America/Sao_Paulo`, exibido claramente na interface (`DEC-07`).
 - **Proibição de sobrescrita silenciosa:** o formulário de cadastro deve **rejeitar** um `(ano, semestre)` que já exista. Alterações em período existente só pela função **Editar**, com confirmação e registro em auditoria. O código atual usa `updateOrCreate` no `store`, o que sobrescreve silenciosamente; isso será corrigido na Fase 2.
 - **Edital com link público e compartilhável:** o download do Edital passa a ser um **link `GET` direto, estável e compartilhável pelo identificador do semestre** (`DEC-23`).
 - **Mutators:** os campos de data de `SchoolTerm` são armazenados/recuperados no formato `d/m/Y`; datas de início usam `startOfDay` e datas de fim `endOfDay`, e os accessors retornam `d/m/Y`.
 
-> **[Alvo Fase 2 — DEC-07 / DEC-07B / DEC-23]:** implementar o campo/Enum de estado
-> com "Em Preparação", "Em Andamento" e "Encerrado"; fazer o `store` rejeitar
+> **[Alvo Fase 2 — DEC-07 / DEC-23]:** fazer o `store` rejeitar
 > duplicidade em vez de `updateOrCreate`; trocar o download de edital de `POST`
 > com caminho de pasta por `GET` estável por semestre; aplicar validações de
 > janela com 23:59:59 em `America/Sao_Paulo`.
@@ -149,10 +154,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 ### 4.2 `school_terms`
 `id` PK; `year` (uint); `period`; `status`; `max_enrollments` (int); `public_notice_file_path` (nullable); `started_at`; `finished_at`; `start_date_requisitions`; `end_date_requisitions`; `start_date_enrollments`; `end_date_enrollments`; `start_date_evaluations` (adicionado depois); `end_date_evaluations` (adicionado depois). **Única: `(year, period)`.** (Coluna `evaluation_period` removida.)
 
-> **[Alvo Fase 2 — DEC-07 / DEC-07B]:** `status` passa a representar os 3 estados
-> oficiais (**Em Preparação**, **Em Andamento**, **Encerrado**), no lugar do
-> singleton "Aberto/Fechado". Datas finais são inclusivas até 23:59:59 em
-> `America/Sao_Paulo`.
+`status` armazena os valores canônicos **Em Preparação**, **Em Andamento** e **Encerrado** (`SchoolTermStatus`). A migration `normalize_legacy_statuses` converteu `Aberto`→`Em Andamento` e `Fechado`→`Encerrado`; o accessor `status_enum` aceita os dois vocabulários durante a transição. As datas finais são inclusivas até 23:59:59 em `America/Sao_Paulo` (correção comportamental no `P0-C08`).
 
 ### 4.3 `departments`
 `id` PK; `codset` (única); `nomabvset`; `nomset`; `sglund`; `nomund`.
@@ -192,16 +194,15 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 ### 4.14 `selections`
 `id` PK; `student_id` FK→students (cascade); `school_class_id` FK→school_classes (cascade); `enrollment_id` FK→enrollments (cascade); `requisition_id` FK→requisitions (cascade); `selecionado_sem_inscricao` (bool default 0); `codpescad` (int — codpes de quem cadastrou); `dtafimvin` (string nullable); `sitatl` (string nullable); `motdes` (string(512) nullable — motivo do desligamento).
 
-Estados hoje no código: `Ativo`, `Concluido`, `Desligado`.
+Estados oficiais (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído` e `Desligado`. `Selection::status_enum` e `SelectionStatus::fromLegacy()` aceitam `Selecionado`→`Aguardando Confirmação` e `Concluido`→`Concluído`; a migration `normalize_legacy_statuses` já converteu `Concluido` para `Concluído`. `SelectionStatusMachine` define as transições e as regras de Preterir/Desligar/Reeleger.
 
-> **[Alvo Fase 2 — DEC-03 / DEC-04]:** `sitatl` passa a ter **5 estados oficiais**:
-> `Selecionado` (Aguardando Confirmação), `Recusado`, `Ativo`, `Concluido` e
-> `Desligado`. Serão adicionadas as colunas `confirm_sent_at`, `confirmed_at` e
-> `declined_at`. A unicidade estrita (máx. 1 monitoria vigente por aluno/semestre
-> e por turma, considerando `Selecionado` e `Ativo`) é garantida no banco. Toda
-> seleção vincula explicitamente a **solicitação docente** correta em turmas
-> multi-docente. `selecionado_sem_inscricao = true` passa a registrar **autor e
-> motivo**. Fica proibido `DELETE CASCADE` em registros com histórico (`DEC-05`).
+> **[Alvo Fase 2 — DEC-03 / DEC-04]:** serão adicionadas as colunas
+> `confirm_sent_at`, `confirmed_at` e `declined_at`. A unicidade estrita
+> (máx. 1 monitoria vigente por aluno/semestre e por turma, considerando
+> `Aguardando Confirmação` e `Ativo`) é garantida no banco. Toda seleção vincula
+> explicitamente a **solicitação docente** correta em turmas multi-docente.
+> `selecionado_sem_inscricao = true` passa a registrar **autor e motivo**. Fica
+> proibido `DELETE CASCADE` em registros com histórico (`DEC-05`).
 
 ### 4.15 `frequencies`
 `id` PK; `school_class_id` FK→school_classes (cascade); `student_id` FK→students (cascade); `month` (int); `registered` (bool default false). **Única: `(student_id, school_class_id, month)`.**
@@ -334,7 +335,7 @@ O sistema permanece um **monólito Laravel padrão**. A organização cirúrgica
 4. **Comunicação e Caixa de Saída de E-mails** — fila, modelos, histórico e reenvio de falhas.
 5. **Consultas de Relatório e Atestado** — dados prontos para PDF, sem SQL/Eloquent dentro dos templates LaTeX.
 
-Textos soltos de situação são substituídos por **Enums/constantes centralizadas** para: estados da monitoria (`Selecionado`, `Recusado`, `Ativo`, `Concluido`, `Desligado`), estados do período letivo (`Em Preparação`, `Em Andamento`, `Encerrado`) e frequências de envio de e-mail.
+Textos soltos de situação são substituídos por **Enums/constantes centralizadas** para: estados da monitoria (`Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído`, `Desligado`), estados do período letivo (`Em Preparação`, `Em Andamento`, `Encerrado`) e frequências de envio de e-mail.
 
 > **[Alvo Fase 2 — DEC-19]:** extrair os 5 serviços, remover consultas SQL dos templates e
 > centralizar os estados em Enums, mantendo a estrutura padrão do Laravel.
@@ -538,7 +539,7 @@ Atestado"** (via `POST`).
 | Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
 | `index` | Papéis `Aluno`, `Secretaria`, `Admin`, ou qualquer usuário que já teve seleção | `Secretaria/Admin`: todas as seleções `Ativo`/`Concluído` do período. `Aluno`/monitor: suas próprias seleções `Ativo`/`Concluído`, da mais recente para a mais antiga. Situações `Desligado`, `Recusado` e `Aguardando Confirmação` não entram na listagem; se acessadas diretamente, retornam motivo claro. Se vazio → aviso "você não realizou nenhuma monitoria". |
-| `make` | Dono da seleção (ou Secretaria/Admin) | Se `sitatl == Concluido` → LaTeX `certificates.completed`; se `Ativo` → `certificates.ongoing`. Baixa `atestado.pdf`. |
+| `make` | Dono da seleção (ou Secretaria/Admin) | Se `SelectionStatus::Concluido` → LaTeX `certificates.completed`; se `Ativo` → `certificates.ongoing`. Baixa `atestado.pdf`. |
 
 Modalidades e regras normativas:
 
@@ -682,8 +683,8 @@ Esses controllers de recurso existem, mas **todos os métodos são stubs vazios*
 5. **A comissão seleciona os monitores** (`selections`): elege o aluno, que fica **Aguardando Confirmação** (`Selecionado`) **sem frequências**. A Secretaria dispara a convocação; o aluno **confirma** (vira `Ativo` e cria frequências) ou **recusa** (vira `Recusado`, liberando vaga e aluno). A seleção permanece aberta para reposições.
 6. **Monitoria**: monitores `Ativo` têm frequência mensal lançada a partir do dia 20; docentes da turma e a Secretaria registram/retificam com auditoria.
 7. **Avaliações:** autoavaliações dos alunos e avaliações dos docentes, uma por seleção, via links assinados temporários.
-8. **Fechamento:** na data final, o agendador transforma `Ativo` → `Concluido`, com recuperação de atrasos; Admin/Secretaria podem **Desligar** um monitor a qualquer momento (motivo + data de fim, preservando histórico).
-9. **Pós-período:** **Atestado de Monitoria** para `Ativo` (vínculo em andamento) e `Concluido` (com frequência mínima); relatórios agregados em LaTeX, com cache por semestre.
+8. **Fechamento:** na data final, o agendador transforma `Ativo` → `Concluído`, com recuperação de atrasos; Admin/Secretaria podem **Desligar** um monitor a qualquer momento (motivo + data de fim, preservando histórico).
+9. **Pós-período:** **Atestado de Monitoria** para `Ativo` (vínculo em andamento) e `Concluído` (com frequência mínima); relatórios agregados em LaTeX, com cache por semestre.
 
 ### 7.2 Eleição de um monitor (criação de seleção)
 ```
@@ -746,7 +747,7 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
    - `Mensal`: quando `now.day == sending_date` e `now == sending_hour` (dia 31 ajustado para o último dia válido do mês).
    - `Inicio do período de avaliação`: para cada período com `start_date_evaluations >= now - sending_date`, envia em `start_date_evaluations + sending_date` dias.
    - `Final do período de avaliação`: para cada período com `end_date_evaluations >= now + sending_date`, envia em `end_date_evaluations - sending_date` dias.
-2. **Fechamento automático do período**: `ScheduledTasks::closeFinishedTerms()` percorre os períodos vencidos e, na data final às 23:59, transforma as seleções `Ativo` em `Concluido`.
+2. **Fechamento automático do período**: `ScheduledTasks::closeFinishedTerms()` percorre os períodos vencidos e, na data final às 23:59, transforma as seleções `Ativo` em `Concluído`.
 
 `sendEmail(MailTemplate)` despacha por `mail_class` (as mesmas classes de e-mail do EmailController) usando os mesmos filtros de consulta; e-mails de frequência incluem URLs assinadas para as rotas de exibição.
 
@@ -822,6 +823,8 @@ Todas montam corpo/assunto renderizando o **template armazenado na linha do banc
 - **Modelos:** no máximo 1 ativo por finalidade/frequência; validação dos `placeholders` no salvamento; dia 31 ajustado para o último dia do mês.
 
 ### 11.2 Frequências de envio
+Catálogo central (`App\Enums\MailSendingFrequency`): `Única`, `Mensal`, `Inicio do período de avaliação`, `Final do período de avaliação` e `Manual`. `fromLegacy()` aceita as variantes acentuadas (`Início`/`Fim`) usadas em textos antigos.
+
 - `Manual`: disparado via `EmailController` (exige modelo ativo Manual por classe de e-mail) ou via `MailTemplateController@test` (envio de exemplo).
 - `Única`, `Mensal`, `Inicio do período de avaliação`, `Final do período de avaliação`: agendadas pelo `ScheduledTasks` no serviço `scheduler` (ver Seção 8).
 
@@ -975,7 +978,11 @@ Views e controllers devem obedecer exatamente a esta matriz (fim das divergênci
 
 Esta seção enumera cenários testáveis agrupados por domínio, para guiar a geração de testes baseados em cenários.
 
+**Fundação de Enums (`P0-C03`):** `tests/Unit/EnumsTest.php` cobre valores, labels, `fromLegacy`, vigência/finalidade e transições proibidas; `tests/Feature/Scenario/StatusMigrationTest.php` prova que a migration normaliza `Aberto`/`Fechado`/`Concluido` e que o `down()` reverte apenas esses valores. `ScenarioTestCase` criou helpers com o vocabulário canônico, mantendo a leitura dos valores legados.
+
 ### 16.1 Período Letivo
+- [x] Enums `SchoolTermStatus` e `SelectionStatus` como fonte única dos estados.
+- [x] Migration de normalização dos valores legados, com `down()` reversível.
 - [ ] Criar período **Em Preparação** quando já existe outro Em Preparação → bloqueado.
 - [ ] Criar período **Em Andamento** quando já existe outro Em Andamento → bloqueado.
 - [ ] Criar período sem `(ano, semestre)` duplicado; duplicidade deve ser **rejeitada** (não sobrescrever).
@@ -1013,6 +1020,7 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 - [ ] showAll lista todos os alunos com inscrições num período.
 
 ### 16.5 Seleção
+- [x] `SelectionStatus` cobre os 5 estados e `SelectionStatusMachine` define as transições permitidas/proibidas.
 - [ ] Eleição cria **Aguardando Confirmação** (`Selecionado`) **sem frequências**.
 - [ ] Confirmação do aluno dono autenticado → `Ativo` + frequências criadas.
 - [ ] Recusa → `Recusado`, libera vaga e aluno para outra disciplina.
@@ -1041,7 +1049,7 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 
 ### 16.8 Atestado de Monitoria
 - [ ] Terminologia única "Atestado de Monitoria" e botão "Solicitar Atestado" (`POST`).
-- [ ] Vínculo em Andamento só para `Ativo`; Conclusão só para `Concluido` com frequência mínima.
+- [ ] Vínculo em Andamento só para `Ativo`; Conclusão só para `Concluído` (com frequência mínima).
 - [ ] `Desligado`, `Recusado` e `Aguardando Confirmação` não emitem atestado, com motivo claro.
 - [ ] Protocolo de solicitação registrado; falha explícita se `CERTIFICATE_SECRETARIA_EMAIL` vazio.
 - [ ] Nome/cargo da coordenação configurável; escape LaTeX; assinatura no USP ASSINA.
@@ -1093,7 +1101,7 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 ### 16.16 Agendamento
 - [ ] E-mails por cada tipo de frequência (Única/Mensal/Inicio/Final da avaliação).
 - [ ] Ajuste do dia 31 para o último dia válido do mês.
-- [ ] Fechamento automático: na data final 23:59 transforma `Ativo` → `Concluido`.
+- [ ] Fechamento automático: na data final 23:59 transforma `Ativo` → `Concluído`.
 - [ ] Serviço `scheduler` dedicado com trava contra execução duplicada.
 - [ ] Catch-up: reinício no horário final conclui períodos vencidos na volta.
 - [ ] Alerta quando o agendador diário não executa.
