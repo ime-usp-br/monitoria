@@ -820,6 +820,7 @@ Regras:
 - **Janelas/escopo (`P0-C08`):** `CEN-SCHOOLCLASS-013` aponta para o teste PHPUnit de `SchoolTermLocator`; `CEN-SCHOOLTERM-020/021/022` validam 23:59:59 em `America/Sao_Paulo` e `SchoolClassTermScopeTest` cobre a mesma `codtur/coddis` em dois semestres.
 - **Ciclo de confirmação (`P0-C11`):** `CEN-SELECTION-009` passa a `test_cen_selection_009_confirmacao_cria_frequencias` (eleição sem frequências + confirmação do aluno dono); `CEN-SELECTION-015` verifica `Aguardando Confirmação`/`selecionado_sem_inscricao=1`; o teste complementar `test_selection_recusa_libera_aluno` cobre a recusa.
 - **Preterir × Desligar (`P0-C12`):** `CEN-SELECTION-004` vira `test_cen_selection_004_store_nao_apaga_monitoria_vigente`; `CEN-TUTOR-007` vira `test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro`; `CEN-SELECTION-012` usa seleção `Aguardando Confirmação` (sem frequências).
+- **Frequência/retificação (`P0-C13`):** `CEN-FREQUENCY-006/010` validam o `PATCH` com `registered` explícito e a confirmação do estado alvo; o complemento PHPUnit `FrequencyRetroactiveTest` cobre retroativo em `Em Andamento`, bloqueio em `Encerrado`, auditoria antes/depois e acesso da Secretaria sem acrescentar novo `CEN-*` à matriz de 236.
 
 ### 11.5 Cenários que não fazem sentido no navegador
 

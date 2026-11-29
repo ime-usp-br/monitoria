@@ -51,12 +51,14 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $this->assertFalse($selections->contains(fn ($s) => $s->student_id === $otherStudent->id));
     }
 
-    public function test_cen_frequency_002_index_exige_papel_docente()
+    public function test_cen_frequency_002_index_libera_secretaria_e_bloqueia_outros_papeis()
     {
         $this->createOpenTerm();
         $secretaria = $this->secretaria();
+        $aluno = $this->aluno();
 
-        $this->actingAs($secretaria)->get('/frequencies')->assertForbidden();
+        $this->actingAs($secretaria)->get('/frequencies')->assertOk();
+        $this->actingAs($aluno)->get('/frequencies')->assertForbidden();
     }
 
     public function test_cen_frequency_003_show_via_url_assinada_valida()
@@ -109,7 +111,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
         $frequency = $this->createFrequency([
             'selection_id' => $selection->id,
-            'month' => now()->month,
+            'month' => 6,
             'registered' => false,
         ]);
 
@@ -119,10 +121,14 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $this->get($confirmUrl)->assertOk()->assertSee('Confirmar Frequência');
         $this->assertSame(0, (int) $frequency->fresh()->registered);
 
-        $this->from('/')->patch($updateUrl)->assertRedirect('/');
+        $this->from('/')->patch($updateUrl, ['registered' => 1])->assertRedirect('/');
         $this->assertSame(1, (int) $frequency->fresh()->registered);
 
-        $this->from('/')->patch($updateUrl)->assertRedirect('/');
+        // repetição idempotente: o mesmo payload não alterna o estado
+        $this->from('/')->patch($updateUrl, ['registered' => 1])->assertRedirect('/');
+        $this->assertSame(1, (int) $frequency->fresh()->registered);
+
+        $this->from('/')->patch($updateUrl, ['registered' => 0])->assertRedirect('/');
         $this->assertSame(0, (int) $frequency->fresh()->registered);
     }
 
@@ -139,7 +145,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
 
         $this->get($confirmUrl)->assertOk()->assertSee('Esta monitoria encontra-se com status Concluido.');
-        $this->from('/frequencies')->patch($updateUrl)->assertRedirect('/frequencies');
+        $this->from('/frequencies')->patch($updateUrl, ['registered' => 1])->assertRedirect('/frequencies');
         $this->assertSessionHasWarningContaining('status');
         $this->assertSame(0, (int) $frequency->fresh()->registered);
     }
@@ -157,7 +163,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
 
         $this->get($confirmUrl)->assertOk()->assertSee('liberada');
-        $this->from('/frequencies')->patch($updateUrl)->assertRedirect('/frequencies');
+        $this->from('/frequencies')->patch($updateUrl, ['registered' => 1])->assertRedirect('/frequencies');
         $this->assertSessionHasWarningContaining('liberada');
         $this->assertSame(0, (int) $frequency->fresh()->registered);
     }
@@ -177,7 +183,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
 
         $this->get($confirmUrl)->assertOk()->assertSee('liberada');
-        $this->from('/frequencies')->patch($updateUrl)->assertRedirect('/frequencies');
+        $this->from('/frequencies')->patch($updateUrl, ['registered' => 1])->assertRedirect('/frequencies');
         $this->assertSessionHasWarningContaining('liberada');
     }
 
@@ -187,14 +193,14 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
         $frequency = $this->createFrequency([
             'selection_id' => $selection->id,
-            'month' => now()->month,
+            'month' => 6,
         ]);
 
         $confirmUrl = URL::signedRoute('frequencies.confirm', ['frequency' => $frequency->id]);
         $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
 
         $this->get($confirmUrl)->assertOk();
-        $this->from('/')->patch($updateUrl)->assertRedirect('/');
+        $this->from('/')->patch($updateUrl, ['registered' => 1])->assertRedirect('/');
         $this->assertSame(1, (int) $frequency->fresh()->registered);
     }
 
@@ -206,7 +212,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
 
         // sem URL assinada e sem usuário => 403 na confirmação e na atualização
         $this->get('/frequencies/'.$frequency->id)->assertForbidden();
-        $this->patch('/frequencies/'.$frequency->id)->assertForbidden();
+        $this->patch('/frequencies/'.$frequency->id, ['registered' => 1])->assertForbidden();
     }
 
     public function test_cen_frequency_012_update_autenticado_como_instrutor_alterna_registered()
@@ -215,7 +221,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
         $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
         $frequency = $this->createFrequency([
             'selection_id' => $selection->id,
-            'month' => now()->month,
+            'month' => 6,
             'registered' => false,
         ]);
 
@@ -225,7 +231,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
 
         $this->actingAs($env['docente'])
             ->from('/frequencies')
-            ->patch(route('frequencies.update', ['frequency' => $frequency->id]))
+            ->patch(route('frequencies.update', ['frequency' => $frequency->id]), ['registered' => 1])
             ->assertRedirect('/frequencies');
 
         $this->assertSame(1, (int) $frequency->fresh()->registered);
@@ -245,7 +251,7 @@ class FrequencyScenarioTest extends ScenarioTestCase
             ->assertForbidden();
 
         $this->actingAs($this->docente())
-            ->patch(route('frequencies.update', ['frequency' => $frequency->id]))
+            ->patch(route('frequencies.update', ['frequency' => $frequency->id]), ['registered' => 1])
             ->assertForbidden();
 
         $this->assertSame(0, (int) $frequency->fresh()->registered);

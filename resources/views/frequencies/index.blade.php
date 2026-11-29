@@ -9,7 +9,8 @@
         <div class="col-md-12">
             <h1 class='text-center mb-3'>Frequência dos Monitores</h1>
 
-            <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+            <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }} ({{ $schoolterm->status }})</h4>
+            <p class='text-center text-muted'>Somente monitorias confirmadas (Ativo) aparecem nesta tela.</p>
 
             @if (count($selections) > 0)
                 <table class="table table-bordered table-striped table-hover" style="font-size:12px;">

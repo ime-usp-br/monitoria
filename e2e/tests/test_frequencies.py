@@ -52,6 +52,7 @@ def test_link_assinado_registra_frequencia(page_as, manifest):
     page.wait_for_load_state("domcontentloaded")
 
     expect(page.get_by_role("heading", name="Confirmar Frequência")).to_be_visible()
+    expect(page.locator("body")).to_contain_text("Estado solicitado: Registrar presença")
     page.get_by_role("button", name="Confirmar registro").click()
     page.wait_for_load_state("domcontentloaded")
 

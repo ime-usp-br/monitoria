@@ -2,21 +2,26 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\Gate;
 use App\Http\Requests\StoreFrequencyRequest;
 use App\Http\Requests\UpdateFrequencyRequest;
-use Illuminate\Http\Request;
 use App\Models\Frequency;
 use App\Models\Selection;
 use App\Models\SchoolClass;
 use App\Models\Student;
-use App\Models\SchoolTerm;
+use App\Services\AuditLogger;
+use App\Services\FrequencyService;
 use App\Services\SchoolTermLocator;
 use Auth;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Session;
 
 class FrequencyController extends Controller
 {
+    public function __construct(private FrequencyService $frequencyService)
+    {
+    }
+
     /**
      * Display a listing of the resource.
      *
@@ -24,27 +29,37 @@ class FrequencyController extends Controller
      */
     public function index()
     {
-        if(Auth::check()){
-            if(!Auth::user()->hasRole(["Docente"])){
-                abort(403);
-            }
-        }else{
+        if(!Auth::check()){
             return redirect("login");
         }
 
+        $user = Auth::user();
+        $isSecretariaAdmin = $user->hasAnyRole(["Secretaria", "Administrador"])
+            && $user->can("registrar frequencia");
+
+        if(!$user->hasRole("Docente") && !$isSecretariaAdmin){
+            abort(403);
+        }
+
         $schoolterm = app(SchoolTermLocator::class)->forStage('frequencia');
-    
 
         if(!$schoolterm){
-            Session::flash('alert-warning', 'Não foi encontrado um periodo letivo.');
+            Session::flash('alert-warning', 'Não foi encontrado um periodo letivo Em Andamento.');
             return back();
         }
 
-        $selections = Selection::where("sitatl", "Ativo")->whereHas("requisition.instructor", function($query){
-                            $query->where("codpes",Auth::user()->codpes);
-                        })->whereHas("schoolclass", function($query)use($schoolterm){
-                            $query->whereBelongsTo($schoolterm);
-                        })->get()->sortBy("student.nompes");
+        $query = Selection::where("sitatl", "Ativo")
+            ->whereHas("schoolclass", function($query)use($schoolterm){
+                $query->whereBelongsTo($schoolterm);
+            });
+
+        if(!$isSecretariaAdmin){
+            $query->whereHas("requisition.instructor", function($query) use ($user){
+                $query->where("codpes", $user->codpes);
+            });
+        }
+
+        $selections = $query->get()->sortBy("student.nompes");
 
         return view("frequencies.index", compact(["schoolterm","selections"]));
     }
@@ -83,7 +98,7 @@ class FrequencyController extends Controller
                 abort(403);
             }
         }elseif(Auth::check()){
-            if(!$schoolclass->isInstructor(Auth::user()->codpes)){
+            if(!$this->canManageFrequency(Auth::user(), $schoolclass)){
                 Session::flash("alert-warning", "Você não ministra esta disciplina.");
                 return back();
             }elseif($schoolclass->selections()->whereHas("student", function($query)use($tutor){$query->where("codpes", $tutor->codpes);})->get()->isEmpty()){
@@ -124,19 +139,20 @@ class FrequencyController extends Controller
     {
         $this->authorizeFrequency($request, $frequency);
 
-        $selection = Selection::whereBelongsTo($frequency->schoolclass)
-            ->whereBelongsTo($frequency->student)
-            ->first();
+        $selection = $this->frequencyService->selectionFor($frequency);
 
         abort_unless($selection, 404);
 
-        $meses = $this->meses();
+        $targetRegistered = $request->has('registered')
+            ? $request->boolean('registered')
+            : ! $frequency->registered;
 
         return view('frequencies.confirm', [
             'frequency' => $frequency,
             'selection' => $selection,
-            'meses' => $meses,
-            'blockedReason' => $this->frequencyBlockedReason($frequency, $selection, $meses),
+            'targetRegistered' => $targetRegistered,
+            'monthName' => $this->monthName((int) $frequency->month),
+            'blockedReason' => $this->frequencyService->blockedReason($frequency),
         ]);
     }
 
@@ -151,24 +167,25 @@ class FrequencyController extends Controller
     {
         $this->authorizeFrequency($request, $frequency);
 
-        $selection = Selection::whereBelongsTo($frequency->schoolclass)->whereBelongsTo($frequency->student)->first();
-
-        abort_unless($selection, 404);
-
-        if($selection->sitatl != "Ativo"){
-            Session::flash('alert-warning', 'Esta monitoria encontra-se com status '.$selection->sitatl.'.');
-            return back();  
-        }
-
-        $meses = $this->meses();
-
-        if($frequency->month > now()->month or ($frequency->month == now()->month and now()->day < 20)){
-            Session::flash('alert-warning', 'A frequência de '.$meses[$frequency->month].' só será liberada a partir do dia 20/'.$frequency->month.'.');
+        try {
+            $this->frequencyService->assertEditable($frequency, Auth::user());
+        } catch (ValidationException $exception) {
+            Session::flash('alert-warning', $exception->errors()['frequency'][0] ?? 'Frequência bloqueada.');
             return back();
         }
 
-        $frequency->registered  = !$frequency->registered;
+        $before = [
+            'month' => (int) $frequency->month,
+            'registered' => (bool) $frequency->registered,
+        ];
+
+        $frequency->registered = $request->boolean('registered');
         $frequency->save();
+
+        app(AuditLogger::class)->frequencyChanged($frequency, $before, [
+            'month' => (int) $frequency->month,
+            'registered' => (bool) $frequency->registered,
+        ]);
 
         Session::flash('alert-success', 'Frequência atualizada com sucesso.');
         return back();
@@ -184,18 +201,24 @@ class FrequencyController extends Controller
             return;
         }
 
-        if (Auth::check()) {
-            if (! $frequency->schoolclass->isInstructor(Auth::user()->codpes)) {
-                abort(403);
-            }
-
+        if (Auth::check() && $this->canManageFrequency(Auth::user(), $frequency->schoolclass)) {
             return;
         }
 
         abort(403);
     }
 
-    private function meses(): array
+    private function canManageFrequency($user, SchoolClass $schoolclass): bool
+    {
+        if ($schoolclass->isInstructor($user->codpes)) {
+            return true;
+        }
+
+        return $user->hasAnyRole(["Secretaria", "Administrador"])
+            && $user->can("registrar frequencia");
+    }
+
+    private function monthName(int $month): string
     {
         return [
             1 => 'janeiro',
@@ -210,20 +233,7 @@ class FrequencyController extends Controller
             10 => 'outubro',
             11 => 'novembro',
             12 => 'dezembro',
-        ];
-    }
-
-    private function frequencyBlockedReason(Frequency $frequency, Selection $selection, array $meses): ?string
-    {
-        if ($selection->sitatl != 'Ativo') {
-            return 'Esta monitoria encontra-se com status '.$selection->sitatl.'.';
-        }
-
-        if ($frequency->month > now()->month or ($frequency->month == now()->month and now()->day < 20)) {
-            return 'A frequência de '.$meses[$frequency->month].' só será liberada a partir do dia 20/'.$frequency->month.'.';
-        }
-
-        return null;
+        ][$month] ?? (string) $month;
     }
 
     /**

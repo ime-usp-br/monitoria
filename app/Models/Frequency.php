@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Student;
 use App\Models\SchoolClass;
+use App\Models\SchoolTerm;
 use App\Models\Selection;
 
 class Frequency extends Model
@@ -14,10 +15,30 @@ class Frequency extends Model
 
     protected $fillable = [
         'school_class_id',
+        'school_term_id',
         'student_id',
         'month',
         'registered',
     ];
+
+    protected $casts = [
+        'registered' => 'boolean',
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Frequency $frequency) {
+            if (! $frequency->school_term_id && $frequency->school_class_id) {
+                $frequency->school_term_id = SchoolClass::whereKey($frequency->school_class_id)
+                    ->value('school_term_id');
+            }
+        });
+    }
+
+    public function schoolterm()
+    {
+        return $this->belongsTo(SchoolTerm::class, 'school_term_id');
+    }
 
     public function student()
     {
@@ -31,7 +52,8 @@ class Frequency extends Model
 
     public static function createFromSelection(Selection $selection)
     {
-        $months = $selection->schoolclass->schoolterm->period == "1° Semestre" ? [3,4,5,6] : [8,9,10,11];
+        $term = $selection->schoolclass->schoolterm;
+        $months = $term->period == "1° Semestre" ? [3,4,5,6] : [8,9,10,11];
 
         $frequencies = [];
 
@@ -39,6 +61,7 @@ class Frequency extends Model
             $frequency = new Frequency;
 
             $frequency->schoolclass()->associate($selection->schoolclass);
+            $frequency->schoolterm()->associate($term);
             $frequency->student()->associate($selection->student);
             $frequency->month = $month;
 

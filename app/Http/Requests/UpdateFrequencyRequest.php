@@ -23,8 +23,22 @@ class UpdateFrequencyRequest extends FormRequest
      */
     public function rules()
     {
+        if (! $this->isMethod('patch')) {
+            return [
+                'registered' => 'sometimes|boolean',
+            ];
+        }
+
         return [
-            //
+            'registered' => 'required|boolean',
+        ];
+    }
+
+    public function messages()
+    {
+        return [
+            'registered.required' => 'Informe explicitamente o estado desejado da frequência.',
+            'registered.boolean' => 'O estado da frequência deve ser verdadeiro ou falso.',
         ];
     }
 }

@@ -20,8 +20,10 @@
 
                     <p><strong>Monitor:</strong> {{ $frequency->student->nompes }} ({{ $frequency->student->codpes }})</p>
                     <p><strong>Disciplina:</strong> {{ $frequency->schoolclass->coddis }} - {{ $frequency->schoolclass->nomdis }}</p>
-                    <p><strong>Mês:</strong> {{ $meses[$frequency->month] }}</p>
+                    <p><strong>Semestre:</strong> {{ $frequency->schoolclass->schoolterm->period }} de {{ $frequency->schoolclass->schoolterm->year }} ({{ $frequency->schoolclass->schoolterm->status }})</p>
+                    <p><strong>Mês:</strong> {{ $monthName }}</p>
                     <p><strong>Status atual:</strong> {{ $frequency->registered ? 'Registrado' : 'Não registrado' }}</p>
+                    <p><strong>Estado solicitado:</strong> {{ $targetRegistered ? 'Registrar presença' : 'Desmarcar presença' }}</p>
 
                     @if($blockedReason)
                         <div class="alert alert-warning">{{ $blockedReason }}</div>
@@ -33,9 +35,10 @@
                               action="{{ \Illuminate\Support\Facades\URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]) }}">
                             @csrf
                             @method('PATCH')
+                            <input type="hidden" name="registered" value="{{ $targetRegistered ? 1 : 0 }}">
 
                             <button type="submit" class="btn btn-success">
-                                Confirmar {{ $frequency->registered ? 'desmarcação' : 'registro' }}
+                                Confirmar {{ $targetRegistered ? 'registro' : 'desmarcação' }}
                             </button>
 
                             <a href="{{ \Illuminate\Support\Facades\URL::signedRoute('frequencies.show', ['schoolclass' => $frequency->schoolclass->id, 'tutor' => $frequency->student->id]) }}"

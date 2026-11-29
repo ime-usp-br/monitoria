@@ -853,13 +853,16 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** um usuário autorizado (URL assinada, docente atual da turma ou Secretaria) envia `PATCH frequencies/{frequency}` com `registered=true` (ou `false`)
 - **Então** `registered` assume exatamente o valor desejado
 - **E** envios repetidos com o mesmo valor não invertem o estado
-- **E** a frequência valida o **ano/semestre** da monitoria (março–junho no 1º; agosto–novembro no 2º), rejeitando período divergente
-- **E** a retificação retroativa de mês passado é permitida enquanto o semestre estiver **Em Andamento** e a monitoria `Ativo`, com registro na trilha de auditoria (`DEC-07`)
+- **E** a frequência valida o **ano/semestre** da monitoria via `school_term_id` (março–junho no 1º; agosto–novembro no 2º), rejeitando período divergente
+- **E** o `PATCH` sem `registered` explícito é rejeitado com erro de validação
+- **E** a retificação retroativa de mês passado é permitida enquanto o semestre estiver **Em Andamento** e a monitoria `Ativo`, com registro `frequency.changed` contendo `before`/`after` (`DEC-07`)
+- **E** no período `Encerrado` qualquer `PATCH` é bloqueado com aviso explícito (`FrequencyRetroactiveTest`)
+- **E** `Secretaria`/`Admin` com `registrar frequencia` acessam o `index` e retificam em nome dos docentes, com o ator registrado na auditoria
 
 ### CEN-FREQUENCY-007 — Update bloqueado quando seleção não é Ativo
 - **Dado** uma frequência cuja seleção possui `sitatl != "Ativo"` (ex.: `Desligado` ou `Concluido`)
-- **Quando** `frequencies.update` é chamado
-- **Então** a operação é bloqueada
+- **Quando** `frequencies.update` é chamado com `registered` explícito
+- **Então** a operação é bloqueada e o estado não muda
 
 ### CEN-FREQUENCY-008 — Update bloqueado para mês futuro
 - **Dado** a data atual com mês M e uma frequência de mês M+1

@@ -204,14 +204,9 @@ Estados oficiais (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `A
 > **Implementado no `P0-C11`/`P0-C12` (`DEC-03`/`DEC-04`):** colunas de confirmação, `school_term_id`, coluna gerada `vigente` e índices únicos; eleição nasce `Aguardando Confirmação` sem frequências; confirmação/recusa atômicas e auditadas; `school_class_id`/`school_term_id` explícitos; **sem limpeza destrutiva** (re-seleção vigente é bloqueada); reeleição após desligamento/recusa cria **novo registro**; "não inscrito" grava `selecionado_sem_inscricao=1`, `codpescad` e `motivo_sem_inscricao='eleicao_sem_inscricao'`; turmas multi-docente vinculam a solicitação correta (`RequisitionResolver`).
 
 ### 4.15 `frequencies`
-`id` PK; `school_class_id` FK→school_classes (`restrict`); `student_id` FK→students (`restrict`); `month` (int); `registered` (bool default false). **Única: `(student_id, school_class_id, month)`.**
+`id` PK; `school_class_id` FK→school_classes (`restrict`); `school_term_id` FK→school_terms (`restrict`, denormalizado da turma e preenchido por `Frequency::booted()`); `student_id` FK→students (`restrict`); `month` (int); `registered` (bool default false). **Única: `(student_id, school_class_id, month)`.**
 
-> **[Alvo Fase 2 — DEC-07]:** a frequência passa a validar **ano e período
-> letivo** da monitoria (além do mês): março a junho no 1º semestre; agosto a
-> novembro no 2º. A marcação de cada mês abre no dia 20 e permite lançamento e
-> retificação retroativa enquanto o semestre estiver **Em Andamento** e a
-> monitoria **Ativa**, com registro em auditoria. `TEC-12` adiciona índice em
-> `frequencies(month, registered)`.
+**Semestre e retificação (`P0-C13`, `DEC-07`):** a migration `add_school_term_to_frequencies` preenche `school_term_id` a partir da turma e o torna `NOT NULL` com FK `restrict`. `FrequencyService::assertEditable()` exige monitoria `Ativo`, período `Em Andamento`, mês letivo válido (março–junho no 1º semestre; agosto–novembro no 2º) e liberação a partir do dia 20. Meses passados continuam editáveis enquanto o período estiver `Em Andamento` (retificação retroativa auditada); depois de `Encerrado`, qualquer `PATCH` é bloqueado.
 
 ### 4.16 `scholarships` (sem timestamps)
 `id` PK; `name`. Anexada via morfismo a `Enrollment` e `Requisition` através de `model_has_scholarships`.
@@ -519,20 +514,12 @@ Regras normativas:
 
 ### 6.9 Frequência — `FrequencyController`
 
-| Método | Guarda | Comportamento atual |
+| Método | Guarda | Comportamento implementado (`P0-C13`) |
 |--------|--------|---------------|
-| `index` | `Docente` | Lista seleções `Ativo` das turmas em que o usuário é **docente atual**, no período Em Andamento/mais recente, ordenadas por nome do aluno. |
-| `show` | URL assinada OU docente atual da turma OU Secretaria, e o tutor pertence à turma | Exibe os registros de frequência mensal do tutor numa turma. |
-| `confirm` (`GET frequencies/{frequency}`) | URL assinada OU docente atual da turma OU Secretaria | Abre a página de confirmação do estado desejado da frequência. |
-| `update` (`PATCH frequencies/{frequency}`) | URL assinada OU docente atual da turma OU Secretaria | Encontra a seleção (turma+aluno). **Bloqueia se não `Ativo`.** **Janela:** mês liberado a partir do dia 20 (bloqueia meses futuros e antes do dia 20). O comportamento legado **inverte** `registered` (proibido — `TEC-02`); o alvo é gravar o estado desejado de forma idempotente. |
-
-> **[Alvo Fase 2 — DEC-07 / DEC-12B / TEC-02]:** `PATCH` passa a ser
-> **idempotente**, recebendo o **estado desejado** (`registered = true/false`) em
-> vez de inverter o booleano. A permissão passa a considerar **todos os docentes
-> atuais da turma** (fim do erro *"Você não ministra esta disciplina"* após troca
-> de carga didática) e a Secretaria pode acessar o `index` e registrar/retificar
-> em nome dos docentes, com auditoria. A frequência valida ano/semestre e permite
-> retificação retroativa enquanto o semestre estiver **Em Andamento**.
+| `index` | `Docente` ou `Secretaria`/`Admin` com `registrar frequencia` | Lista seleções `Ativo` do período `Em Andamento`. Docente vê apenas as turmas que ministra; Secretaria/Admin veem todas. |
+| `show` | URL assinada OU docente atual da turma OU Secretaria/Admin com `registrar frequencia`, e o tutor pertence à turma | Exibe os registros de frequência mensal do tutor, o estado do período e o aviso de retificação. |
+| `confirm` (`GET frequencies/{frequency}`) | URL assinada OU docente/Secretaria | Abre a confirmação com o **estado solicitado explícito** (`registered=1/0`). |
+| `update` (`PATCH frequencies/{frequency}`) | URL assinada OU docente atual da turma OU Secretaria/Admin | `UpdateFrequencyRequest` exige `registered` booleano e grava exatamente o valor desejado (idempotente, sem toggle). Bloqueia seleção não `Ativo`, período `Encerrado`, mês fora do semestre e mês futuro/antes do dia 20. Cada alteração grava `frequency.changed` com `before`/`after` via `AuditLogger::frequencyChanged`. |
 
 ### 6.10 Monitores — `TutorController`
 
@@ -743,15 +730,14 @@ TutorController@revoke (Secretaria/Admin)
 > selecionado.
 
 ### 7.5 Fluxo de frequência mensal
-- As frequências são criadas **na confirmação** da monitoria (`Ativo`), para os meses ativos do semestre (3-6 ou 8-11).
-- `GET frequencies/{frequency}` abre a página de **confirmação**; `PATCH frequencies/{frequency}` grava o estado desejado, bloqueado por:
+- As frequências são criadas **na confirmação** da monitoria (`Ativo`), para os meses ativos do semestre (3-6 ou 8-11), com `school_term_id` da turma.
+- `GET frequencies/{frequency}` abre a página de **confirmação** com o estado desejado explícito; `PATCH frequencies/{frequency}` grava exatamente `registered=true/false`, bloqueado por:
   - seleção `Ativo`;
-  - ano/semestre corretos;
+  - período letivo `Em Andamento`;
+  - mês letivo válido para o semestre;
   - mês não futuro e >= dia 20 do mês atual.
-- Instrutores **atuais da turma** e a Secretaria visualizam/registram via `frequencies.show` (URL assinada ou login), com auditoria.
-
-> **[Alvo Fase 2 — TEC-02]:** o `PATCH` recebe `registered` explicitamente e é
-> idempotente; cliques repetidos não invertem o estado por engano.
+- A **retificação retroativa** de meses passados é permitida enquanto o período estiver `Em Andamento` e a monitoria `Ativo`; cada alteração gera `frequency.changed` com antes/depois.
+- Instrutores **atuais da turma** e a Secretaria/Admin com `registrar frequencia` visualizam/registram via `frequencies.show` (URL assinada ou login), com auditoria.
 
 ### 7.6 Inscrição em uma disciplina (múltiplas turmas)
 Quando um aluno se inscreve, uma `Enrollment` é criada **por turma** que compartilha a mesma `coddis` no período de inscrições. Edição/exclusão operam sobre esse conjunto completo como uma unidade.
@@ -1069,12 +1055,13 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 - [ ] Auditoria de seleção/confirmação/recusa/preterição/desligamento.
 
 ### 16.6 Frequência
-- [ ] Criação **na confirmação** da monitoria (meses ativos).
-- [ ] `PATCH` idempotente recebendo `registered` explícito (sem inversão cega).
-- [ ] Bloqueio quando a seleção não é `Ativo`.
-- [ ] Janela de mês: bloqueada antes do dia 20 e para meses futuros; valida ano/semestre.
-- [ ] Todos os docentes atuais da turma e a Secretaria podem registrar/retificar, com auditoria.
-- [ ] `show` acessível via URL assinada válida; docente autenticado da turma + tutor pertence à turma.
+- [x] Criação **na confirmação** da monitoria, vinculada ao `school_term_id` da turma.
+- [x] `PATCH` idempotente recebendo `registered` explícito (sem inversão cega).
+- [x] Bloqueio quando a seleção não é `Ativo` ou o período não está `Em Andamento`.
+- [x] Janela de mês: bloqueada antes do dia 20 e para meses futuros; valida mês letivo do semestre.
+- [x] Retificação retroativa permitida em `Em Andamento`, com `frequency.changed` (antes/depois).
+- [x] Todos os docentes atuais da turma e a Secretaria/Admin com `registrar frequencia` podem registrar/retificar, com auditoria.
+- [x] `show` acessível via URL assinada válida; docente autenticado da turma + tutor pertence à turma.
 
 ### 16.7 Monitores
 - [ ] Revoke exige Secretaria/Admin + `Ativo`; exclui frequências futuras não registradas; define Desligado + motdes + dtafimvin.
