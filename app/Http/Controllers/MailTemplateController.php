@@ -9,7 +9,6 @@ use App\Models\MailTemplate;
 use App\Models\Selection;
 use App\Models\Frequency;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use App\Mail\NotifyInstructorAboutAttendanceRecord;
 use App\Mail\NotifyInstructorAboutSelectAssistant;
 use App\Mail\NotifySelectStudent;
@@ -208,8 +207,9 @@ class MailTemplateController extends Controller
         }
 
         $validated = $request->validated();
-        
-        $mailtemplate = MailTemplate::find($validated["mailtemplate_id"]);
+
+        $mailtemplate = MailTemplate::findOrFail($validated["mailtemplate_id"]);
+        $outbox = app(\App\Services\MailOutboxService::class);
 
         if($mailtemplate->mail_class == "NotifyInstructorAboutAttendanceRecord"){
             $frequency = Frequency::whereHas("schoolclass.selections", function($query){
@@ -221,9 +221,17 @@ class MailTemplateController extends Controller
                 return back();
             }
 
-            Mail::to($validated["email"])->send(new NotifyInstructorAboutAttendanceRecord($frequency,
-                URL::signedRoute('frequencies.show', ['schoolclass'=>$frequency->schoolclass->id,'tutor'=>$frequency->student->id]), $mailtemplate));
-            
+            $instructor = $frequency->schoolclass->instructors->first();
+
+            $outbox->queue(
+                new NotifyInstructorAboutAttendanceRecord(
+                    $frequency,
+                    URL::signedRoute('frequencies.show', ['schoolclass' => $frequency->schoolclass->id, 'tutor' => $frequency->student->id]),
+                    $mailtemplate,
+                    $instructor
+                ),
+                $validated["email"]
+            );
         }elseif($mailtemplate->mail_class == "NotifyInstructorAboutSelectAssistant"){
             $selection = Selection::latest()->first();
 
@@ -232,8 +240,10 @@ class MailTemplateController extends Controller
                 return back();
             }
 
-            Mail::to($validated["email"])->send(new NotifyInstructorAboutSelectAssistant($selection->schoolclass, $mailtemplate));
-            
+            $outbox->queue(
+                new NotifyInstructorAboutSelectAssistant($selection->schoolclass, $mailtemplate),
+                $validated["email"]
+            );
         }elseif($mailtemplate->mail_class == "NotifySelectStudent"){
             $selection = Selection::latest()->first();
 
@@ -242,7 +252,10 @@ class MailTemplateController extends Controller
                 return back();
             }
 
-            Mail::to($validated["email"])->send(new NotifySelectStudent($selection->student, $selection->schoolclass, $mailtemplate));
+            $outbox->queue(
+                new NotifySelectStudent($selection->student, $selection->schoolclass, $mailtemplate),
+                $validated["email"]
+            );
         }elseif($mailtemplate->mail_class == "NotifyStudentAboutSelectionConfirmation"){
             $selection = Selection::latest()->first();
 
@@ -251,8 +264,14 @@ class MailTemplateController extends Controller
                 return back();
             }
 
-            Mail::to($validated["email"])->send(new NotifyStudentAboutSelectionConfirmation($selection,
-            URL::signedRoute('selections.confirm', ['selection'=>$selection->id]), $mailtemplate));
+            $outbox->queue(
+                new NotifyStudentAboutSelectionConfirmation(
+                    $selection,
+                    URL::signedRoute('selections.confirm', ['selection' => $selection->id]),
+                    $mailtemplate
+                ),
+                $validated["email"]
+            );
         }elseif($mailtemplate->mail_class == "NotifyStudentAboutSelfEvaluation"){
             $selection = Selection::latest()->first();
 
@@ -261,8 +280,14 @@ class MailTemplateController extends Controller
                 return back();
             }
 
-            Mail::to($validated["email"])->send(new NotifyStudentAboutSelfEvaluation($selection,
-            URL::signedRoute('selfevaluations.create', ['selectionID'=>$selection->id]), $mailtemplate));
+            $outbox->queue(
+                new NotifyStudentAboutSelfEvaluation(
+                    $selection,
+                    URL::signedRoute('selfevaluations.create', ['selectionID' => $selection->id]),
+                    $mailtemplate
+                ),
+                $validated["email"]
+            );
         }elseif($mailtemplate->mail_class == "NotifyInstructorAboutEvaluation"){
             $selection = Selection::latest()->first();
 
@@ -271,8 +296,14 @@ class MailTemplateController extends Controller
                 return back();
             }
 
-            Mail::to($validated["email"])->send(new NotifyStudentAboutSelfEvaluation($selection,
-            URL::signedRoute('instructorevaluations.create', ['selectionID'=>$selection->id]), $mailtemplate));
+            $outbox->queue(
+                new NotifyInstructorAboutEvaluation(
+                    $selection,
+                    URL::signedRoute('instructorevaluations.create', ['selectionID' => $selection->id]),
+                    $mailtemplate
+                ),
+                $validated["email"]
+            );
         }
 
         Session::flash('alert-info', 'O e-mail de teste foi enviado com sucesso.');

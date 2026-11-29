@@ -68,9 +68,17 @@
                             <td style="text-align: center">
                                 {{ $mailtemplate->active ? "Sim" : "Não" }}
                                 @if($mailtemplate->active)
-                                    <a href="{{ route('mailtemplates.deactivate', ['mailtemplate'=>$mailtemplate->id]) }}" title="Desabilitar Modelo"><i style="color:green" class="fa fa-toggle-on"></i></a>
+                                    <form method="POST" action="{{ route('mailtemplates.deactivate', ['mailtemplate'=>$mailtemplate->id]) }}" style="display:inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button class="btn px-0" title="Desabilitar Modelo"><i style="color:green" class="fa fa-toggle-on"></i></button>
+                                    </form>
                                 @else
-                                    <a href="{{ route('mailtemplates.activate', ['mailtemplate'=>$mailtemplate->id]) }}" title="Habilitar Modelo"><i style="color:red" class="fa fa-toggle-off"></i></a>
+                                    <form method="POST" action="{{ route('mailtemplates.activate', ['mailtemplate'=>$mailtemplate->id]) }}" style="display:inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button class="btn px-0" title="Habilitar Modelo"><i style="color:red" class="fa fa-toggle-off"></i></button>
+                                    </form>
                                 @endif
                             </td>
                             <td class="text-center">

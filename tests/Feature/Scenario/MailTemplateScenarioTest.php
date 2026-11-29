@@ -190,7 +190,7 @@ class MailTemplateScenarioTest extends ScenarioTestCase
         $t1 = $this->createMailTemplate(['name' => 'T1', 'mail_class' => 'NotifySelectStudent', 'active' => true, 'sending_frequency' => 'Manual']);
         $t2 = $this->createMailTemplate(['name' => 'T2', 'mail_class' => 'NotifySelectStudent', 'active' => false, 'sending_frequency' => 'Manual']);
 
-        $this->from('/mailtemplates')->actingAs($admin)->get('/mailtemplates/activate/'.$t2->id);
+        $this->from('/mailtemplates')->actingAs($admin)->patch('/mailtemplates/activate/'.$t2->id);
         $this->assertSessionHasWarningContaining('disparo manual');
         $this->assertSame(0, (int) $t2->fresh()->active);
     }
@@ -200,7 +200,7 @@ class MailTemplateScenarioTest extends ScenarioTestCase
         $admin = $this->admin();
         $t2 = $this->createMailTemplate(['name' => 'T2', 'mail_class' => 'NotifyInstructorAboutEvaluation', 'active' => false, 'sending_frequency' => 'Manual']);
 
-        $this->from('/mailtemplates')->actingAs($admin)->get('/mailtemplates/activate/'.$t2->id);
+        $this->from('/mailtemplates')->actingAs($admin)->patch('/mailtemplates/activate/'.$t2->id);
 
         $this->assertSame(1, (int) $t2->fresh()->active);
     }
@@ -210,7 +210,7 @@ class MailTemplateScenarioTest extends ScenarioTestCase
         $admin = $this->admin();
         $t = $this->createMailTemplate(['active' => true]);
 
-        $this->from('/mailtemplates')->actingAs($admin)->get('/mailtemplates/deactivate/'.$t->id);
+        $this->from('/mailtemplates')->actingAs($admin)->patch('/mailtemplates/deactivate/'.$t->id);
 
         $this->assertSame(0, (int) $t->fresh()->active);
     }

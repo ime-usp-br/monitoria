@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasOutboxHeader;
 use App\Models\MailTemplate;
 use App\Models\Selection;
 use App\Services\MailTemplateRenderer;
@@ -13,7 +14,7 @@ use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
 
 class NotifyStudentAboutSelectionConfirmation extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, SerializesModels, HasOutboxHeader;
 
     public $student, $schoolclass, $selection, $link, $mailtemplate;
 
@@ -29,6 +30,8 @@ class NotifyStudentAboutSelectionConfirmation extends Mailable implements Should
 
     public function build()
     {
+        $this->attachOutboxHeader();
+
         $cssToInlineStyles = new CssToInlineStyles();
 
         $variables = [

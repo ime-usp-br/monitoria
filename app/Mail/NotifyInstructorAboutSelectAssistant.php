@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasOutboxHeader;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -12,7 +13,7 @@ use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
 
 class NotifyInstructorAboutSelectAssistant extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, SerializesModels, HasOutboxHeader;
 
     public $schoolclass, $instructor, $mailtemplate;
     /**
@@ -35,6 +36,8 @@ class NotifyInstructorAboutSelectAssistant extends Mailable implements ShouldQue
      */
     public function build()
     {
+        $this->attachOutboxHeader();
+
         $cssToInlineStyles = new CssToInlineStyles();
 
         $plural = count($this->schoolclass->selections) > 1 ? 1 : 0;

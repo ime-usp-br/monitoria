@@ -333,8 +333,11 @@ A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em long
 | GET | `/certificates` | CertificateController@index | certificates.index |
 | GET | `/certificates/make/{selection}` | CertificateController@make | certificates.make (alvo Fase 2: `POST` com CSRF — `DEC-02`/`TEC-05`) |
 | POST | `/mailtemplates/test` | MailTemplateController@test | mailtemplates.test |
-| GET | `/mailtemplates/activate/{mailtemplate}` | MailTemplateController@activate | mailtemplates.activate (alvo Fase 2: `POST` com CSRF — `TEC-05`) |
-| GET | `/mailtemplates/deactivate/{mailtemplate}` | MailTemplateController@deactivate | mailtemplates.deactivate (alvo Fase 2: `PATCH` com CSRF — `TEC-05`) |
+| PATCH | `/mailtemplates/activate/{mailtemplate}` | MailTemplateController@activate | mailtemplates.activate (CSRF; `TEC-05`) |
+| PATCH | `/mailtemplates/deactivate/{mailtemplate}` | MailTemplateController@deactivate | mailtemplates.deactivate (CSRF; `TEC-05`) |
+| GET | `/mailoutbox` | MailOutboxController@index | mailoutbox.index (Secretaria/Admin) |
+| PATCH | `/mailoutbox/{mailoutbox}/retry` | MailOutboxController@retry | mailoutbox.retry (somente falhas) |
+| POST | `/mailoutbox/retry-failed` | MailOutboxController@retryFailed | mailoutbox.retryFailed (somente falhas) |
 | RES | `/mailtemplates` | MailTemplateController | mailtemplates |
 | RES | `/selfevaluations` | SelfEvaluationController | selfevaluations |
 | RES | `/instructorevaluations` | InstructorEvaluationController | instructorevaluations |
@@ -581,17 +584,15 @@ Modalidades e regras implementadas (`P0-C14`):
 | `store` | `Editar E-mails` | Decodifica o JSON combinado `description_and_mail_class` em `description` + `mail_class`. Rejeita nome duplicado. |
 | `update` | `Editar E-mails` | Decodifica o campo combinado; rejeita nome duplicado (excluindo a si mesmo); **rejeita** dois modelos ativos com envio Manual para a mesma mail_class; se `sending_frequency == Manual`, limpa `sending_date`/`sending_hour`. |
 | `destroy` | `Editar E-mails` | Exclui o modelo. |
-| `activate` | `Editar E-mails` | Bloqueia dois modelos ativos com envio Manual para a mesma mail_class; define `active=true`. |
-| `deactivate` | `Editar E-mails` | Define `active=false`. |
-| `test` | `Disparar emails` | Envia e-mail de exemplo para o endereço informado usando um registro real por mail_class. |
+| `activate` (`PATCH`) | `Editar E-mails` | Bloqueia dois modelos ativos com envio Manual para a mesma mail_class; define `active=true`. |
+| `deactivate` (`PATCH`) | `Editar E-mails` | Define `active=false`. |
+| `test` | `Disparar emails` | Usa `MailOutboxService`; escolhe registro real por mail_class, corrige a classe do teste de avaliação para `NotifyInstructorAboutEvaluation` e enfileira o exemplo para o endereço informado. |
 
-> **[Alvo Fase 2 — DEC-11 / DEC-13 / TEC-05]:** manter a edição de modelos
-> restrita ao **Administrador** (já garantida no seeder, pois só ele recebe
-> `Editar E-mails`); garantir no máximo **1 modelo ativo por finalidade/frequência**;
-> validar no salvamento se todos os `placeholders` usados no texto pertencem ao
-> catálogo oficial da mensagem; ajustar agendamentos mensais (dia 31) para o
-> último dia válido do mês; converter `activate`/`deactivate` para `POST`/`PATCH`
-> com CSRF.
+> **Implementado (`P1-C04`, `DEC-11`/`DEC-13`/`TEC-05`):** edição restrita ao
+> Administrador; no máximo **1 modelo ativo por finalidade/frequência**; o
+> catálogo `App\Support\MailTemplatePlaceholders` valida os placeholders de
+> assunto/corpo no salvamento; agendamento mensal com dia 31 usa o último dia
+> válido do mês; `activate`/`deactivate` são `PATCH` com CSRF.
 
 ### 6.13 Autoavaliação — `SelfEvaluationController`
 
@@ -637,9 +638,10 @@ Regras normativas (`DEC-13`, `DEC-14`):
 - **Frequência e avaliação:** avisos enviados a **todos os docentes vinculados à turma**, e somente para monitorias **Ativas** (nunca para *Desligadas*, *Recusadas* ou *Aguardando Confirmação*).
 - **Links assinados temporários:** expiram ao fim da janela de avaliação ou do ciclo mensal de frequência; a ação de salvar valida assinatura, janela, estado elegível e aplica `throttle`; após o envio único da avaliação, o link público é invalidado (edição posterior exige login do titular).
 
-> **[Alvo Fase 2 — DEC-13 / DEC-14]:** implementar a caixa de saída, o
-> reenvio de falhas, o disparo a todos os docentes da turma, a temporariedade
-> dos links e a invalidação após submissão única.
+> **Implementado (`P1-C04`, `DEC-13`):** caixa de saída em `mail_outbox`,
+> reenvio apenas de falhas (`/mailoutbox`), disparo a todos os docentes atuais
+> da turma e somente monitorias `Ativo`; a temporariedade e a invalidação após
+> submissão única dos links seguem o `P0-C12`.
 
 ### 6.16 Usuários — `UserController`
 
@@ -848,19 +850,20 @@ Todas montam corpo/assunto renderizando o **template armazenado na linha do banc
 | Mailable | Destinatário | Variáveis de contexto |
 |----------|--------------|-----------------------|
 | `NotifySelectStudent` | aluno selecionado | `student`, `schoolclass` |
-| `NotifyInstructorAboutSelectAssistant` | instrutor da solicitação | `schoolclass`, `instructor`, `plural` (tem >1 seleções) |
+| `NotifyInstructorAboutSelectAssistant` | **todos os docentes atuais da turma** | `schoolclass`, `instructor`, `plural` (tem >1 seleções) |
 | `NotifyInstructorAboutAttendanceRecord` | **todos os docentes atuais da turma** | `schoolclass`, `instructor`, `student`, `month`, `year`, `period`, `link` (assinado) — **retorna null (cancela o envio) se a seleção não for Ativo** (registra log) |
 | `NotifyStudentAboutSelfEvaluation` | aluno selecionado | `student`, `instructor`, `schoolclass`, `selection`, `link` (assinado) |
 | `NotifyInstructorAboutEvaluation` | **todos os docentes atuais da turma** | `student`, `instructor`, `schoolclass`, `selection`, `link` (assinado) |
 | `NotifyStudentAboutSelectionConfirmation` | aluno `Aguardando Confirmação` | `student`, `schoolclass`, `selection`, `link` (link autenticado para `/selections/{selection}/confirm`) |
+| `NotifyCertificateRequest` | `CERTIFICATE_SECRETARIA_EMAIL` | `student`, `schoolclass`, `schoolterm`, `selection`; PDF anexado |
 
 **Regras normativas (`DEC-13`):**
 
-- **Todos** os mailables implementam `ShouldQueue` (a maioria já usa `afterCommit()`), com **isolamento por destinatário**.
-- **Caixa de saída:** cada envio gera um registro de histórico com destinatário, tipo, data/hora, status e detalhe do erro, permitindo consulta e reenvio seletivo pela Secretaria.
-- **Destinatários:** avisos de frequência/avaliação vão a **todos os docentes vinculados à turma** e somente para monitorias **Ativas**.
-- **Modelos:** no máximo 1 ativo por finalidade/frequência; validação dos `placeholders` no salvamento; dia 31 ajustado para o último dia do mês.
-- **Atestado (`NotifyCertificateRequest`):** enfileirado apenas por `CertificateService::request()`; o destinatário é `CERTIFICATE_SECRETARIA_EMAIL`, o PDF é gerado pelos templates escapados e cada tentativa fica registrada em `certificate_requests` com status `pendente`/`enviado`/`erro`.
+- **Todos** os mailables implementam `ShouldQueue` e usam `afterCommit()`, com **isolamento por destinatário** (`P1-C04`).
+- **Caixa de saída (`mail_outbox`, `P1-C04`):** `MailOutboxService` registra mailable serializado, destinatário, status (`queued`/`sent`/`failed`), tentativas e erro. `RecordMailOutboxSent` correlaciona pelo header `X-Outbox-Id`; `MarkMailOutboxFailed` marca falhas de job. `/mailoutbox` (Secretaria/Admin) lista e `PATCH .../retry`/`POST .../retry-failed` reenviam **somente** registros `failed`.
+- **Destinatários:** avisos de seleção/frequência/avaliação vão a **todos os docentes atuais** de `school_class.instructors` e somente para monitorias **Ativas**.
+- **Modelos:** no máximo 1 ativo por finalidade/frequência; `AllowedMailTemplatePlaceholders` valida assunto/corpo contra o catálogo por `mail_class`; dia 31 ajustado para o último dia do mês.
+- **Atestado (`NotifyCertificateRequest`):** enfileirado apenas por `CertificateService::request()`, que gera registro em `mail_outbox`, preenche `certificate_requests.outbox_id` e mantém o status `pendente`/`enviado`/`erro`; o destinatário é `CERTIFICATE_SECRETARIA_EMAIL` e o PDF é anexado.
 
 ### 11.2 Frequências de envio
 Catálogo central (`App\Enums\MailSendingFrequency`): `Única`, `Mensal`, `Inicio do período de avaliação`, `Final do período de avaliação` e `Manual`. `fromLegacy()` aceita as variantes acentuadas (`Início`/`Fim`) usadas em textos antigos.
@@ -875,9 +878,9 @@ Os links de autoavaliação, avaliação de docente, confirmação de seleção 
 `Mail::alwaysTo(MAIL_DEV_TEST)` em ambiente algum. Desenvolvimento usa Mailpit
 ou mailer `array`/`log`; produção usa exclusivamente o SMTP configurado.
 
-> **[Alvo Fase 2 — DEC-13 / DEC-14 / TEC-05 / DIV-CTR-008]:** manter todos
-> os mailables em fila, construir a caixa de saída com reenvio de falhas, tornar
-> os links temporários e de uso único na avaliação.
+> **Implementado (`P1-C04`, `DEC-13`/`TEC-05`):** todos os mailables estão em
+> fila (`ShouldQueue`), a caixa de saída e o reenvio seletivo de falhas estão
+> ativos; a invalidação de uso único na avaliação segue o `P0-C12`.
 
 ---
 
@@ -940,11 +943,12 @@ Configuração: `config/replicado.php` lê `REPLICADO_HOST/PORT/DATABASE/...`,
 - **Minimização:** remover a exibição de telefone pessoal das listagens da Comissão (manter e-mail institucional) e eliminar a consulta de sexo (`sexpes`), com redação neutra.
 - **Configuração compatível com cache:** nenhuma chamada direta a `env()` fora de `config/*.php`; configurações críticas validadas no boot.
 
-> **[Alvo Fase 2 — DEC-12 / TEC-09 / TEC-12]:** implementar o adaptador
-> centralizado, o cache curto, a tolerância a falhas sem revogação de papéis e
-> os índices/consultas sem N+1 (`users.codpes`, curso, avaliações, pivôs,
-> `queue_monitor.name` e `frequencies(month, registered)`) e memoizar a leitura
-> do semestre ativo por requisição.
+> **Implementado (`P1-C03`, `DEC-12`/`TEC-10`):** adaptador centralizado, cache
+> curto, tolerância a falhas sem revogação de papéis, nome social e `codpes`
+> único. Permanece como melhoria de desempenho a revisão de índices/consultas
+> sem N+1 (`users.codpes` já é único; curso, avaliações, pivôs,
+> `queue_monitor.name` e `frequencies(month, registered)`) e a memoização da
+> leitura do semestre ativo por requisição.
 
 ---
 
@@ -962,7 +966,7 @@ Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em
 
 **SchoolRecord**: arquivo obrigatório, PDF, ≤1000KB. **Selection**: `enrollment_id` numérico (store); `school_class_id`+`codpes` numéricos e `dispensar_historico`/`motivo_dispensa` opcionais (selectUnenrolled). **Frequency** `UpdateFrequencyRequest`: regras vazias (autorização tratada no controller). **SelfEvaluation** store: exige `selection_id`, `selection_hash`, `student_amount`,`homework_amount`,`workload` inteiros, opcionais `secondary_activity`/`workload_reason`/`comments`. **InstructorEvaluation** store: `ease_of_contact`,`efficiency`,`reliability`,`overall` em `0,1,2`; `comments` ≤65536 (update ≤512).
 
-**MailTemplate**: `name` obrigatória; `subject` ≤256; `body` ≤8192; `sending_date`/`sending_hour` obrigatórios exceto `Manual`. **User** `UserRequest`: `email` única (respeita o `id` atual); `roles` array min 1. O request da importação do banco antigo foi removido junto com o fluxo web (`DEC-09`). **Trigger requests**: arrays de IDs.
+**MailTemplate**: `name` obrigatória; `subject` ≤256; `body` ≤8192; `sending_date`/`sending_hour` obrigatórios exceto `Manual`; `SafeMailTemplate` bloqueia diretivas PHP e `AllowedMailTemplatePlaceholders` rejeita variáveis fora do catálogo da `mail_class` (`P1-C04`). **User** `UserRequest`: `email` única (respeita o `id` atual); `roles` array min 1. O request da importação do banco antigo foi removido junto com o fluxo web (`DEC-09`). **Trigger requests**: arrays de IDs.
 
 **Regra personalizada:** `StorageFileExists` — verifica `Storage::exists(caminho)` para caminhos de arquivo baixáveis; mensagem "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
 

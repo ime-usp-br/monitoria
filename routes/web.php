@@ -19,6 +19,7 @@ use App\Http\Controllers\TutorController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\MailTemplateController;
+use App\Http\Controllers\MailOutboxController;
 use App\Http\Controllers\SelfEvaluationController;
 use App\Http\Controllers\InstructorEvaluationController;
 
@@ -113,9 +114,12 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::post('/certificates/{selection}/request', [CertificateController::class, 'request'])->name('certificates.request');
     Route::post('/certificates/{selection}/generate', [CertificateController::class, 'generate'])->name('certificates.generate');
 
+    Route::get('/mailoutbox', [MailOutboxController::class, 'index'])->name('mailoutbox.index');
+    Route::post('/mailoutbox/retry-failed', [MailOutboxController::class, 'retryFailed'])->name('mailoutbox.retryFailed');
+    Route::patch('/mailoutbox/{mailoutbox}/retry', [MailOutboxController::class, 'retry'])->name('mailoutbox.retry');
     Route::post('/mailtemplates/test', [MailTemplateController::class, 'test'])->name('mailtemplates.test');
-    Route::get('/mailtemplates/activate/{mailtemplate}', [MailTemplateController::class, 'activate'])->name('mailtemplates.activate');
-    Route::get('/mailtemplates/deactivate/{mailtemplate}', [MailTemplateController::class, 'deactivate'])->name('mailtemplates.deactivate');
+    Route::patch('/mailtemplates/activate/{mailtemplate}', [MailTemplateController::class, 'activate'])->name('mailtemplates.activate');
+    Route::patch('/mailtemplates/deactivate/{mailtemplate}', [MailTemplateController::class, 'deactivate'])->name('mailtemplates.deactivate');
     Route::resource('mailtemplates', MailTemplateController::class);
 
     Route::resource('selfevaluations', SelfEvaluationController::class)->except(['create', 'store']);

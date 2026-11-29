@@ -11,7 +11,6 @@ use App\Models\Selection;
 use App\Models\User;
 use App\Rules\SafeLatexValue;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -101,12 +100,22 @@ class CertificateService
             return $certificateRequest;
         });
 
+        $outbox = null;
+
         try {
-            Mail::to($secretariaEmail)->queue(new NotifyCertificateRequest($selection, $mailtemplate));
+            $outbox = app(MailOutboxService::class)->queue(
+                new NotifyCertificateRequest($selection, $mailtemplate),
+                $secretariaEmail,
+                $certificateRequest->id
+            );
 
             $certificateRequest->status = CertificateRequest::STATUS_ENVIADO;
             $certificateRequest->save();
         } catch (Throwable $exception) {
+            if ($outbox !== null) {
+                app(MailOutboxService::class)->markFailed($outbox->id, $exception->getMessage());
+            }
+
             $certificateRequest->status = CertificateRequest::STATUS_ERRO;
             $certificateRequest->save();
 

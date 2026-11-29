@@ -190,7 +190,7 @@ class MailTemplateContext
         return [
             'id' => $frequency->id,
             'month' => $frequency->month,
-            'year' => $frequency->year,
+            'year' => $frequency->schoolterm?->year ?? $frequency->schoolclass?->schoolterm?->year,
             'registered' => $frequency->registered,
             'student' => $frequency->student ? $this->student($frequency->student, $includeSexo) : null,
             'schoolclass' => $frequency->schoolclass ? [

@@ -821,6 +821,7 @@ Regras:
 - **Permissões (`P1-C01`):** o papel `Monitor` não existe mais; Presidente seleciona em todos os departamentos e Vice apenas observa (`test_selections.py`); `/instructors?codpes=` retorna o DTO `{codpes, nompes}` e exige `visualizar docente` antes de consultar o Replicado (`test_instructors.py`); `/monitor/*` e `electedTutors` são cobertos por `InternalEndpointsSecurityTest` (PHPUnit, `non-ui`).
 - **Autonomia da Secretaria (`P1-C02`):** `CEN-REQUISITION-016` vira `test_cen_requisition_016_docente_propria_e_secretaria_gerencia` e verifica que a Secretaria vê as ações de transferência/edição; a transferência, exclusão vazia e auditoria são exercitadas em `SecretaryRequisitionManagementTest` (PHPUnit); a frequência de docentes atuais é revalidada após troca de instrutor.
 - **Replicado central (`P1-C03`):** o E2E continua usando `FakeReplicadoDb`/JSON apenas como substituição do pacote; os modos `ok`/`unavailable`/`not_found`, vínculo recente, nome social e `codpes` único são cobertos por `ReplicadoResilienceTest` e `UniqueCodpesTest` (PHPUnit). A falha de indisponibilidade não revoga papéis.
+- **Caixa de saída (`P1-C04`):** `activate`/`deactivate` passam a ser submetidos por `PATCH` com CSRF (`test_mailtemplates.py`); todos os envios vão para `mail_outbox` e continuam chegando ao Mailpit (no E2E `QUEUE_CONNECTION=sync`, então o envio é processado na mesma requisição). O reenvio seletivo e os placeholders são cobertos por `MailOutboxScenarioTest` (PHPUnit).
 
 ### 11.5 Cenários que não fazem sentido no navegador
 

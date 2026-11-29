@@ -1215,6 +1215,7 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** enviados payloads com `name` ausente, `subject` > 256, `body` > 8192, ou `sending_date`/`sending_hour` ausentes para frequência diferente de `Manual`
 - **Então** a validação falha nos casos correspondentes
 - **E** um `body` contendo variável/`placeholder` fora do catálogo oficial daquela `mail_class` é rejeitado no salvamento (`DEC-13`)
+- **Implementado (`P1-C04`):** `App\Support\MailTemplatePlaceholders` + `AllowedMailTemplatePlaceholders`; `MailOutboxScenarioTest::test_valida_placeholders_do_catalogo_por_finalidade` cobre aceitação/rejeição.
 
 ### CEN-MAILTEMPLATE-005 — Update rejeita nome duplicado excluindo a si mesmo
 - **Dado** o template A com `name="Template A"` e o template B com `name="Template B"`
@@ -1235,24 +1236,26 @@ Para todos os cenários, assumir disponíveis:
 
 ### CEN-MAILTEMPLATE-008 — Activate bloqueia dois modelos Manual ativos da mesma mail_class
 - **Dado** um modelo T1 ativo com `sending_frequency="Manual"` e `mail_class X`
-- **Quando** `mailtemplates.activate` é chamado para T2 (também `Manual`, `mail_class X`)
-- **Então** a operação é bloqueada
+- **Quando** `PATCH mailtemplates.activate` é chamado para T2 (também `Manual`, `mail_class X`)
+- **Então** a operação é bloqueada com CSRF
 - **E** T2 permanece `active=false`
 
 ### CEN-MAILTEMPLATE-009 — Activate define active=true em condições válidas
 - **Dado** um template T2 inativo com `sending_frequency="Manual"` e `mail_class Y` (sem outro Manual ativo em Y)
-- **Quando** `mailtemplates.activate` é chamado
+- **Quando** `PATCH mailtemplates.activate` é chamado
 - **Então** `active=true`
 
 ### CEN-MAILTEMPLATE-010 — Deactivate define active=false
 - **Dado** um template ativo
-- **Quando** `mailtemplates.deactivate` é chamado
+- **Quando** `PATCH mailtemplates.deactivate` é chamado
 - **Então** `active=false`
+- **E** as rotas `GET` antigas não alteram estado (404/405; `TEC-05`)
 
 ### CEN-MAILTEMPLATE-011 — Test envia e-mail de exemplo com registro real
 - **Dado** um modelo ativo e a permissão `Disparar emails`
 - **Quando** `mailtemplates.test` é chamado com um endereço e a `mail_class` possui registro real (ex.: uma frequência com seleção `Ativo`, ou uma seleção recente)
-- **Então** um e-mail de exemplo é enviado para o endereço informado
+- **Então** um e-mail de exemplo é enfileirado para o endereço informado e registrado em `mail_outbox`
+- **E** para `NotifyInstructorAboutEvaluation` o mailable correto é usado (não `NotifyStudentAboutSelfEvaluation`) (`P1-C04`)
 
 ### CEN-MAILTEMPLATE-012 — Test sem registros reais falha graciosamente
 - **Dado** uma `mail_class` sem nenhum registro real aplicável
@@ -1267,6 +1270,12 @@ Para todos os cenários, assumir disponíveis:
 ---
 
 ## 15. Cenários — Disparo de E-mails (`EmailController`)
+
+> **Implementado (`P1-C04`):** todos os mailables implementam `ShouldQueue`;
+> todo envio passa por `MailOutboxService` (`mail_outbox`), com status,
+> tentativas e erro; `/mailoutbox` permite à Secretaria/Admin reenviar apenas
+> falhas; avisos de seleção/frequência/avaliação vão a todos os docentes atuais
+> (`school_class.instructors`) e somente para monitorias `Ativo`.
 
 ### CEN-EMAIL-001 — Áreas do email controller exigem permissão Disparar emails
 - **Dado** um usuário sem a permissão `Disparar emails`
@@ -1321,7 +1330,7 @@ Para todos os cenários, assumir disponíveis:
 ### CEN-EMAIL-010 — triggerSelections envia para instrutor e alunos selecionados por turma
 - **Dado** modelos ativos Manual para `NotifyInstructorAboutSelectAssistant` e `NotifySelectStudent`
 - **Quando** `emails.triggerSelections` é chamado com turmas selecionadas
-- **Então** para cada turma: um e-mail é enviado para o instrutor
+- **Então** para cada turma: um e-mail é enfileirado para **cada docente atual** da turma
 - **E** um e-mail é enviado para cada aluno `Ativo` da turma
 - **E** cada envio é registrado na **caixa de saída** com destinatário, tipo, data/hora e status (`Enviado`/`Erro`) (`DEC-13`)
 - **E** a falha de um destinatário não interrompe o lote, e a Secretaria consegue reenviar **apenas os que falharam**, sem duplicar envios bem-sucedidos
@@ -1531,8 +1540,8 @@ mais `CEN-OLDDB-*` na suíte ativa; `/olddb`, `/olddb/import` e
 ### CEN-KERNEL-002 — Disparo agendado Mensal [AGENDADO]
 - **Dado** um `MailTemplate` ativo com `sending_frequency="Mensal"`
 - **Quando** o agendamento `monthlyOn(sending_date, sending_hour)` atingir a data
-- **Então** o e-mail é disparado mensalmente
-- **E** quando `sending_date=31` em um mês de 30 dias (ou fevereiro), o disparo ocorre no último dia válido do mês (`DEC-13`)
+- **Então** o e-mail é disparado mensalmente e registrado em `mail_outbox`
+- **E** quando `sending_date=31` em um mês de 30 dias (ou fevereiro), o disparo ocorre no último dia válido do mês (`DEC-13`; implementado no `P1-C04` com `min(sending_date, daysInMonth)`, coberto por `MailOutboxScenarioTest::test_dia_31_dispara_no_ultimo_dia_do_mes`)
 
 ### CEN-KERNEL-003 — Início do período de avaliação [AGENDADO]
 - **Dado** um `MailTemplate` ativo com `sending_frequency="Inicio do período de avaliação"` e um período com `start_date_evaluations >= now - sending_date`

@@ -1,0 +1,72 @@
+@extends('parent')
+
+@section('title', 'Caixa de Saída')
+
+@section('content')
+@parent
+<div id="layout_conteudo">
+    <div class="justify-content-center">
+        <div class="col-md-12">
+            <h1 class="text-center mb-4">Caixa de Saída</h1>
+
+            <form method="GET" action="{{ route('mailoutbox.index') }}" class="form-inline justify-content-center mb-3">
+                <label class="mr-2">Status:</label>
+                <select name="status" class="custom-form-control mr-2">
+                    <option value="">Todos</option>
+                    @foreach (['queued' => 'Na fila', 'sent' => 'Enviado', 'failed' => 'Falhou'] as $value => $label)
+                        <option value="{{ $value }}" @selected($status === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <button class="btn btn-outline-dark btn-sm" type="submit">Filtrar</button>
+            </form>
+
+            <form method="POST" action="{{ route('mailoutbox.retryFailed') }}" class="text-right mb-2">
+                @csrf
+                <button class="btn btn-outline-warning btn-sm" type="submit">Reenviar apenas falhas</button>
+            </form>
+
+            <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <tr>
+                    <th>#</th>
+                    <th>Mailable</th>
+                    <th>Destinatário</th>
+                    <th>Status</th>
+                    <th>Tentativas</th>
+                    <th>Erro</th>
+                    <th>Enviado em</th>
+                    <th></th>
+                </tr>
+                @forelse ($outbox as $item)
+                    <tr>
+                        <td>{{ $item->id }}</td>
+                        <td>{{ class_basename($item->mailable) }}</td>
+                        <td>{{ $item->recipient }}</td>
+                        <td>
+                            @if ($item->status === 'sent') <span class="badge badge-success">Enviado</span>
+                            @elseif ($item->status === 'failed') <span class="badge badge-danger">Falhou</span>
+                            @else <span class="badge badge-secondary">Na fila</span>
+                            @endif
+                        </td>
+                        <td>{{ $item->attempts }}</td>
+                        <td class="text-danger">{{ $item->error ? \Illuminate\Support\Str::limit($item->error, 120) : '' }}</td>
+                        <td>{{ $item->sent_at?->format('d/m/Y H:i') }}</td>
+                        <td>
+                            @if ($item->isFailed())
+                                <form method="POST" action="{{ route('mailoutbox.retry', $item) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button class="btn btn-outline-dark btn-sm" type="submit">Reenviar</button>
+                                </form>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="8" class="text-center">Nenhum envio registrado.</td></tr>
+                @endforelse
+            </table>
+
+            {{ $outbox->links() }}
+        </div>
+    </div>
+</div>
+@endsection

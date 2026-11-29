@@ -13,7 +13,7 @@ class TestMailTemplateRequest extends FormRequest
      */
     public function authorize()
     {
-        return \Illuminate\Support\Facades\Gate::allows('Editar E-mails');
+        return \Illuminate\Support\Facades\Gate::any(['Editar E-mails', 'Disparar emails']);
     }
 
     /**

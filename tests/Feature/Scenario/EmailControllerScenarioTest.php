@@ -204,7 +204,7 @@ class EmailControllerScenarioTest extends ScenarioTestCase
             ->post('/emails/triggerAttendanceRecords', ['frequencies_id' => [$freq->id]])
             ->assertRedirect('/emails/attendanceRecords');
 
-        Mail::assertSent(\App\Mail\NotifyInstructorAboutAttendanceRecord::class, function ($mail) use ($freq) {
+        Mail::assertQueued(\App\Mail\NotifyInstructorAboutAttendanceRecord::class, function ($mail) use ($freq) {
             return str_contains($mail->link, 'frequencies') && str_contains($mail->link, 'signature');
         });
     }

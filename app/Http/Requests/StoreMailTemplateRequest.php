@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\AllowedMailTemplatePlaceholders;
 use App\Rules\SafeMailTemplate;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -27,8 +28,8 @@ class StoreMailTemplateRequest extends FormRequest
         $rules = [
             'name' => 'required',
             'description_and_mail_class' => 'required',
-            'subject' => ['required', 'max:256', new SafeMailTemplate()],
-            'body' => ['required', 'max:8192', new SafeMailTemplate()],
+            'subject' => ['required', 'max:256', new SafeMailTemplate(), new AllowedMailTemplatePlaceholders()],
+            'body' => ['required', 'max:8192', new SafeMailTemplate(), new AllowedMailTemplatePlaceholders()],
             'sending_frequency' => 'required',
             'sending_date' => 'required_unless:sending_frequency,Manual',
             'sending_hour' => 'required_unless:sending_frequency,Manual',

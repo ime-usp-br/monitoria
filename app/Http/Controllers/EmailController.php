@@ -14,7 +14,7 @@ use App\Mail\NotifyInstructorAboutSelectAssistant;
 use App\Mail\NotifyInstructorAboutAttendanceRecord;
 use App\Mail\NotifyStudentAboutSelfEvaluation;
 use App\Mail\NotifyInstructorAboutEvaluation;
-use Illuminate\Support\Facades\Mail;
+use App\Services\MailOutboxService;
 use Illuminate\Support\Facades\Gate;
 use \Illuminate\Support\Facades\URL;
 use App\Models\SchoolClass;
@@ -221,17 +221,29 @@ class EmailController extends Controller
 
         foreach($validated['school_classes_id'] as $id){
             $turma = SchoolClass::find($id);
-            $docente = $turma->requisition->instructor;
 
-            Mail::to($docente->codema)->send(new NotifyInstructorAboutSelectAssistant($turma, $mailtemplate_instructor));
+            foreach($turma->instructors as $docente){
+                if(empty($docente->codema)){
+                    continue;
+                }
+
+                app(MailOutboxService::class)->queue(
+                    new NotifyInstructorAboutSelectAssistant($turma, $mailtemplate_instructor),
+                    $docente->codema
+                );
+            }
 
             foreach($turma->selections as $selecao){
-                $estudante = $selecao->student;
+                if(empty($selecao->student->codema)){
+                    continue;
+                }
 
-                Mail::to($estudante->codema)->send(new NotifySelectStudent($estudante, $turma, $mailtemplate_tutor));
+                app(MailOutboxService::class)->queue(
+                    new NotifySelectStudent($selecao->student, $turma, $mailtemplate_tutor),
+                    $selecao->student->codema
+                );
             }
         }
-
         Session::flash('alert-info', 'Os emails foram adicionados a fila e serão enviados assim que possível');
         return back();
     }
@@ -254,10 +266,31 @@ class EmailController extends Controller
         foreach($validated["frequencies_id"] as $id){
             $frequency = Frequency::find($id);
 
-            Mail::to($frequency->schoolclass->requisition->instructor->codema)->send(new NotifyInstructorAboutAttendanceRecord($frequency,
-                URL::signedRoute('frequencies.show', ['schoolclass'=>$frequency->schoolclass->id,'tutor'=>$frequency->student->id]), $mailtemplate));
-        }
+            $ativa = $frequency?->schoolclass?->selections()
+                ->where('student_id', $frequency->student_id)
+                ->where('sitatl', 'Ativo')
+                ->exists();
 
+            if(!$frequency || !$ativa){
+                continue;
+            }
+
+            $link = URL::signedRoute('frequencies.show', [
+                'schoolclass' => $frequency->schoolclass->id,
+                'tutor' => $frequency->student->id,
+            ]);
+
+            foreach($frequency->schoolclass->instructors as $docente){
+                if(empty($docente->codema)){
+                    continue;
+                }
+
+                app(MailOutboxService::class)->queue(
+                    new NotifyInstructorAboutAttendanceRecord($frequency, $link, $mailtemplate, $docente),
+                    $docente->codema
+                );
+            }
+        }
         Session::flash('alert-info', 'Os emails foram adicionados a fila e serão enviados assim que possível');
         return back();
     }
@@ -280,8 +313,18 @@ class EmailController extends Controller
         foreach($validated["selections_id"] as $id){
             $selection = Selection::find($id);
 
-            Mail::to($selection->student->codema)->send(new NotifyStudentAboutSelfEvaluation($selection,
-            URL::signedRoute('selfevaluations.create', ['selectionID'=>$selection->id]), $mailtemplate));
+            if(!$selection || empty($selection->student->codema)){
+                continue;
+            }
+
+            app(MailOutboxService::class)->queue(
+                new NotifyStudentAboutSelfEvaluation(
+                    $selection,
+                    URL::signedRoute('selfevaluations.create', ['selectionID' => $selection->id]),
+                    $mailtemplate
+                ),
+                $selection->student->codema
+            );
         }
 
         Session::flash('alert-info', 'Os emails foram adicionados a fila e serão enviados assim que possível');
@@ -306,10 +349,23 @@ class EmailController extends Controller
         foreach($validated["selections_id"] as $id){
             $selection = Selection::find($id);
 
-            Mail::to($selection->requisition->instructor->codema)->send(new NotifyInstructorAboutEvaluation($selection,
-            URL::signedRoute('instructorevaluations.create', ['selectionID'=>$selection->id]), $mailtemplate));
-        }
+            if(!$selection || $selection->sitatl !== 'Ativo'){
+                continue;
+            }
 
+            $link = URL::signedRoute('instructorevaluations.create', ['selectionID' => $selection->id]);
+
+            foreach($selection->schoolclass->instructors as $docente){
+                if(empty($docente->codema)){
+                    continue;
+                }
+
+                app(MailOutboxService::class)->queue(
+                    new NotifyInstructorAboutEvaluation($selection, $link, $mailtemplate, $docente),
+                    $docente->codema
+                );
+            }
+        }
         Session::flash('alert-info', 'Os emails foram adicionados a fila e serão enviados assim que possível');
         return back();
     }

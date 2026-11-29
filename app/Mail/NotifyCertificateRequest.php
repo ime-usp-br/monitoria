@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasOutboxHeader;
 use App\Enums\SelectionStatus;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,7 +15,7 @@ use Ismaelw\LaraTeX\LaraTeX;
 
 class NotifyCertificateRequest extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, SerializesModels, HasOutboxHeader;
 
     public $student, $schoolclass, $schoolterm, $selection, $mailtemplate;
 
@@ -40,6 +41,8 @@ class NotifyCertificateRequest extends Mailable implements ShouldQueue
      */
     public function build()
     {
+        $this->attachOutboxHeader();
+
         $cssToInlineStyles = new CssToInlineStyles();
 
         $subject = app(\App\Services\MailTemplateRenderer::class)->render(

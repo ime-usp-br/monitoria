@@ -13,10 +13,10 @@ use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
 use App\Services\SchoolTermClosureService;
+use App\Services\MailOutboxService;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 
 class ScheduledTasks
@@ -48,7 +48,7 @@ class ScheduledTasks
                     $this->sendEmail($email);
                 }
             } elseif ($email->sending_frequency == 'Mensal') {
-                if ((int) now()->day === (int) $email->sending_date && now()->format('H:i') === $email->sending_hour) {
+                if ((int) now()->day === min((int) $email->sending_date, now()->daysInMonth) && now()->format('H:i') === $email->sending_hour) {
                     $this->sendEmail($email);
                 }
             } elseif ($email->sending_frequency == 'Inicio do período de avaliação') {
@@ -104,6 +104,8 @@ class ScheduledTasks
 
     public function sendEmail(MailTemplate $mailtemplate): void
     {
+        $outbox = app(MailOutboxService::class);
+
         if ($mailtemplate->mail_class == 'NotifyInstructorAboutAttendanceRecord') {
             $frequencies = Frequency::whereHas('schoolclass.schoolterm', function ($query) {
                 $query->where('year', now()->year);
@@ -113,49 +115,85 @@ class ScheduledTasks
             })->where('month', now()->month)->where('registered', false)->get();
 
             foreach ($frequencies as $frequency) {
-                Mail::to($frequency->schoolclass->requisition->instructor->codema)->send(new NotifyInstructorAboutAttendanceRecord(
-                    $frequency,
-                    URL::signedRoute('frequencies.show', ['schoolclass' => $frequency->schoolclass->id, 'tutor' => $frequency->student->id]),
-                    $mailtemplate
-                ));
+                $ativa = $frequency->schoolclass->selections()
+                    ->where('student_id', $frequency->student_id)
+                    ->where('sitatl', 'Ativo')
+                    ->exists();
+
+                if (! $ativa) {
+                    continue;
+                }
+
+                $link = URL::signedRoute('frequencies.show', [
+                    'schoolclass' => $frequency->schoolclass->id,
+                    'tutor' => $frequency->student->id,
+                ]);
+
+                foreach ($frequency->schoolclass->instructors as $instructor) {
+                    if ($instructor->codema) {
+                        $outbox->queue(
+                            new NotifyInstructorAboutAttendanceRecord($frequency, $link, $mailtemplate, $instructor),
+                            $instructor->codema
+                        );
+                    }
+                }
             }
         } elseif ($mailtemplate->mail_class == 'NotifyInstructorAboutSelectAssistant') {
             $schoolclasses = SchoolClass::whereInOpenSchoolTerm()->whereHas('selections')->get();
 
             foreach ($schoolclasses as $schoolclass) {
-                Mail::to($schoolclass->requisition->instructor->codema)->send(new NotifyInstructorAboutSelectAssistant($schoolclass, $mailtemplate));
+                foreach ($schoolclass->instructors as $instructor) {
+                    if ($instructor->codema) {
+                        $outbox->queue(new NotifyInstructorAboutSelectAssistant($schoolclass, $mailtemplate), $instructor->codema);
+                    }
+                }
             }
         } elseif ($mailtemplate->mail_class == 'NotifySelectStudent') {
             $schoolclasses = SchoolClass::whereInOpenSchoolTerm()->whereHas('selections')->get();
 
             foreach ($schoolclasses as $schoolclass) {
                 foreach ($schoolclass->selections as $selection) {
-                    Mail::to($selection->student->codema)->send(new NotifySelectStudent($selection->student, $schoolclass, $mailtemplate));
+                    if ($selection->student?->codema) {
+                        $outbox->queue(
+                            new NotifySelectStudent($selection->student, $schoolclass, $mailtemplate),
+                            $selection->student->codema
+                        );
+                    }
                 }
             }
         } elseif ($mailtemplate->mail_class == 'NotifyStudentAboutSelfEvaluation') {
             $selections = Selection::whereHas('schoolclass.schoolterm', function ($query) {
                 $query->where('id', SchoolTerm::getSchoolTermInEvaluationPeriod()->id ?? '');
-            })->where('sitatl', '!=', 'Desligado')->doesntHave('selfevaluation')->get();
+            })->where('sitatl', 'Ativo')->doesntHave('selfevaluation')->get();
 
             foreach ($selections as $selection) {
-                Mail::to($selection->student->codema)->send(new NotifyStudentAboutSelfEvaluation(
-                    $selection,
-                    URL::signedRoute('selfevaluations.create', ['selectionID' => $selection->id]),
-                    $mailtemplate
-                ));
+                if ($selection->student?->codema) {
+                    $outbox->queue(
+                        new NotifyStudentAboutSelfEvaluation(
+                            $selection,
+                            URL::signedRoute('selfevaluations.create', ['selectionID' => $selection->id]),
+                            $mailtemplate
+                        ),
+                        $selection->student->codema
+                    );
+                }
             }
         } elseif ($mailtemplate->mail_class == 'NotifyInstructorAboutEvaluation') {
             $selections = Selection::whereHas('schoolclass.schoolterm', function ($query) {
                 $query->where('id', SchoolTerm::getSchoolTermInEvaluationPeriod()->id ?? '');
-            })->where('sitatl', '!=', 'Desligado')->doesntHave('instructorevaluation')->get();
+            })->where('sitatl', 'Ativo')->doesntHave('instructorevaluation')->get();
 
             foreach ($selections as $selection) {
-                Mail::to($selection->requisition->instructor->codema)->send(new NotifyInstructorAboutEvaluation(
-                    $selection,
-                    URL::signedRoute('instructorevaluations.create', ['selectionID' => $selection->id]),
-                    $mailtemplate
-                ));
+                $link = URL::signedRoute('instructorevaluations.create', ['selectionID' => $selection->id]);
+
+                foreach ($selection->schoolclass->instructors as $instructor) {
+                    if ($instructor->codema) {
+                        $outbox->queue(
+                            new NotifyInstructorAboutEvaluation($selection, $link, $mailtemplate, $instructor),
+                            $instructor->codema
+                        );
+                    }
+                }
             }
         }
     }

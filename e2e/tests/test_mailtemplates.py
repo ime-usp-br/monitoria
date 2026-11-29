@@ -226,7 +226,7 @@ def test_cen_mailtemplate_008_activate_bloqueia_segundo_manual(page_as, temp):
     )
     page = page_as("admin")
     page.goto(f"{BASE_URL}/mailtemplates")
-    response = http.get(page, f"/mailtemplates/activate/{template_id}")
+    response = http.submit(page, "PATCH", f"/mailtemplates/activate/{template_id}")
     assert response.status in (200, 302)
     assert db.scalar("select active from mail_templates where id=%s", (template_id,)) == 0
 
@@ -248,7 +248,7 @@ def test_cen_mailtemplate_009_activate_valido(page_as, temp):
     )
     page = page_as("admin")
     page.goto(f"{BASE_URL}/mailtemplates")
-    response = http.get(page, f"/mailtemplates/activate/{template_id}")
+    response = http.submit(page, "PATCH", f"/mailtemplates/activate/{template_id}")
     assert response.status in (200, 302)
     assert db.scalar("select active from mail_templates where id=%s", (template_id,)) == 1
 
@@ -265,8 +265,8 @@ def test_cen_mailtemplate_010_deactivate(page_as, temp):
     )
     page = page_as("admin")
     page.goto(f"{BASE_URL}/mailtemplates")
-    http.get(page, f"/mailtemplates/activate/{template_id}")
-    response = http.get(page, f"/mailtemplates/deactivate/{template_id}")
+    http.submit(page, "PATCH", f"/mailtemplates/activate/{template_id}")
+    response = http.submit(page, "PATCH", f"/mailtemplates/deactivate/{template_id}")
     assert response.status in (200, 302)
     assert db.scalar("select active from mail_templates where id=%s", (template_id,)) == 0
 

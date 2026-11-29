@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasOutboxHeader;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -13,7 +14,7 @@ use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
 
 class NotifySelectStudent extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, SerializesModels, HasOutboxHeader;
 
     public $student, $schoolclass, $mailtemplate;
 
@@ -37,6 +38,8 @@ class NotifySelectStudent extends Mailable implements ShouldQueue
      */
     public function build()
     {
+        $this->attachOutboxHeader();
+
         $cssToInlineStyles = new CssToInlineStyles();
         
         $subject = app(\App\Services\MailTemplateRenderer::class)->render(

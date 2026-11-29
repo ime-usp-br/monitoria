@@ -2,19 +2,21 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasOutboxHeader;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 use App\Models\MailTemplate;
 use App\Models\Frequency;
+use App\Models\Instructor;
 use App\Models\Selection;
 use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
 use Illuminate\Support\Facades\Log;
 
-class NotifyInstructorAboutAttendanceRecord extends Mailable
+class NotifyInstructorAboutAttendanceRecord extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, SerializesModels, HasOutboxHeader;
 
     public $schoolclass, $instructor, $student, $month, $year, $period, $link, $mailtemplate;
 
@@ -23,16 +25,17 @@ class NotifyInstructorAboutAttendanceRecord extends Mailable
      *
      * @return void
      */
-    public function __construct(Frequency $frequency, $link, MailTemplate $mailtemplate)
+    public function __construct(Frequency $frequency, $link, MailTemplate $mailtemplate, ?Instructor $instructor = null)
     {
         $this->schoolclass = $frequency->schoolclass;
-        $this->instructor = $frequency->schoolclass->requisition->instructor;
+        $this->instructor = $instructor ?? $frequency->schoolclass->requisition?->instructor;
         $this->student = $frequency->student;
         $this->month = $frequency->month;
         $this->year = $frequency->schoolclass->schoolterm->year;
         $this->period = $frequency->schoolclass->schoolterm->period;
         $this->link = $link;
         $this->mailtemplate = $mailtemplate;
+        $this->afterCommit();
     }
 
     /**
@@ -42,6 +45,8 @@ class NotifyInstructorAboutAttendanceRecord extends Mailable
      */
     public function build()
     {
+        $this->attachOutboxHeader();
+
         $selection = Selection::where('student_id', $this->student->id)
                             ->where('school_class_id', $this->schoolclass->id)
                             ->first();

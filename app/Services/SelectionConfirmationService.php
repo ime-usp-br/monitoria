@@ -9,10 +9,10 @@ use App\Models\MailTemplate;
 use App\Models\Selection;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\MailOutboxService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class SelectionConfirmationService
@@ -81,12 +81,13 @@ class SelectionConfirmationService
                 $selection->save();
             });
 
-            Mail::to($selection->student->codema)->queue(
+            app(MailOutboxService::class)->queue(
                 new NotifyStudentAboutSelectionConfirmation(
                     $selection,
                     route('selections.confirm', $selection),
                     $template
-                )
+                ),
+                $selection->student->codema
             );
 
             $sent++;
