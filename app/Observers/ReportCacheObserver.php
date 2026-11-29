@@ -3,6 +3,8 @@
 namespace App\Observers;
 
 use App\Models\Course;
+use App\Models\Enrollment;
+use App\Models\Requisition;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
@@ -10,8 +12,8 @@ use App\Services\Reports\ReportPdfCache;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Invalida o PDF cacheado do semestre quando seleções, turmas, cursos ou o
- * próprio período mudam (DEC-15).
+ * Invalida o PDF cacheado do semestre quando seleções, turmas, cursos,
+ * inscrições, solicitações ou o próprio período mudam (DEC-15).
  */
 class ReportCacheObserver
 {
@@ -51,6 +53,12 @@ class ReportCacheObserver
             return $model->school_term_id !== null
                 ? (int) $model->school_term_id
                 : ($model->schoolclass?->school_term_id !== null ? (int) $model->schoolclass->school_term_id : null);
+        }
+
+        if ($model instanceof Enrollment || $model instanceof Requisition) {
+            $termId = SchoolClass::whereKey($model->school_class_id)->value('school_term_id');
+
+            return is_numeric($termId) ? (int) $termId : null;
         }
 
         return null;

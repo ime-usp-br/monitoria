@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Support\ProductionConfigValidator;
 use App\Models\Course;
+use App\Models\Enrollment;
+use App\Models\Requisition;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
@@ -99,6 +101,8 @@ class AppServiceProvider extends ServiceProvider
         SchoolClass::observe(ReportCacheObserver::class);
         Selection::observe(ReportCacheObserver::class);
         Course::observe(ReportCacheObserver::class);
+        Enrollment::observe(ReportCacheObserver::class);
+        Requisition::observe(ReportCacheObserver::class);
 
         Schema::defaultStringLength(191);
 

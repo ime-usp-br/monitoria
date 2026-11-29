@@ -3,6 +3,9 @@
 namespace Tests\Feature\Scenario;
 
 use App\Models\SchoolTerm;
+use App\Services\Reports\ReportData;
+use App\Services\Reports\ReportGraphService;
+use App\Services\Reports\ReportPdfRenderer;
 
 class ReportScenarioTest extends ScenarioTestCase
 {
@@ -83,5 +86,47 @@ class ReportScenarioTest extends ScenarioTestCase
             'status' => false,
             'message' => 'Não foi encontrado o ano.',
         ]);
+    }
+
+    public function test_ctn_035_nova_inscricao_regenera_o_pdf(): void
+    {
+        $env = $this->seedEnvironment();
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+
+        $graphService = new class extends ReportGraphService {
+            public int $calls = 0;
+
+            public function generate(SchoolTerm $term): void
+            {
+                $this->calls++;
+            }
+        };
+
+        $this->app->instance(ReportGraphService::class, $graphService);
+        $this->app->instance(ReportPdfRenderer::class, new class extends ReportPdfRenderer {
+            public function render(string $view, ReportData $data): string
+            {
+                return '%PDF-1.4 fake '.$view;
+            }
+        });
+
+        $this->actingAs($env['secretaria'])
+            ->post('/reports/make', ['periodoId' => $env['term']->id])
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->assertSame(1, $graphService->calls);
+
+        $this->createEnrollment([
+            'student_id' => $this->createStudent()->id,
+            'school_class_id' => $env['class']->id,
+        ]);
+
+        $this->actingAs($env['secretaria'])
+            ->post('/reports/make', ['periodoId' => $env['term']->id])
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->assertSame(2, $graphService->calls);
     }
 }

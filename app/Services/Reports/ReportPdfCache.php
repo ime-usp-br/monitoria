@@ -3,6 +3,8 @@
 namespace App\Services\Reports;
 
 use App\Models\Course;
+use App\Models\Enrollment;
+use App\Models\Requisition;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
@@ -11,10 +13,34 @@ use Illuminate\Support\Facades\File;
 
 /**
  * Cache de PDF por semestre com trava contra geração concorrente (DEC-15).
+ *
+ * A chave é versionada por evento (observer de SchoolTerm/SchoolClass/
+ * Selection/Course/Enrollment/Requisition) e por hash dos artefatos de
+ * renderização (templates LaTeX, script Python e configurações), de modo que
+ * um PDF antigo nunca seja servido como atual (INV-008/DTC-002).
  */
 class ReportPdfCache
 {
     public const TYPES = ['internal', 'external'];
+
+    /**
+     * Tentativas de regeneração quando os dados do período mudam durante a
+     * geração. Evita fixar um PDF antigo sob a chave dos dados novos
+     * (FIS-001/CTN-028/INV-008).
+     */
+    public const MAX_REGENERATION_ATTEMPTS = 3;
+
+    /**
+     * Artefatos cujo conteúdo altera o PDF gerado. Qualquer mudança aqui
+     * invalida a chave de cache vigente.
+     */
+    public const ARTIFACT_PATHS = [
+        'resources/views/reports/latex.blade.php',
+        'resources/views/reports/latex-external.blade.php',
+        'app/Scripts/Python/create_graphs.py',
+        'config/laratex.php',
+        'config/monitoria.php',
+    ];
 
     public function isValid(int $termId, string $type = 'internal'): bool
     {
@@ -38,6 +64,15 @@ class ReportPdfCache
     }
 
     /**
+     * Gera e grava o PDF sob a chave do estado vigente no início da geração.
+     *
+     * O observer de invalidação não adquire a trava de geração; por isso o
+     * fingerprint é recapturado após o callback. Se o estado mudou no meio da
+     * geração, o conteúdo é descartado (não cacheado) e regenerado, de modo
+     * que um PDF gerado com dados antigos nunca seja gravado sob a chave dos
+     * dados novos (FIS-001). Após o limite de tentativas, o conteúdo é
+     * devolvido sem ser cacheado — nunca fixado como atual.
+     *
      * @param  callable(): string  $callback
      */
     public function remember(int $termId, string $type, callable $callback): string
@@ -55,20 +90,39 @@ class ReportPdfCache
                 return $cached;
             }
 
-            $content = $callback();
-            $this->store($termId, $type, $content);
+            $content = '';
+
+            for ($attempt = 1; $attempt <= self::MAX_REGENERATION_ATTEMPTS; $attempt++) {
+                $fingerprint = $this->hashFor($termId);
+
+                $content = $callback();
+
+                if (hash_equals($fingerprint, $this->hashFor($termId))) {
+                    $this->store($termId, $type, $content, $fingerprint);
+
+                    return $content;
+                }
+            }
 
             return $content;
         });
     }
 
-    public function store(int $termId, string $type, string $content): void
+    /**
+     * Grava o PDF sob a chave do fingerprint informado (o estado em que o
+     * conteúdo foi gerado), e não sob o estado do instante da gravação. Assim
+     * uma mudança concorrente entre a geração e o store produz uma chave que
+     * falha o `isValid()` vigente e força nova geração.
+     */
+    public function store(int $termId, string $type, string $content, ?string $fingerprint = null): void
     {
+        $hash = $fingerprint ?? $this->hashFor($termId);
+
         File::ensureDirectoryExists(dirname($this->pdfPath($termId, $type)));
         File::put($this->pdfPath($termId, $type), $content);
         File::put($this->pdfPath($termId, $type).'.sha256', hash('sha256', $content));
 
-        Cache::forever($this->cacheKey($termId, $type), hash('sha256', $content));
+        Cache::forever($this->cacheKey($termId, $type, $hash), hash('sha256', $content));
     }
 
     public function invalidate(int $termId): void
@@ -82,21 +136,69 @@ class ReportPdfCache
         }
     }
 
-    public function cacheKey(int $termId, string $type = 'internal'): string
+    public function cacheKey(int $termId, string $type = 'internal', ?string $hash = null): string
     {
-        return 'report:'.$type.':'.$termId.':'.$this->hashFor($termId);
+        return 'report:'.$type.':'.$termId.':'.($hash ?? $this->hashFor($termId));
     }
 
     public function hashFor(int $termId): string
     {
-        $timestamps = [
-            SchoolTerm::whereKey($termId)->max('updated_at'),
-            SchoolClass::where('school_term_id', $termId)->max('updated_at'),
-            Selection::where('school_term_id', $termId)->max('updated_at'),
-            Course::where('schoolterm_id', $termId)->max('updated_at'),
+        $fingerprints = [
+            $this->fingerprint(SchoolTerm::whereKey($termId)),
+            $this->fingerprint(SchoolClass::where('school_term_id', $termId)),
+            $this->fingerprint(Selection::where('school_term_id', $termId)),
+            $this->fingerprint(Course::where('schoolterm_id', $termId)),
+            $this->fingerprint(Enrollment::whereIn(
+                'school_class_id',
+                SchoolClass::where('school_term_id', $termId)->select('id')
+            )),
+            $this->fingerprint(Requisition::whereIn(
+                'school_class_id',
+                SchoolClass::where('school_term_id', $termId)->select('id')
+            )),
+            $this->artifactsHash(),
         ];
 
-        return hash('sha256', implode('|', array_map(fn ($value) => (string) $value, $timestamps)));
+        return hash('sha256', implode('|', $fingerprints));
+    }
+
+    /**
+     * Hash do conjunto de artefatos de renderização (templates, script Python
+     * e configurações). Arquivo ausente também compõe o hash, com marcador
+     * explícito, para que remover um artefato invalide a chave.
+     */
+    public function artifactsHash(): string
+    {
+        $fingerprints = [];
+
+        foreach ($this->artifactFiles() as $path) {
+            $fingerprints[] = $path.'='.(File::exists($path) ? hash_file('sha256', $path) : 'missing');
+        }
+
+        return hash('sha256', implode('|', $fingerprints));
+    }
+
+    /**
+     * @return array<int, string> caminhos absolutos dos artefatos
+     */
+    protected function artifactFiles(): array
+    {
+        return array_map(fn (string $path) => base_path($path), self::ARTIFACT_PATHS);
+    }
+
+    /**
+     * Fingerprint de uma entidade do período combinando quantidade e último
+     * `updated_at`; a contagem garante que uma nova linha mude a chave mesmo
+     * quando criada no mesmo segundo de outra.
+     */
+    private function fingerprint($query): string
+    {
+        $row = $query->selectRaw('COUNT(*) as aggregate_count, MAX(updated_at) as aggregate_updated_at')->first();
+
+        return implode(':', [
+            (string) ($row->aggregate_count ?? 0),
+            (string) ($row->aggregate_updated_at ?? ''),
+        ]);
     }
 
     private function pdfPath(int $termId, string $type): string
