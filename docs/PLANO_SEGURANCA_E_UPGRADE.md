@@ -258,7 +258,7 @@ Distribuição total: **1 critical, 15 high, 23 medium, 3 low, 7 sem severidade 
 
 - **Título:** bypass de validação de arquivo.
 - **Correção:** 10.48.29, 11.44.1, 12.1.1. **Sem correção na série 8.**
-- **Exposição:** o sistema aceita uploads de PDF e CSV (`StoreSchoolRecordRequest`, `StoreSchoolTermRequest`, `ImportOldDBRequest` — este último **descontinuado** com a importação legada, `DEC-09`). O bypass de `mimetypes`/`mimes` é relevante. Os arquivos são gravados em `storage/app`, fora do webroot, o que reduz o impacto, mas a validação ainda pode ser burlada.
+- **Exposição:** o sistema aceita uploads de PDF (`StoreSchoolRecordRequest`, `StoreSchoolTermRequest`). O bypass de `mimetypes`/`mimes` é relevante. Os arquivos são gravados em `storage/app`, fora do webroot, o que reduz o impacto, mas a validação ainda pode ser burlada. O antigo `ImportOldDBRequest` foi removido junto com a importação legada (`DEC-09`).
 
 #### Laravel 8 — demais avisos sem correção na série 8
 
@@ -464,8 +464,9 @@ Os comentários de avaliação de docente e de requisição são renderizados co
 ### 8.1 O que está bem coberto
 
 A suíte PHPUnit é relevante e cobre os principais domínios. A tabela abaixo
-registra a **linha de base de 2026-11-23 (247 testes)**; o estado atual tem
-**295 testes PHPUnit** (269 de cenário) e **211 E2E**, conforme a seção 1.1.
+registra a **linha de base de 2026-11-23 ajustada pela remoção da importação
+legada (241 testes)**; o estado após o `P0-C02` tem **291 testes PHPUnit**
+(265 de cenário) e **207 E2E**.
 
 | Área | Testes |
 |---|---:|
@@ -486,17 +487,16 @@ registra a **linha de base de 2026-11-23 (247 testes)**; o estado atual tem
 | Replicado | 9 |
 | ConsoleCommand | 9 |
 | Report | 6 |
-| OldDBImport | 6 (histórico; descontinuado — `DEC-09`) |
 | Instructor | 6 |
 | Kernel | 5 |
 | Job | 4 |
-| **Total** | **247** |
+| **Total** | **241** |
 
 Pontos fortes:
 
 - Testes de Feature usam `RefreshDatabase`, seed de roles/permissões e stubs de Replicado.
 - Há testes de autorização negativa (403) em vários módulos.
-- Há testes de jobs, commands, kernel/schedule, importação de banco antigo (histórica; descontinuada — `DEC-09`) e links assinados.
+- Há testes de jobs, commands, kernel/schedule e links assinados. A importação legada web foi removida (`DEC-09`).
 - A suíte E2E cobre jornadas críticas de navegador, incluindo adulteração de link assinado e negação de acesso por perfil.
 
 ### 8.2 Lacunas relevantes para um upgrade major
@@ -873,7 +873,7 @@ Antes de considerar o upgrade concluído:
 - [x] `composer.lock` e `package-lock.json` versionados; builds com `npm ci`.
 - [ ] Dependências de branch/fork substituídas por tags oficiais.
 - [x] PHPUnit completo verde e determinístico (sem skips por data).
-- [x] E2E completo verde (211 verdes); matriz `coverage.yaml` com 244 `CEN-*` + 10 cenários de UI legada.
+- [x] E2E completo verde (207 verdes); matriz `coverage.yaml` com 236 `CEN-*` + 10 cenários de UI legada.
 - [ ] Cobertura PHP medida e acima da meta.
 - [ ] Teste com Replicado real em staging.
 - [x] PHPUnit e E2E executados contra MariaDB 10.5 (mesma linha da produção 10.5.21).

@@ -8,7 +8,7 @@ class AuthRoutesTest extends TestCase
 {
     public function test_rotas_protegidas_redirecionam_anonimo_para_login(): void
     {
-        foreach (['/users', '/schoolclasses', '/tutors', '/reports', '/certificates', '/olddb'] as $path) {
+        foreach (['/users', '/schoolclasses', '/tutors', '/reports', '/certificates'] as $path) {
             $this->get($path)->assertRedirect('/login');
         }
     }

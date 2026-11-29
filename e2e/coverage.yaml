@@ -1483,50 +1483,6 @@ scenarios:
     test: tests/test_reports.py
     nodeid: "tests/test_reports.py::test_cen_report_007_external_periodo_inexistente[chromium]"
     status: implemented
-  - cen: CEN-OLDDB-001
-    module: OLDDB
-    type: hibrido
-    priority: p1
-    test: tests/test_olddb.py
-    nodeid: "tests/test_olddb.py::test_cen_olddb_001_exige_administrador[chromium]"
-    status: implemented
-  - cen: CEN-OLDDB-002
-    module: OLDDB
-    type: hibrido
-    priority: p1
-    test: tests/test_olddb.py
-    nodeid: "tests/test_olddb.py::test_cen_olddb_002_validacao_do_arquivo[chromium]"
-    status: implemented
-  - cen: CEN-OLDDB-003
-    module: OLDDB
-    type: hibrido
-    priority: p1
-    test: tests/test_olddb.py
-    nodeid: "tests/test_olddb.py::test_cen_olddb_003_import_despacha_job[chromium]"
-    status: implemented
-  - cen: CEN-OLDDB-004
-    module: OLDDB
-    type: hibrido
-    priority: p1
-    test: tests/Feature/Scenario/OldDBImportScenarioTest.php
-    nodeid: "tests/Feature/Scenario/OldDBImportScenarioTest.php::test_cen_olddb_004_linha_valida_cria_a_cadeia_completa_de_registros"
-    status: implemented
-    justification: "Regra de controller/HTTP sem tela própria para o micro-fluxo; verificado por teste de cenário PHPUnit através da pilha HTTP. A superfície de UI do módulo é coberta pelos testes Playwright correspondentes."
-  - cen: CEN-OLDDB-005
-    module: OLDDB
-    type: hibrido
-    priority: p1
-    test: tests/test_olddb.py
-    nodeid: "tests/test_olddb.py::test_cen_olddb_005_linha_com_colunas_incorretas[chromium]"
-    status: implemented
-  - cen: CEN-OLDDB-006
-    module: OLDDB
-    type: non-ui
-    priority: p1
-    test: tests/Feature/Scenario/OldDBImportScenarioTest.php
-    nodeid: "tests/Feature/Scenario/OldDBImportScenarioTest.php::test_cen_olddb_006_erros_por_falta_de_dados_no_replicado_sao_reportados"
-    status: implemented
-    justification: "Regra de controller/HTTP sem tela própria para o micro-fluxo; verificado por teste de cenário PHPUnit através da pilha HTTP. A superfície de UI do módulo é coberta pelos testes Playwright correspondentes."
   - cen: CEN-JOB-001
     module: JOB
     type: non-ui
@@ -1541,22 +1497,6 @@ scenarios:
     priority: p1
     test: tests/Feature/Scenario/JobScenarioTest.php
     nodeid: "tests/Feature/Scenario/JobScenarioTest.php::test_cen_job_002_configuracao_do_job_de_turmas"
-    status: implemented
-    justification: "Sem superfície de navegador (fila/agendador/console/consulta Replicado); o contrato é exercitado por teste de integração PHPUnit."
-  - cen: CEN-JOB-003
-    module: JOB
-    type: non-ui
-    priority: p1
-    test: tests/Feature/Scenario/JobScenarioTest.php
-    nodeid: "tests/Feature/Scenario/JobScenarioTest.php::test_cen_job_003_process_import_old_db_eh_monitorado_com_timeout_alto"
-    status: implemented
-    justification: "Sem superfície de navegador (fila/agendador/console/consulta Replicado); o contrato é exercitado por teste de integração PHPUnit."
-  - cen: CEN-JOB-004
-    module: JOB
-    type: non-ui
-    priority: p1
-    test: tests/Feature/Scenario/JobScenarioTest.php
-    nodeid: "tests/Feature/Scenario/JobScenarioTest.php::test_cen_job_004_progresso_consultavel_pelo_monitor_controller"
     status: implemented
     justification: "Sem superfície de navegador (fila/agendador/console/consulta Replicado); o contrato é exercitado por teste de integração PHPUnit."
   - cen: CEN-KERNEL-001
@@ -1849,10 +1789,10 @@ scenarios:
     status: implemented
 # Resumo: 244/244 cenários CEN-* com destino executável (+10 CEN-UI-LEGACY-*).
 summary:
-  total: 244
-  e2e_playwright: 181
-  phpunit_scenario: 63
-  implemented: 244
+  total: 236
+  e2e_playwright: 177
+  phpunit_scenario: 59
+  implemented: 236
   planned: 0
   blocked: 0
   ui_legacy: 10

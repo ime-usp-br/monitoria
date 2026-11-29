@@ -74,11 +74,6 @@
                   <a href="{{ route('instructorevaluations.index') }}">Avaliações dos Docentes</a>
               </li>
           @endcan
-          @if(Auth::user()->hasRole("Administrador"))
-              <li>
-                  <a href="{{ route('olddb.index') }}">Importar DB Antigo</a>
-              </li>
-          @endif
           <li>
               <form style="padding:0px;" action="{{ route('logout') }}" method="POST" id="logout_form2">
                   @csrf

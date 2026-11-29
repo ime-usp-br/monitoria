@@ -311,13 +311,15 @@ essa decisão continue vindo de `config/*.php`, nunca de `env()` em runtime.
 
 ### Importação do banco antigo (CSV)
 
-A tela web de importação do banco antigo (`/olddb`, `OldDBController` e job
-`ProcessImportOldDB`) será **descontinuada** (`DEC-09`).
+A importação web do banco antigo (`/olddb`, `OldDBController`,
+`ProcessImportOldDB`, `ImportOldDBRequest`, view, rotas e item de menu) foi
+**removida** (`DEC-09`). Não existe mais tela, rota, job, request ou link de menu
+para upload de CSV.
 
-> **[Alvo Fase 2 — DEC-09]:** remover a tela, a rota e o job web de upload CSV.
-> Eventual lote histórico pontual será importado **uma única vez por script de
-> linha de comando**, com backup prévio e validação, sem fluxo contínuo na
-> interface.
+Um eventual lote histórico residual deve ser tratado **uma única vez** por um
+script controlado de linha de comando, executado fora do fluxo web, com backup
+prévio e validação. O repositório não expõe esse fluxo pela interface nem por
+rota autenticada.
 
 ## Testes E2E (Playwright)
 

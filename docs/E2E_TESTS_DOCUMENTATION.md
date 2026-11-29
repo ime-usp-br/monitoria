@@ -4,10 +4,10 @@
 **Stack alvo:** Playwright + Python (`pytest-playwright`)
 **Documentos de referência:**
 - `docs/TECHNICAL_DOCUMENTATION.md`
-- `docs/SCENARIO_TESTS_DOCUMENTATION.md` (244 cenários `CEN-*`)
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` (236 cenários `CEN-*`)
 
 **Data:** 2026-11-23 (última revisão de conformidade: 2026-11-28)
-**Status:** cobertura concluída. Os 244 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 181 via Playwright (UI/híbrido) e 63 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **211 testes**, cobrindo os **181 cenários `CEN-*`** mapeados para Playwright, os **10 `CEN-UI-LEGACY-*`** e testes auxiliares de regressão/permissão, executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **269 testes** (244 `CEN-*` + auxiliares, 0 skips). Há **2 skips reais** em `e2e/tests/test_frequencies.py` (regra do dia 20 e mês futuro), documentados na seção 11.6.
+**Status:** cobertura concluída. Os 236 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 177 via Playwright (UI/híbrido) e 59 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **207 testes**, cobrindo os **177 cenários `CEN-*`** mapeados para Playwright, os **10 `CEN-UI-LEGACY-*`** e testes auxiliares de regressão/permissão, executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **265 testes** (236 `CEN-*` + auxiliares, 0 skips). Há **2 skips reais** em `e2e/tests/test_frequencies.py` (regra do dia 20 e mês futuro), documentados na seção 11.6.
 
 ### O que já está implementado
 
@@ -16,9 +16,9 @@
 - `docker/e2e/Dockerfile.app`, entrypoints, nginx e imagem `e2e/Dockerfile` com Chromium.
 - `php artisan e2e:seed`, manifesto `seed.json` e fixtures do Replicado em `replicado.json`.
 - Fallback de Replicado por `E2E_REPLICADO_FAKE=true` (ver seção 7.5), necessário porque o ASE do `asedocker` sofre SIGSEGV no kernel deste ambiente.
-- Suíte `e2e/tests` com **211 testes** Playwright P0/P1/P2, incluindo os 181 cenários `CEN-*` mapeados para Playwright, os 10 de regressão da UI legada e testes auxiliares de regressão/permissão.
-- `e2e/coverage.yaml` com os 244 `CEN-*` mapeados, `status: implemented` e `nodeid` verificável, além dos 10 `CEN-UI-LEGACY-*`.
-- Suíte PHPUnit `tests/Feature/Scenario` com **269 testes** (244 `CEN-*` + auxiliares), incluindo os cenários de KERNEL e CMD.
+- Suíte `e2e/tests` com **207 testes** Playwright P0/P1/P2, incluindo os 177 cenários `CEN-*` mapeados para Playwright, os 10 de regressão da UI legada e testes auxiliares de regressão/permissão.
+- `e2e/coverage.yaml` com os 236 `CEN-*` mapeados, `status: implemented` e `nodeid` verificável, além dos 10 `CEN-UI-LEGACY-*`.
+- Suíte PHPUnit `tests/Feature/Scenario` com **265 testes** (236 `CEN-*` + auxiliares), incluindo os cenários de KERNEL e CMD.
 - `scripts/run_e2e.sh` e documentação de execução.
 - **Situação atual do compose:** o `docker-compose.e2e.yml` **não declara** os serviços `worker` nem `scheduler`. A fila padrão é `sync` e o agendador é exercitado por `php artisan schedule:run` no container `app`. A inclusão de fila/agendador reais nos testes P0 é alvo da Fase 2 (`DEC-21`).
 
@@ -36,7 +36,7 @@
 8. [Banco local, seed e fixtures](#8-banco-local-seed-e-fixtures)
 9. [Estrutura da suíte no repositório](#9-estrutura-da-suíte-no-repositório)
 10. [Convenções de teste e seletores](#10-convenções-de-teste-e-seletores)
-11. [Cobertura dos 244 cenários](#11-cobertura-dos-244-cenários)
+11. [Cobertura dos 236 cenários](#11-cobertura-dos-236-cenários)
 12. [Casos especiais](#12-casos-especiais)
 13. [Execução, scripts e CI](#13-execução-scripts-e-ci)
 14. [Critérios de aceite da implementação](#14-critérios-de-aceite-da-implementação)
@@ -87,7 +87,7 @@ Esta documentação define como os testes E2E de navegador do Sistema de Monitor
 | D7 | Seed dedicado com manifesto JSON | Os testes não dependem de IDs fixos nem de `docker.sock`; o seed publica os IDs em um volume compartilhado. |
 | D8 | Seed e testes executados em containers próprios | A aplicação testada é imutável (código na imagem), reduzindo diferenças entre máquina local e CI. |
 | D9 | `QUEUE_CONNECTION=sync` por padrão | Jobs e e-mails executam no processo, simplificando a maioria dos cenários. O compose atual **não tem** serviço `worker`; cenários de fila são exercitados por `queue:work --once` no container `app`. Fila/agendador reais nos testes P0 entram na Fase 2 (`DEC-21`). |
-| D10 | Todos os 244 cenários entram na matriz | Cada `CEN-*` é classificado como UI, híbrido ou não-UI; nenhum fica sem destino. |
+| D10 | Todos os 236 cenários entram na matriz | Cada `CEN-*` é classificado como UI, híbrido ou não-UI; nenhum fica sem destino. |
 
 ### 2.1 Alternativas descartadas
 
@@ -494,7 +494,7 @@ Todos devem abortar se `APP_ENV` não for `testing` ou se `E2E_MODE` não for `t
 | Frequências | Registradas/não registradas, meses passados/atuais/futuros. |
 | Modelos de e-mail | Um por `mail_class`, com variantes Manual e agendada. |
 | Relatórios/atestados | Massa mínima para gerar PDF. |
-| OldDB | **Descontinuado** (`DEC-09`): fixtures históricas, removidas junto com rota/tela/job na Fase 2. |
+| OldDB | **Removido** (`DEC-09`): fixtures históricas removidas junto com rota, tela, controller, job, request e menu. |
 
 ### 8.3 Manifesto
 
@@ -544,7 +544,7 @@ Os testes **não devem hardcodear IDs**. O helper `e2e/support/manifest.py` carr
 ### 8.6 Arquivos de fixture
 
 - PDFs mínimos e válidos para edital e histórico escolar (poucos KB).
-- As fixtures CSV da importação do banco antigo estão **descontinuadas** (`DEC-09`) e serão removidas na Fase 2; eventual importação histórica residual é feita por script de linha de comando.
+- As fixtures CSV da importação do banco antigo foram **removidas** (`DEC-09`); eventual importação histórica residual é feita por script de linha de comando.
 - Nenhum arquivo real de aluno ou documento da USP.
 
 ---
@@ -578,7 +578,6 @@ e2e/
       replicado.sql.tmpl
     pdf/
       edital.pdf
-    # olddb/: fixtures removidas na Fase 2 (DEC-09)
   pages/
     login.py
     schoolterms.py
@@ -595,7 +594,6 @@ e2e/
     emails.py
     users.py
     reports.py
-    # olddb.py: removido na Fase 2 (DEC-09)
   tests/
     test_auth.py
     test_certificates.py
@@ -605,7 +603,6 @@ e2e/
     test_frequencies.py
     test_instructors.py
     test_mailtemplates.py
-    # test_olddb.py: registro histórico, removido na Fase 2 (DEC-09)
     test_reports.py
     test_requisitions.py
     test_schoolclasses.py
@@ -735,7 +732,7 @@ A opção 1 exige uma pequena alteração nas views ou no layout para usar `asse
 
 ---
 
-## 11. Cobertura dos 244 cenários
+## 11. Cobertura dos 236 cenários
 
 ### 11.1 Classificação
 
@@ -743,7 +740,7 @@ A opção 1 exige uma pequena alteração nas views ou no layout para usar `asse
 - **HÍBRIDO:** a pré-condição é criada por seed/console/banco e a ação/asserção principal passa pelo navegador.
 - **NÃO-UI:** não há superfície de navegador; permanece em PHPUnit/console e é referenciado na matriz E2E.
 
-Todos os 244 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz `e2e/coverage.yaml`. Um cenário só pode ficar sem teste E2E se tiver justificativa e um teste não-UI associado.
+Todos os 236 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz `e2e/coverage.yaml`. Um cenário só pode ficar sem teste E2E se tiver justificativa e um teste não-UI associado.
 
 ### 11.2 Distribuição por módulo
 
@@ -767,11 +764,10 @@ Todos os 244 `CEN-*` da `docs/SCENARIO_TESTS_DOCUMENTATION.md` entram na matriz 
 | `SCHOOLRECORD` | 7 | 5 | 2 | Upload/download e stubs. |
 | `REPORT` | 7 | 7 | 0 | Index, `make` (PDF) e endpoint externo com token. |
 | `CERTIFICATE` | 7 | 7 | 0 | Listagem, permissões e PDFs. |
-| `OLDDB` | 6 | 4 | 2 | **Descontinuado (`DEC-09`)** — cenários mantidos só como registro histórico; remover da suíte ativa na Fase 2. |
 | `INSTRUCTOR` | 6 | 5 | 1 | Busca JSON, index e requisições; stubs no PHPUnit. |
 | `STUDENT` | 4 | 3 | 1 | Busca JSON; stubs no PHPUnit. |
-| `JOB` | 4 | 0 | 4 | Fila, timeout e monitor. |
-| **Total** | **244** | **181** | **63** | Nenhum `CEN-*` sem destino. |
+| `JOB` | 2 | 0 | 2 | Fila, timeout e monitor do job de turmas. |
+| **Total** | **236** | **177** | **59** | Nenhum `CEN-*` sem destino. |
 
 ### 11.3 Jornadas críticas (P0)
 
@@ -815,10 +811,10 @@ Formato atual de `e2e/coverage.yaml`:
 Regras:
 
 - `type: ui|hibrido|non-ui`.
-- `status: planned|implemented|blocked`. Todos os 244 estão `implemented`.
+- `status: planned|implemented|blocked`. Todos os 236 estão `implemented`.
 - Todo `nodeid` é executável: `tests/...py::teste[chromium]` para Playwright ou `tests/Feature/Scenario/...php::teste` para PHPUnit.
 - `justification` é obrigatória quando o destino é PHPUnit.
-- `./scripts/validate_e2e_coverage.sh` confirma 244/244, `planned=0` e que cada `nodeid` aponta para arquivo e função existentes. O script deve rodar no CI antes do Playwright.
+- `./scripts/validate_e2e_coverage.sh` confirma 236/236, `planned=0` e que cada `nodeid` aponta para arquivo e função existentes. O script deve rodar no CI antes do Playwright.
 
 ### 11.5 Cenários que não fazem sentido no navegador
 
@@ -826,9 +822,9 @@ Regras:
 - `CEN-KERNEL-*`: agendador; as regras de data/hora e o fechamento são validados no PHPUnit, sem depender do relógio real.
 - `CEN-CMD-*`: comandos de console; stdout, exit code, rollback e banco.
 - `CEN-REPLICADO-*`: models e SQL; validação contra os stubs de Replicado.
-- Partes de `CEN-OLDDB-*`, `CEN-SCHOOLCLASS-*`, `CEN-FREQUENCY-*`, `CEN-USER-*` e `CEN-SCHOOLTERM-*` que testam processamento interno, helpers ou stubs, sem tela própria.
+- Partes de `CEN-SCHOOLCLASS-*`, `CEN-FREQUENCY-*`, `CEN-USER-*` e `CEN-SCHOOLTERM-*` que testam processamento interno, helpers ou stubs, sem tela própria.
 
-Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados pela suíte PHPUnit de cenário.
+Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados pela suíte PHPUnit de cenário.
 
 ### 11.6 Limitações conhecidas e alternativas
 
@@ -838,7 +834,7 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 - **`CEN-SELECTION-002`:** o texto do cenário cita Secretaria/Admin/Presidente, mas o seeder **atual** não concede `Selecionar monitor` ao Presidente. O teste Playwright cobre Admin/Secretaria (comportamento real) e o PHPUnit registra a negação ao Docente. Na Fase 2, `DEC-11` concede ao **Presidente** permissão efetiva de seleção em todos os departamentos e `DEC-16` dá a Presidente/Vice visão global de inscritos/históricos. O **Vice-Presidente não seleciona**: ele apenas visualiza inscritos/históricos pelas telas próprias; o cenário de seleção deve ser atualizado para cobrir o Presidente, sem incluir o Vice.
 - **`CEN-EMAIL-012/014/015`:** o corpo do e-mail só contém a URL assinada porque o seed inclui `@isset($link)` no template. A asserção valida o link no Mailpit, não apenas o assunto.
 - **`CEN-REPORT-003/005/006`:** a geração LaTeX é real (LaraTeX + `create_graphs.py`). O endpoint externo **retorna `status: true` no sucesso** e `false` nos erros; aceita `Authorization: Bearer` e, na transição, token por query string (`DEC-15`). O teste deve validar esse contrato real e o PDF em base64.
-- **`CEN-OLDDB-*`:** a importação web legada foi **descontinuada** (`DEC-09`). Os testes atuais servem apenas como registro histórico e devem ser removidos da suíte ativa na Fase 2, junto com rota/tela/job. A matriz de rastreabilidade deve marcar o grupo como descontinuado.
+- **`CEN-OLDDB-*` (removido):** a importação web legada foi removida com rota, tela, controller, job, request e item de menu (`DEC-09`). `/olddb`, `/olddb/import` e `/monitor/getImportOldDBJob` retornam 404, verificado por `tests/Feature/Security/LegacyImportRemovedTest.php`.
 - **Higiene de testes (`TEC-13`):** `FictitiousMonitorSeeder` tem guarda de ambiente; testes temporais congelam o relógio (`Carbon::setTestNow`), incluindo o cálculo sazonal de dezembro em `TutorScenarioTest`; o `KernelScenarioTest` exercita o método real `ScheduledTasks::closeFinishedTerms()`; o namespace de `BelongsToThrough` é usado diretamente.
 - **`UserController::search`:** a implementação atual faz `$validated["name"]`/`["codpes"]` sem `??`, então os testes passam explicitamente `name=` e `codpes=` vazios. É uma limitação do produto, não do teste; deve ser corrigida em code review.
 - **TinyMCE:** as telas de autoavaliação/avaliação carregam o editor via CDN com chave inválida no domínio `web`; a validação é feita por submissão HTTP autenticada e asserção do flash, sem depender do editor.
@@ -857,7 +853,7 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
          cp /src/phpunit.xml /var/www/phpunit.xml && \
          php -d memory_limit=512M vendor/bin/phpunit tests/Feature/Scenario --colors=never"
   ```
-  Resultado do último ciclo documentado: **269 testes de cenário** (PHPUnit 12, **0 skips**). Os únicos `pytest.skip` de data são os **2** de `e2e/tests/test_frequencies.py`, ambos da suíte Playwright e documentados na seção 11.6. A alternativa definitiva é uma imagem de CI com `composer install` (incluindo dev) e `tests/` copiados.
+  Resultado do último ciclo documentado: **265 testes de cenário** (PHPUnit 12, **0 skips**). Os únicos `pytest.skip` de data são os **2** de `e2e/tests/test_frequencies.py`, ambos da suíte Playwright e documentados na seção 11.6. A alternativa definitiva é uma imagem de CI com `composer install` (incluindo dev) e `tests/` copiados.
 
 
 ---
@@ -902,11 +898,11 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 - Na Fase 2 (`DEC-21`), os fluxos P0 de agendamento usam o serviço `scheduler` real, com catch-up.
 - Sempre limpar e-mails antes de validar o disparo agendado.
 
-### 12.6 Importação do banco antigo — descontinuada
+### 12.6 Importação do banco antigo — removida
 
-- A rota/tela/job web de importação CSV está **descontinuada** (`DEC-09`).
-- Os testes de `CEN-OLDDB-*` não devem ser mantidos como suíte ativa após a Fase 2.
-- Eventual importação histórica residual é feita por script de linha de comando, com backup e validação.
+- A rota, tela, controller, job, request e item de menu da importação CSV foram **removidos** (`DEC-09`).
+- `CEN-OLDDB-*` não existe mais na suíte; a ausência é coberta por `LegacyImportRemovedTest`.
+- Eventual importação histórica residual é feita por script de linha de comando, com backup e validação, fora da aplicação.
 
 ### 12.7 Autorização e menus
 
@@ -928,7 +924,7 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 ### 13.2 Comandos
 
 ```bash
-# valida a matriz de rastreabilidade (244 CEN-*)
+# valida a matriz de rastreabilidade (236 CEN-*)
 ./scripts/validate_e2e_coverage.sh
 
 # execução completa (limpa, sobe, semeia, roda e derruba)
@@ -994,8 +990,8 @@ Pipeline previsto (GitHub Actions ou equivalente):
 3. build das imagens com cache de camadas;
 4. `down -v` preventivo;
 5. `up -d --build --wait`;
-6. executar a suíte PHPUnit de cenário (269 testes; 0 skips);
-7. executar `pytest` completo (211 testes, Chromium) — há 2 skips reais de data em `test_frequencies.py`;
+6. executar a suíte PHPUnit de cenário (265 testes; 0 skips);
+7. executar `pytest` completo (207 testes, Chromium) — há 2 skips reais de data em `test_frequencies.py`;
 8. publicar `e2e/artifacts` como artifact em sucesso/falha;
 9. `down -v` sempre;
 10. timeout do job (ex.: 60 min) e timeout por teste.
@@ -1013,8 +1009,8 @@ A implementação futura será considerada concluída quando:
 - [x] O Replicado falso responde a todas as consultas usadas pelas jornadas cobertas.
 - [x] O login via `senhaunica-faker` funciona para todos os papéis da seção 6.3.
 - [x] O seed grava o manifesto e nenhum teste hardcodeia IDs.
-- [x] Todos os 244 `CEN-*` estão em `e2e/coverage.yaml` com tipo, prioridade, `status: implemented` e `nodeid` verificável; os 10 `CEN-UI-LEGACY-*` também estão mapeados.
-- [x] A suíte completa tem 211 testes Playwright (181 cenários `CEN-*` mapeados para Playwright, 10 da UI legada e testes auxiliares de regressão/permissão), em Chromium; a suíte PHPUnit de cenário tem 269 testes (0 skips) e há 2 skips reais de data em `test_frequencies.py`.
+- [x] Todos os 236 `CEN-*` estão em `e2e/coverage.yaml` com tipo, prioridade, `status: implemented` e `nodeid` verificável; os 10 `CEN-UI-LEGACY-*` também estão mapeados.
+- [x] A suíte completa tem 207 testes Playwright (177 cenários `CEN-*` mapeados para Playwright, 10 da UI legada e testes auxiliares de regressão/permissão), em Chromium; a suíte PHPUnit de cenário tem 265 testes (0 skips) e há 2 skips reais de data em `test_frequencies.py`.
 - [ ] Nenhum teste faz chamada a `replicado.ime.usp.br` ou `dev.uspdigital.usp.br` (o Replicado é substituído). As telas de autoavaliação/avaliação ainda carregam o TinyMCE por CDN, mas nenhum teste depende dele; a validação usa HTTP autenticado.
 - [x] E-mails são validados pelo Mailpit, incluindo links assinados.
 - [x] PDFs de atestado, relatório e histórico são baixados/validados.
@@ -1039,7 +1035,7 @@ A implementação futura será considerada concluída quando:
 | CDNs externas quebram a UI offline | Alto | Vendorizar assets ou interceptar no Playwright; validar CI sem egress. |
 | Datas dependentes do dia corrente (dia 20, 23:59) | Médio | Seed relativo, cenários condicionais e `libfaketime` opcional. |
 | Geração de PDF/LaTeX lenta ou instável | Médio | Timeout maior, imagens com TeX já instalado, poucos casos P0. |
-| 244 cenários geram manutenção alta | Alto | P0 primeiro, matriz de rastreabilidade automatizada e revisão por módulo. |
+| 236 cenários geram manutenção alta | Alto | P0 primeiro, matriz de rastreabilidade automatizada e revisão por módulo. |
 | Fila/agendador em processos separados | Médio | Hoje `sync` por padrão e `queue:work --once`/`schedule:run` no `app`; a Fase 2 adiciona `worker`/`scheduler` reais e asserts por efeito no banco/Mailpit. |
 | Sessões/cookies entre papéis | Médio | Um `browser_context` por papel; não compartilhar storage state em testes de autorização. |
 | Testes paralelos colidindo no banco | Médio | Primeira versão serial; se paralelizar, banco/schema por worker e dados com sufixo. |
@@ -1074,8 +1070,8 @@ A implementação futura será considerada concluída quando:
 | Disparos | `GET /emails/*`, `POST /emails/trigger*` |
 | Usuários | CRUD `/users`, `GET /users/search`, `GET /users/loginas` |
 | Relatórios | `GET /reports`, `POST /reports/make`, `GET /reports/external` |
-| OldDB | ~~`GET /olddb`, `POST /olddb/import`~~ — **removido na Fase 2** (`DEC-09`) |
-| Monitor | `GET /monitor/getimportschoolclassesjob`; `GET /monitor/getImportOldDBJob` é **removido** junto com `OldDB` (`DEC-09`) |
+| OldDB | ~~`GET /olddb`, `POST /olddb/import`~~ — **removido** (`DEC-09`) |
+| Monitor | `GET /monitor/getimportschoolclassesjob`; `GET /monitor/getImportOldDBJob` foi **removido** junto com `OldDB` (`DEC-09`) |
 
 ### Anexo B — Checklist de fixtures do Replicado falso
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Valida a matriz E2E: 244 CEN-*, todos implemented, e cada nodeid executável.
+# Valida a matriz E2E: 236 CEN-*, todos implemented, e cada nodeid executável.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,8 +19,8 @@ implemented="$(grep -c '^    status: implemented$' "$coverage" || true)"
 planned="$(grep -c '^    status: planned$' "$coverage" || true)"
 
 echo "CENs: $core; UI legada: $legacy (nodeids: $legacy_nodeids); implemented: $implemented; planned: $planned"
-if [[ "$core" -ne 244 ]]; then
-  echo "ERRO: esperados 244 CENs, encontrados $core" >&2
+if [[ "$core" -ne 236 ]]; then
+  echo "ERRO: esperados 236 CENs, encontrados $core" >&2
   errors=$((errors + 1))
 fi
 if [[ "$legacy" -ne 10 ]]; then
@@ -79,4 +79,4 @@ if [[ "$errors" -ne 0 ]]; then
   exit 1
 fi
 
-echo "OK: 244 CENs com nodeids executáveis."
+echo "OK: 236 CENs com nodeids executáveis."

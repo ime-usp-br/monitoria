@@ -27,7 +27,7 @@ Esta documentação define a suíte completa de testes baseados em cenários, de
 15. [Cenários — Disparo de E-mails (`EmailController`)](#15-cenários--disparo-de-e-mails-emailcontroller)
 16. [Cenários — Usuários (`User`)](#16-cenários--usuários-user)
 17. [Cenários — Relatórios (`Report`)](#17-cenários--relatórios-report)
-18. [Cenários — Importação do Banco Antigo (`OldDB`)](#18-cenários--importação-do-banco-antigo-olddb)
+18. [Cenários — Importação do Banco Antigo removida](#18-cenários--importação-do-banco-antigo-removida-dec-09)
 19. [Cenários — Jobs e Filas em Segundo Plano](#19-cenários--jobs-e-filas-em-segundo-plano)
 20. [Cenários — Tarefas Agendadas (Kernel)](#20-cenários--tarefas-agendadas-kernel)
 21. [Cenários — Comandos do Console](#21-cenários--comandos-do-console)
@@ -1425,54 +1425,13 @@ Para todos os cenários, assumir disponíveis:
 
 ---
 
-## 18. Cenários — Importação do Banco Antigo (`OldDB`) — DESCONTINUADA (`DEC-09`)
+## 18. Cenários — Importação do Banco Antigo removida (`DEC-09`)
 
-> **Decisão normativa:** a tela, rota e job web de importação CSV do banco antigo
-> serão **removidos**. Os cenários abaixo ficam como registro histórico do
-> comportamento antigo e **não devem ser mantidos como testes ativos** após a
-> Fase 2. A matriz de rastreabilidade deve marcar este grupo como
-> `descontinuado`.
-
-### CEN-OLDDB-001 — Rotas de importação legada são removidas (`DEC-09`)
-- **Dado** o sistema após a Fase 2
-- **Quando** qualquer usuário tenta acessar `olddb.index` ou `olddb.import`
-- **Então** a rota não existe (404)
-- **E** eventual importação histórica só ocorre por script de linha de comando, com backup e validação
-
-### CEN-OLDDB-002 — Validação do arquivo de importação [HISTÓRICO — DESCONTINUADO]
-- **Dado** o endpoint `olddb.import` como Admin (comportamento antigo, removido na Fase 2)
-- **Quando** é enviado arquivo com extensão fora de `csv,txt` ou com mais de 1000KB
-- **Então** a validação falha
-
-### CEN-OLDDB-003 — Import despacha job com conteúdo e codpes do usuário [HISTÓRICO — DESCONTINUADO]
-- **Dado** um arquivo CSV/TXT válido (separado por `;`, 18 colunas)
-- **Quando** `olddb.import` é executado como Admin
-- **Então** o job `ProcessImportOldDB` é despachado com o conteúdo bruto + `codpes` do usuário
-- **E** o usuário é retornado à página imediatamente (progresso via queue-monitor)
-
-### CEN-OLDDB-004 — Linha válida cria a cadeia completa de registros [HISTÓRICO — DESCONTINUADO][INTEGRAÇÃO][N/D]
-- **Dado** uma linha CSV com `monitor_codpes`, `professor_codpes`, `coddis`, `ano`, `semestre`, `frequencia_meses`, `voluntario` e demais colunas
-- **Quando** `ProcessImportOldDB` processa a linha
-- **Então** o `Instructor` é encontrado/criado via Replicado (senão, erro registrado e linha pulada)
-- **E** o `Student` é encontrado/criado via Replicado
-- **E** um `SchoolTerm` Encerrado é encontrado/criado
-- **E** a turma é obtida via `SchoolClass::getFromReplicadoOldDB`, criada e anexada a instrutores e horários
-- **E** uma `Requisition` (`requested_number=1`, `priority=1`) com as 3 atividades padrão é criada
-- **E** uma `Enrollment` é criada
-- **E** uma `Selection` com `sitatl="Concluido"` é criada
-- **E** registros de `Frequency` são criados para cada mês de `frequencia_meses` com `registered=true`
-- **E** `SelfEvaluation` e `InstructorEvaluation` são criados apenas quando todos os campos obrigatórios estão presentes
-
-### CEN-OLDDB-005 — Linha com contagem de colunas incorreta é rastreada como erro [HISTÓRICO — DESCONTINUADO]
-- **Dado** uma linha com número de colunas diferente de 18
-- **Quando** `ProcessImportOldDB` processa o arquivo
-- **Então** a linha é contabilizada como erro
-- **E** ao final o job reporta via `queueData(["status"=>"failed","linhas_com_erros"=>"[...]"])`
-
-### CEN-OLDDB-006 — Erros por falta de dados no Replicado são reportados [HISTÓRICO — DESCONTINUADO][N/D]
-- **Dado** uma linha cujo `monitor_codpes` ou `professor_codpes` não é encontrado no Replicado
-- **Quando** o job processa a linha
-- **Então** o erro é registrado e a linha é pulada
+A importação web do banco antigo foi **removida** junto com `OldDBController`,
+`ProcessImportOldDB`, `ImportOldDBRequest`, rotas, view e item de menu. Não há
+mais `CEN-OLDDB-*` na suíte ativa; `/olddb`, `/olddb/import` e
+`/monitor/getImportOldDBJob` retornam 404 e são cobertos por
+`LegacyImportRemovedTest` (PHPUnit, segurança).
 
 ---
 
@@ -1492,17 +1451,6 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** o job `ProcessGetSchoolClassesFromReplicado`
 - **Então** `timeout=3600` e está monitorado pelo `romanzipp`
 - **E** ele é sempre despachado pela fila, independentemente de `IS_SUPERVISOR_CONFIG`
-
-### CEN-JOB-003 — ProcessImportOldDB é histórico e será removido (`DEC-09`)
-- **Dado** o job `ProcessImportOldDB`
-- **Então** o comportamento antigo (`timeout=9999`, monitorado) é registro histórico
-- **E** o job web é removido junto com a rota/tela na Fase 2
-
-### CEN-JOB-004 — Progresso é consultável pelo MonitorController
-- **Dado** um job monitorado em execução ou concluído
-- **Quando** `MonitorController@getImportSchoolClassesJob` é consultado
-- **Então** é retornado o registro mais recente (max id; entre idênticos, a linha com max `progress`)
-- **E** `MonitorController@getImportOldDBJob` é removido junto com `OldDB` (`DEC-09`)
 
 ---
 
@@ -1696,13 +1644,12 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | `CEN-EMAIL-*` (001–016) | §6.15, §11.1–11.3 |
 | `CEN-USER-*` (001–010) | §2.3, §6.16, §14 |
 | `CEN-REPORT-*` (001–007) | §6.18, §12 |
-| `CEN-OLDDB-*` (001–006) | **Descontinuado** — §6.17, §9.2; remover da suíte ativa após a Fase 2 (`DEC-09`) |
-| `CEN-JOB-*` (001–004) | §9.1–9.2, §6.19 |
+| `CEN-JOB-*` (001–002) | §9.1, §6.19 |
 | `CEN-KERNEL-*` (001–008) | §8 (scheduler dedicado, catch-up, `closeFinishedTerms`) |
 | `CEN-CMD-*` (001–010) | §10.1–10.2 |
 | `CEN-REPLICADO-*` (001–009) | §13 |
 
-**Totais:** 22 grupos de cenários, **244 cenários** (distribuídos por: 22 Período Letivo, 16 Turma, 6 Docente, 18 Solicitação, 4 Aluno, 7 Histórico, 16 Inscrição, 18 Seleção, 11 Frequência, 11 Monitor, 7 Atestado, 15 Autoavaliação, 10 Aval. Docente, 13 Modelo de E-mail, 16 Disparo de E-mails, 10 Usuário, 7 Relatório, 6 Importação, 4 Jobs, 8 Kernel, 10 Comandos, 9 Replicado).
+**Totais:** 21 grupos de cenários, **236 cenários** (distribuídos por: 22 Período Letivo, 16 Turma, 6 Docente, 18 Solicitação, 4 Aluno, 7 Histórico, 16 Inscrição, 18 Seleção, 11 Frequência, 11 Monitor, 7 Atestado, 15 Autoavaliação, 10 Aval. Docente, 13 Modelo de E-mail, 16 Disparo de E-mails, 10 Usuário, 7 Relatório, 2 Jobs, 8 Kernel, 10 Comandos, 9 Replicado).
 
 ---
 

@@ -21,7 +21,6 @@ use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\MailTemplateController;
 use App\Http\Controllers\SelfEvaluationController;
 use App\Http\Controllers\InstructorEvaluationController;
-use App\Http\Controllers\OldDBController;
 
 /*
 |--------------------------------------------------------------------------
@@ -83,7 +82,6 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::resource('selections', SelectionController::class);
 
     Route::get('/monitor/getimportschoolclassesjob', [MonitorController::class, 'getImportSchoolClassesJob']);
-    Route::get('/monitor/getImportOldDBJob', [MonitorController::class, 'getImportOldDBJob']);
 
     Route::get('/emails', [EmailController::class, 'index'])->name('emails.index');
     Route::get('/emails/selections', [EmailController::class, 'indexSelections'])->name('emails.indexSelections');
@@ -112,9 +110,6 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::get('/mailtemplates/activate/{mailtemplate}', [MailTemplateController::class, 'activate'])->name('mailtemplates.activate');
     Route::get('/mailtemplates/deactivate/{mailtemplate}', [MailTemplateController::class, 'deactivate'])->name('mailtemplates.deactivate');
     Route::resource('mailtemplates', MailTemplateController::class);
-
-    Route::get('/olddb', [OldDBController::class, 'index'])->name('olddb.index');
-    Route::post('/olddb/import', [OldDBController::class, 'import'])->name('olddb.import');
 
     Route::resource('selfevaluations', SelfEvaluationController::class)->except(['create', 'store']);
     Route::resource('instructorevaluations', InstructorEvaluationController::class)->except(['create', 'store']);

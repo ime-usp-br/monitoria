@@ -261,7 +261,7 @@ Estados hoje no código: `Ativo`, `Concluido`, `Desligado`.
 - **Remoção prevista:** o endpoint `/api/user` e o canal de broadcast morto saem na Fase 2 (`DEC-23`).
 - **Controllers** validam via Form Requests, verificam autorização via `Gate::allows`/`hasRole` e renderizam views Blade ou retornam JSON.
 - **Views** ficam em `resources/views`, baseadas em `parent.blade.php` (laravel-usp-theme). Subpastas espelham os recursos.
-- **Jobs** para operações longas (importação de turmas; a importação do banco antigo está descontinuada — `DEC-09`) com monitoramento de progresso via queue-monitor.
+- **Jobs** para operações longas (importação de turmas) com monitoramento de progresso via queue-monitor. A importação do banco antigo foi **removida** (`DEC-09`).
 - **Comandos Artisan** para comparar/sincronizar dados com o Replicado.
 
 ### Mapa de Rotas → Controller (rotas web)
@@ -321,11 +321,8 @@ Estados hoje no código: `Ativo`, `Concluido`, `Desligado`.
 | GET | `/mailtemplates/activate/{mailtemplate}` | MailTemplateController@activate | mailtemplates.activate (alvo Fase 2: `POST` com CSRF — `TEC-05`) |
 | GET | `/mailtemplates/deactivate/{mailtemplate}` | MailTemplateController@deactivate | mailtemplates.deactivate (alvo Fase 2: `PATCH` com CSRF — `TEC-05`) |
 | RES | `/mailtemplates` | MailTemplateController | mailtemplates |
-| GET | `/olddb` | OldDBController@index | olddb.index (remoção Fase 2 — `DEC-09`) |
-| POST | `/olddb/import` | OldDBController@import | olddb.import (remoção Fase 2 — `DEC-09`) |
 | RES | `/selfevaluations` | SelfEvaluationController | selfevaluations |
 | RES | `/instructorevaluations` | InstructorEvaluationController | instructorevaluations |
-| GET | `/monitor/getImportOldDBJob` | MonitorController@getImportOldDBJob | — (remoção Fase 2 junto com `OldDB` — `DEC-09`) |
 
 ### 5.1 Organização interna do código (`DEC-19`)
 
@@ -350,11 +347,11 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 - **Correções técnicas pontuais (`TEC-10`):** classe de e-mail correta no teste de avaliação do docente; leitura apenas de atributos existentes em `MailTemplateContext`; `periodoId` incluído no modal de busca de turmas; falha explícita no atestado sem `CERTIFICATE_SECRETARIA_EMAIL`; nomes de gráficos sem colisão e `create_graphs.py` robusto a `courses` vazio; `ShouldBeUnique` real e proteção contra divisão por zero em jobs; `CspReportController` sem `user:pass@`; `school_term_id` obrigatório nas buscas de turma em `store`/importação.
 - **Configuração de runtime (`TEC-09`):** `config/monitoria.php` é a fonte única de `unidade`, `is_supervisor`, `force_https`, `trusted_proxies`, `log_as_administrator`, `e2e.*`, `replicado.pathlog`, `report.python_cmd` e `backup.*`. Nenhum arquivo de `app/`, `routes/`, `resources/` ou `bootstrap/` chama `env()`; o `bootstrap/app.php` carrega a mesma fonte diretamente porque o repositório de configuração ainda não está vinculado naquele ponto. Em `APP_ENV=production`, o `AppServiceProvider@boot` valida `APP_DEBUG=false`, `APP_KEY` não vazia, `CERTIFICATE_SECRETARIA_EMAIL` e `EXTERNAL_REPORT_TOKEN`, falhando com mensagem clara. Não há redirecionamento global de e-mail: `Mailpit` é usado apenas em desenvolvimento/teste.
 - **Segurança de rotas (`TEC-05`, `TEC-06`):** mutações de estado usam `POST`/`PATCH` com CSRF (nunca `GET`); o parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos; `TRUSTED_PROXIES` restrito ao proxy real, com `Permissions-Policy` e `Cache-Control: no-store` em telas autenticadas com dados pessoais.
-- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** remover rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user`, importação legada web e o canal de broadcast morto. A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). Remover a tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` do `.env.example`. Manter nomes legados funcionais (`schoolterm_id`, `/schoolRecords`). Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para carregamento exclusivo de dev/teste. A suíte E2E roda apenas em **Chromium**.
+- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** remover rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user` e o canal de broadcast morto. A importação legada web **já foi removida** (`DEC-09`). A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). Remover a tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` do `.env.example`. Manter nomes legados funcionais (`schoolterm_id`, `/schoolRecords`). Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para carregamento exclusivo de dev/teste. A suíte E2E roda apenas em **Chromium**.
 - **Tema visual (`DEC-24`):** o `laravel-usp-theme` adaptado deve ser espelhado na organização institucional `ime-usp-br`, com commit/tag travados no `composer.json`.
 - **Banco (`DEC-18`):** MariaDB 10.5 mantido até o DevOps disponibilizar novo servidor; nomes de colunas/rotas legados não são renomeados (`DEC-25`).
 
-> **[Alvo Fase 2 — DEC-09 / DEC-16 / DEC-17 / DEC-22 / DEC-23 / DEC-24 / DEC-25]:**
+> **[Alvo Fase 2 — DEC-16 / DEC-17 / DEC-22 / DEC-23 / DEC-24 / DEC-25]:**
 > implementar paginação com busca no servidor, Aviso de Privacidade, revisão de
 > acessibilidade/idioma, limpeza dos stubs e isolamento dos arquivos de
 > simulação E2E do runtime de produção.
@@ -636,10 +633,15 @@ Regras normativas (`DEC-13`, `DEC-14`):
 | `loginas` | `editar usuario` | Renderiza a view "logar como" (UI auxiliar de impersonação). |
 | create/store/show/destroy | — | Stubs vazios. |
 
-### 6.17 Importação do Banco Antigo — `OldDBController` (descontinuada — `DEC-09`)
+### 6.17 Importação do Banco Antigo — removida (`DEC-09`)
 
-- Comportamento atual: `index` e `import` exigem `Administrador`; `import` aceita CSV/TXT (separador `;`, 18 colunas) e despacha `ProcessImportOldDB` com o conteúdo bruto + `codpes`, retornando imediatamente.
-- **Decisão normativa:** a tela, a rota e o job web de upload CSV serão **removidos** da interface e da operação contínua. Eventual lote histórico pontual será tratado uma única vez por script de linha de comando, com backup prévio e validação.
+- O `OldDBController`, o job `ProcessImportOldDB`, o `ImportOldDBRequest`, a view
+  `olddb/index`, as rotas `olddb.*`/`monitor.getImportOldDBJob` e o item de menu
+  "Importar DB Antigo" foram **removidos**. Acessar `/olddb`,
+  `/olddb/import` ou `/monitor/getImportOldDBJob` retorna 404.
+- Eventual lote histórico residual deve ser tratado uma única vez por script
+  controlado de linha de comando, fora do fluxo web, com backup prévio e
+  validação. Não há comando de importação exposto pela aplicação.
 
 ### 6.18 Relatórios — `ReportController`
 
@@ -654,11 +656,10 @@ Regras normativas (`DEC-13`, `DEC-14`):
 
 ### 6.19 Monitor de Filas — `MonitorController`
 
-- `getImportSchoolClassesJob` e `getImportOldDBJob` retornam o registro `Monitor` mais recente do respectivo job (max id, depois linha com max progress), usado para polling de progresso.
+- `getImportSchoolClassesJob` retorna o registro `Monitor` mais recente do job de turmas (max id, depois linha com max progress), usado para polling de progresso. O consultor do job de importação legada foi removido junto com `OldDB`.
 
-> **[Alvo Fase 2 — DEC-09 / TEC-08]:** `/monitor/*` fica restrito a
-> Admin/Secretaria, com DTO mínimo (sem stack trace/dados brutos), e o monitor
-> do job de importação legada sai junto com `OldDB`.
+> **[Alvo Fase 2 — TEC-08]:** `/monitor/*` fica restrito a
+> Admin/Secretaria, com DTO mínimo (sem stack trace/dados brutos).
 
 ### 6.20 Controllers autônomos de Departamento / Atividade / Recomendação
 Esses controllers de recurso existem, mas **todos os métodos são stubs vazios**; departamentos são criados implicitamente pelos fluxos de importação de turmas, atividades pelas solicitações e recomendações pelas solicitações.
@@ -775,9 +776,12 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
 > remover vínculos manuais da Secretaria. Falhas passam a ser exibidas de forma
 > explícita na tela.
 
-### 9.2 `ProcessImportOldDB` (descontinuado — `DEC-09`)
-- Comportamento atual: despachado por `OldDBController@import` com conteúdo bruto + `codpescad`; `timeout = 9999`; analisa CSV `;` de 18 colunas e cria a cadeia completa (instrutor, aluno, período, turma, solicitação, inscrição, seleção `Concluido`, frequências e avaliações opcionais), reportando erros por linha.
-- **Decisão normativa:** o job web será removido. Eventual importação histórica residual ocorre por script único de linha de comando, com backup e validação.
+### 9.2 `ProcessImportOldDB` (removido — `DEC-09`)
+- O job web de importação do banco antigo foi removido junto com
+  `OldDBController`, `ImportOldDBRequest`, rotas, view e item de menu. Não há
+  despacho por HTTP nem consulta de progresso desse job.
+- Eventual importação histórica residual ocorre por script único de linha de
+  comando, com backup e validação, fora da aplicação.
 
 ---
 
@@ -859,7 +863,7 @@ O pacote `uspdev/replicado` fornece acesso SQL bruto ao esquema da USP. As consu
 - `Student::getFromReplicadoByCodpes` / `getFromReplicadoByNompes` (join PESSOA + EMAILPESSOA; a variante por nomes filtra não-alunos).
 - `Student::getTelefonesFromReplicado`, `Student::getSexo`, `Student::getVinculoFromReplicadoAtSchoolTerm` (determinação de graduação/pós-graduação). **`getTelefonesFromReplicado` e `getSexo` são legados a remover** (`DEC-16`): telefone não é exibido e a consulta `sexpes` é eliminada.
 - `Instructor::getFromReplicadoByCodpes` (com `tipfnc='Docente'`), `getFromReplicadoBySchoolClass` (join OCUPTURMA+MINISTRANTE), `getSexo` (legado a remover — `DEC-16`), `getPronounTreatment`.
-- `SchoolClass::getDisciplinesFromReplicadoBySchoolTermAndInstructor`, `getDisciplinesFromReplicadoByInstitute(UNIDADE)`, `getFromReplicadoBySchoolTerm`, `getFromReplicadoOldDB` (legado, removido com a importação CSV — `DEC-09`), `calcEstimadedEnrollment`.
+- `SchoolClass::getDisciplinesFromReplicadoBySchoolTermAndInstructor`, `getDisciplinesFromReplicadoByInstitute(config('monitoria.unidade'))`, `getFromReplicadoBySchoolTerm`, `calcEstimadedEnrollment`.
 - `ClassSchedule::getFromReplicadoBySchoolClass`, `Department::getFromReplicadoByInstitute/Nomabvset/Codset`, `Course::getCourseFromReplicado`.
 - `User::getVinculosFromReplicadoByCodpes`.
 
@@ -897,7 +901,7 @@ Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em
 
 **SchoolRecord**: arquivo obrigatório, PDF, ≤1000KB. **Selection**: `enrollment_id` numérico (store); `school_class_id`+`codpes` numéricos (selectUnenrolled). **Frequency** `UpdateFrequencyRequest`: regras vazias (autorização tratada no controller). **SelfEvaluation** store: exige `selection_id`, `selection_hash`, `student_amount`,`homework_amount`,`workload` inteiros, opcionais `secondary_activity`/`workload_reason`/`comments`. **InstructorEvaluation** store: `ease_of_contact`,`efficiency`,`reliability`,`overall` em `0,1,2`; `comments` ≤65536 (update ≤512).
 
-**MailTemplate**: `name` obrigatória; `subject` ≤256; `body` ≤8192; `sending_date`/`sending_hour` obrigatórios exceto `Manual`. **User** `UserRequest`: `email` única (respeita o `id` atual); `roles` array min 1. **Importação do banco antigo** (descontinuada — `DEC-09`): request `csv,txt` ≤1000KB será removido junto com rota/tela/job. **Trigger requests**: arrays de IDs.
+**MailTemplate**: `name` obrigatória; `subject` ≤256; `body` ≤8192; `sending_date`/`sending_hour` obrigatórios exceto `Manual`. **User** `UserRequest`: `email` única (respeita o `id` atual); `roles` array min 1. O request da importação do banco antigo foi removido junto com o fluxo web (`DEC-09`). **Trigger requests**: arrays de IDs.
 
 **Regra personalizada:** `StorageFileExists` — verifica `Storage::exists(caminho)` para caminhos de arquivo baixáveis; mensagem "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
 
@@ -1076,8 +1080,11 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 - [ ] `ano`/`periodo` com validação estrita; cache de PDF por semestre com lock.
 
 ### 16.14 Importação do Banco Antigo
-- [ ] Fluxo web **descontinuado** (`DEC-09`): rota/tela/job removidos.
-- [ ] Eventual importação histórica só por script de linha de comando, com backup e validação.
+- [x] Fluxo web **removido** (`DEC-09`): rotas `/olddb` e
+  `/monitor/getImportOldDBJob` retornam 404; controller, job, request, view e
+  item de menu não existem (`LegacyImportRemovedTest`).
+- [ ] Eventual importação histórica só por script controlado de linha de
+  comando, com backup e validação, fora da aplicação.
 
 ### 16.15 Comandos
 - [ ] `report:compare-classes` em table/json/csv; comportamentos das opções; falhas de validação de ambiente.
