@@ -1465,10 +1465,11 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** um usuário com `gerar relatorio` acessa `reports.index`
 - **Então** os períodos são listados
 
-### CEN-REPORT-003 — Make executa o script de gráficos e gera o PDF [INTEGRAÇÃO]
+### CEN-REPORT-003 — Make usa serviço, executa gráficos isolados e gera o PDF [INTEGRAÇÃO]
 - **Dado** um período com dados e o script Python `create_graphs.py` disponível
 - **Quando** `reports.make` é chamado com `periodoId`
-- **Então** o script de gráficos é executado com os parâmetros do período
+- **Então** `ReportService` monta o `ReportData` sem consultas no template
+- **E** `ReportGraphService` executa o script com `--output-dir` isolado
 - **E** `reports.latex` é renderizado via LaraTeX
 - **E** o arquivo `relatorio.pdf` é baixado
 - **E** o PDF fica em cache por semestre com lock; sem alterações, nova geração entrega o cache (`DEC-15`)
@@ -1481,15 +1482,18 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o acesso é negado
 
 ### CEN-REPORT-005 — External exige token, ano e período corretos
-- **Dado** o token diferente de `config('services.external_report.token')` (ou `ano`/`periodo` ausentes/inválidos), enviado via `Authorization: Bearer`
+- **Dado** o token diferente de `config('services.external_report.token')` (ou ausente), enviado via `Authorization: Bearer`
 - **Quando** `reports.external` é acessado
-- **Então** a resposta retorna `status: false` e `message` explicativa (sem PDF)
+- **Então** a resposta retorna `status: false` e `message` explicativa, sem PDF (401)
+- **Dado** `ano`/`periodo` ausentes ou inválidos
+- **Então** a resposta retorna 422 com `status: false`
 - **Dado** o token correto, `ano` e `periodo` que encontram um período
 - **Quando** o endpoint é acessado
-- **Então** o script de gráficos é executado
-- **E** `reports.latex-external` é renderizado
+- **Então** o script de gráficos é executado com `--output-dir` isolado
+- **E** `reports.latex-external` é renderizado a partir de `ReportData`
 - **E** a resposta é JSON `{status: true, message, report: <pdf em base64>}`
-- **E** `ano`/`periodo` usam validação estrita (sem `LIKE` aberto)
+- **E** `ano` é inteiro 1900–2100 e `periodo` é estritamente `1`/`2`, sem `LIKE`
+- **E** com `REPORT_EXTERNAL_BEARER_ONLY=true` o token na URL é recusado
 
 ### CEN-REPORT-006 — External não usa autenticação de sessão
 - **Dado** que `reports.external` não possui middleware de sessão

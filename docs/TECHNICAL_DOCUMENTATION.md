@@ -666,13 +666,14 @@ Regras normativas (`DEC-13`, `DEC-14`):
 ### 6.18 Relatórios — `ReportController`
 
 - `index` exige `gerar relatorio`; lista períodos.
-- `make` exige `gerar relatorio`; executa o script Python de gráficos (`create_graphs.py` com `periodoId`), depois renderiza `reports.latex` via LaraTeX → baixa `relatorio.pdf`.
-- `external` — **sem autenticação de sessão**; aceita `Authorization: Bearer <token>` (lido via `config('services.external_report.token')`), mantendo o parâmetro `token` por query string apenas na transição. Valida `ano` e `periodo`, encontra o período, gera os gráficos, renderiza `reports.latex-external` e retorna JSON `{status, message, report: <pdf em base64>}`. **No sucesso, o código retorna `'status' => true`.** Erros retornam `'status' => false` com mensagem.
-- **Cache de PDF (`DEC-15`):** o PDF de um semestre fica salvo em cache no armazenamento local, com trava contra geração simultânea; sem alteração nas monitorias/cursos do semestre (especialmente `Encerrado`), a entrega é instantânea.
+- `make` exige `gerar relatorio`; usa `ReportPdfCache::remember` com lock, `ReportGraphService` (diretório temporário isolado) e `ReportService`, renderiza `reports.latex` via LaraTeX (somente DTO `ReportData`) e baixa `relatorio.pdf`. O cache por semestre é invalidado por observer em `Selection`/`Course`/`SchoolClass`/`SchoolTerm`.
+- `external` — **sem autenticação de sessão**; aceita `Authorization: Bearer <token>` (`config('services.external_report.token')`) e, durante a transição, `token` por query string com log de depreciação. Com `REPORT_EXTERNAL_BEARER_ONLY=true` (config `monitoria.report.external_bearer_only`) apenas o header é aceito. `ano` é inteiro 1900–2100 e `periodo` é estritamente `1`/`2`, mapeado para `1° Semestre`/`2° Semestre` (sem `LIKE`). Retorna JSON `{status, message, report: <pdf em base64>}`; erros usam `status:false` com 401/404/422/500 e mensagem, sem stack.
+- **Views LaTeX:** `reports.latex` e `reports.latex-external` recebem apenas `$data` (`App\Services\Reports\ReportData`); nenhuma consulta Eloquent/DB acontece no template (`TEC-12`).
+- **Gráficos:** `create_graphs.py` recebe `--output-dir` isolado, grava nomes por `st_id` e trata `courses` vazio (legenda “Sem dados”) sem divisão por zero.
 
-> **[Alvo Fase 2 — DEC-15 / DEC-23]:** tornar `ano` e `periodo` validações
-> estritas (fim do `LIKE` aberto); descontinuar o token por query string após
-> alinhamento com o consumidor externo; implementar o cache/lock do PDF.
+> **Implementado (`P1-C06`, `DEC-15`/`DEC-19`/`TEC-10`/`TEC-12`):** serviço de
+> relatórios sem queries no template, cache de PDF com lock/invalidação,
+> gráficos isolados e contrato externo estrito com transição para Bearer.
 
 ### 6.19 Monitor de Filas — `MonitorController`
 
@@ -886,17 +887,19 @@ ou mailer `array`/`log`; produção usa exclusivamente o SMTP configurado.
 ## 12. Relatórios e Geração em LaTeX
 
 - `config/laratex.php`: `binPath=scripts/pdflatex-safe.sh` (wrapper que força `-no-shell-escape`, `openin_any=p` e `openout_any=p`), `tempPath=app/`; `LARATEX_PATH` permite sobrescrever em ambientes com wrapper equivalente. O wrapper entra no diretório do `.tex` e passa o arquivo relativo, então os templates referenciam assets como `images/...` e `graphs/...` (relativos a `storage/app`), compatíveis com o modo paranoid.
-- **Script Python de gráficos** (`app/Scripts/Python/create_graphs.py`) conecta-se via credenciais do env (`DB_HOST/PORT/USERNAME/PASSWORD/DATABASE`), lê `school_terms`, `selections`, `school_classes`, `departments`, `courses` e gera dois gráficos em `storage/app/graphs/`:
+- **Script Python de gráficos** (`app/Scripts/Python/create_graphs.py`) conecta-se via credenciais do env (`DB_HOST/PORT/USERNAME/PASSWORD/DATABASE`), lê `school_terms`, `selections`, `school_classes`, `departments`, `courses` e gera dois gráficos no diretório recebido em `--output-dir` (isolado por `ReportGraphService`):
   1. `monitorias_por_departamento.jpg` — barras empilhadas de monitorias por departamento ao longo dos semestres.
-  2. `monitorias_pie_{ano}{sem}.jpg` — pizza de monitores por tipo de curso (Pós-Graduação vs Graduação) e localização (IME vs fora).
-- **`reports.latex`** (interno) e **`reports.latex-external`** (externo) renderizam: visão geral global (turmas, monitores solicitados, inscrições, monitores eleitos) por departamento (MAC/MAP/MAE/MAT), tabela resumo geral, parágrafos de perfil dos monitores por curso com gráficos opcionais, e tabelas longas por departamento com monitores eleitos (disciplina, turma, professor solicitante, monitores com flags de voluntário e cursos).
-- Relatórios são gerados sob demanda por quem tem a permissão (`make`) ou pelo endpoint externo protegido por token (`external` → PDF em base64 no JSON).
+  2. `monitorias_pie_{st_id}.jpg` — pizza de monitores por tipo de curso (Pós-Graduação vs Graduação) e localização (IME vs fora); com `courses` vazio gera a legenda “Sem dados”.
+- **`App\Services\Reports\ReportService`** é a fonte única das consultas e devolve `ReportData`. **`reports.latex`** (interno) e **`reports.latex-external`** (externo) recebem somente o DTO: visão geral global (turmas, monitores solicitados, inscrições, monitores eleitos) por departamento (MAC/MAP/MAE/MAT), tabela resumo geral, parágrafos de perfil dos monitores por curso com gráficos opcionais, e tabelas longas por departamento com monitores eleitos (disciplina, turma, professor solicitante, monitores com flags de voluntário e cursos). Nenhuma chamada Eloquent/DB ocorre no template.
+- Relatórios são gerados sob demanda por quem tem a permissão (`make`) ou pelo endpoint externo protegido por token/Bearer (`external` → PDF em base64 no JSON).
 
 **Regras normativas (`DEC-15`, `DEC-19`, `TEC-04`):**
 
 - **Escape LaTeX:** todas as variáveis interpoladas são escapadas com `LatexEscaper`; caracteres permitidos em códigos/nomes de disciplina são validados; `pdflatex` roda com `-no-shell-escape` e restrições de leitura/escrita externa.
 - **Cache por semestre:** o PDF é salvo em `storage` com trava contra geração simultânea; sem alterações no semestre (especialmente `Encerrado`), o download entrega o cache.
 - **Serviço de relatório:** a consulta SQL/Eloquent sai dos templates LaTeX para um serviço/caso de uso dedicado; os templates recebem apenas dados prontos (`DEC-19`).
+
+> **Implementado (`P1-C06`, `DEC-15`/`DEC-19`/`TEC-10`/`TEC-12`):** `ReportService`/`ReportData`, `ReportPdfCache` com lock/invalidação por observer, `ReportGraphService` com diretório isolado, `create_graphs.py` tolerante a `courses` vazio e `/reports/external` estrito com transição para Bearer.
 - **Gráficos:** nomes de arquivo não colidem entre semestres e `create_graphs.py` não quebra com lista de cursos vazia (`TEC-10`).
 
 ---

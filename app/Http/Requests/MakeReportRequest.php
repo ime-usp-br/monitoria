@@ -24,7 +24,7 @@ class MakeReportRequest extends FormRequest
     public function rules()
     {
         $rules = [
-            'periodoId' => 'required|numeric|exists:App\Models\SchoolTerm,id',
+            'periodoId' => 'required|integer|exists:school_terms,id',
         ];
 
         return $rules;

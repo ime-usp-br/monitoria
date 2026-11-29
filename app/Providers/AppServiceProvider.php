@@ -3,6 +3,11 @@
 namespace App\Providers;
 
 use App\Support\ProductionConfigValidator;
+use App\Models\Course;
+use App\Models\SchoolClass;
+use App\Models\SchoolTerm;
+use App\Models\Selection;
+use App\Observers\ReportCacheObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
@@ -76,6 +81,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('public-frequency', function (Request $request) {
             return Limit::perMinute(20)->by($request->ip());
         });
+
+        SchoolTerm::observe(ReportCacheObserver::class);
+        SchoolClass::observe(ReportCacheObserver::class);
+        Selection::observe(ReportCacheObserver::class);
+        Course::observe(ReportCacheObserver::class);
 
         Schema::defaultStringLength(191);
 

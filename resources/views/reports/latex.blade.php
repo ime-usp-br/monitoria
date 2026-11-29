@@ -21,9 +21,7 @@
 
 \begin{document}
 \begin{titlepage}
-
 \begin{center}
-  
 \begin{minipage}{0.3\textwidth}
 \begin{figure}[H]
  \includegraphics[scale=0.2]{{!! 'images/logo_ime.jpg' !!}}
@@ -34,51 +32,46 @@
  \includegraphics[scale=0.55]{{!! 'images/logo_usp.jpg' !!}}
 \end{figure}
 \end{minipage}\\[8cm]
-     
-   {\Large \textbf{Resumo do processo de seleção dos monitores das disciplinas de graduação do IME no {!! $schoolterm->period !!} de {!! $schoolterm->year !!}}}\\[5cm]
 
-   \hspace{.45\textwidth} %posiciona a minipage
-  \vfill
+{\Large \textbf{Resumo do processo de seleção dos monitores das disciplinas de graduação do IME no {!! \App\Services\LatexEscaper::escape($data->period) !!} de {!! $data->year !!}}}\\[5cm]
 
+\hspace{.45\textwidth}
+\vfill
 \vspace{1cm}
-
-
 \large \textbf{São Paulo}
-
 \large \textbf{{!! now()->year !!}}
-
-  \end{center}
+\end{center}
 \thispagestyle{empty}
 \pagebreak
 \end{titlepage}
 
-\section*{ Visão Global}
+\section*{Visão Global}
 
-No {!! $schoolterm->period !!} de {!! $schoolterm->year !!} foram cadastradas no Sistema Jupiter 
-{!! $schoolterm->schoolclasses->count() !!} turmas, sendo 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->count() !!} do Departamento de Ciência da Computação, 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->count() !!} do Departamento de Matemática Aplicada,
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->count() !!} do Departamento de Estatística e 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->count() !!} do Departamento de Matemática.
+No {!! \App\Services\LatexEscaper::escape($data->period) !!} de {!! $data->year !!} foram cadastradas no Sistema Jupiter
+{!! $data->totals['classes'] !!} turmas, sendo
+{!! $data->department('MAC', 'classes') !!} do Departamento de Ciência da Computação,
+{!! $data->department('MAP', 'classes') !!} do Departamento de Matemática Aplicada,
+{!! $data->department('MAE', 'classes') !!} do Departamento de Estatística e
+{!! $data->department('MAT', 'classes') !!} do Departamento de Matemática.
 
-No mesmo semestre foram solicitados {!! $schoolterm->schoolclasses->sum('requisition.requested_number') !!} monitores pelos docentes, sendo 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->get()->sum('requisition.requested_number') !!} do Departamento de Ciência da Computação, 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->get()->sum('requisition.requested_number') !!} do Departamento de Matemática Aplicada,
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->get()->sum('requisition.requested_number') !!} do Departamento de Estatística e 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->get()->sum('requisition.requested_number') !!} do Departamento de Matemática.
+No mesmo semestre foram solicitados {!! $data->totals['requested'] !!} monitores pelos docentes, sendo
+{!! $data->department('MAC', 'requested') !!} do Departamento de Ciência da Computação,
+{!! $data->department('MAP', 'requested') !!} do Departamento de Matemática Aplicada,
+{!! $data->department('MAE', 'requested') !!} do Departamento de Estatística e
+{!! $data->department('MAT', 'requested') !!} do Departamento de Matemática.
 
-Foram feitas {!! $schoolterm->schoolclasses()->withCount('enrollments')->get()->sum('enrollments_count') !!} inscrições nas vagas de monitoria por parte de  
-{!! count(App\Models\Student::whereHas('enrollments', function($query) use($schoolterm) {return $query->whereHas('schoolclass', function($query2) use($schoolterm) {return $query2->whereBelongsTo($schoolterm);});})->get()) !!} alunos, sendo 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->withCount('enrollments')->get()->sum('enrollments_count') !!}  do Departamento de Ciência da Computação, 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->withCount('enrollments')->get()->sum('enrollments_count') !!} do Departamento de Matemática Aplicada,
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->withCount('enrollments')->get()->sum('enrollments_count') !!} do Departamento de Estatística e 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->withCount('enrollments')->get()->sum('enrollments_count') !!} do Departamento de Matemática.
+Foram feitas {!! $data->totals['enrollments'] !!} inscrições nas vagas de monitoria por parte de
+{!! $data->totals['students'] !!} alunos, sendo
+{!! $data->department('MAC', 'enrollments') !!} do Departamento de Ciência da Computação,
+{!! $data->department('MAP', 'enrollments') !!} do Departamento de Matemática Aplicada,
+{!! $data->department('MAE', 'enrollments') !!} do Departamento de Estatística e
+{!! $data->department('MAT', 'enrollments') !!} do Departamento de Matemática.
 
-Foram selecionados {!! $schoolterm->schoolclasses()->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} monitores no total, sendo
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!}  do Departamento de Ciência da Computação, 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} do Departamento de Matemática Aplicada,
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} do Departamento de Estatística e 
-{!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} do Departamento de Matemática.
+Foram selecionados {!! $data->totals['selections'] !!} monitores no total, sendo
+{!! $data->department('MAC', 'selections') !!} do Departamento de Ciência da Computação,
+{!! $data->department('MAP', 'selections') !!} do Departamento de Matemática Aplicada,
+{!! $data->department('MAE', 'selections') !!} do Departamento de Estatística e
+{!! $data->department('MAT', 'selections') !!} do Departamento de Matemática.
 
 \begin{table}[h]
     \caption{Resumo dos dados gerais.}
@@ -87,175 +80,64 @@ Foram selecionados {!! $schoolterm->schoolclasses()->withCount('selections')->wh
             \hline
             & Total & MAC & MAP & MAE & MAT\\
             \hline
-            Turmas & {!! $schoolterm->schoolclasses->count() !!} & 
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->count() !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->count() !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->count() !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->count() !!} \\
-            Vagas solicitadas &
-            {!! $schoolterm->schoolclasses->sum('requisition.requested_number') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->get()->sum('requisition.requested_number') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->get()->sum('requisition.requested_number') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->get()->sum('requisition.requested_number') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->get()->sum('requisition.requested_number') !!} \\
-            Inscrições &
-            {!! $schoolterm->schoolclasses()->withCount('enrollments')->get()->sum('enrollments_count') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->withCount('enrollments')->get()->sum('enrollments_count') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->withCount('enrollments')->get()->sum('enrollments_count') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->withCount('enrollments')->get()->sum('enrollments_count') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->withCount('enrollments')->get()->sum('enrollments_count') !!} \\
-            Monitores eleitos &
-            {!! $schoolterm->schoolclasses()->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} &
-            {!! $schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->withCount('selections')->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get()->sum('selections_count') !!} \\
+            Turmas & {!! $data->totals['classes'] !!} & {!! $data->department('MAC', 'classes') !!} & {!! $data->department('MAP', 'classes') !!} & {!! $data->department('MAE', 'classes') !!} & {!! $data->department('MAT', 'classes') !!} \\
+            Vagas solicitadas & {!! $data->totals['requested'] !!} & {!! $data->department('MAC', 'requested') !!} & {!! $data->department('MAP', 'requested') !!} & {!! $data->department('MAE', 'requested') !!} & {!! $data->department('MAT', 'requested') !!} \\
+            Inscrições & {!! $data->totals['enrollments'] !!} & {!! $data->department('MAC', 'enrollments') !!} & {!! $data->department('MAP', 'enrollments') !!} & {!! $data->department('MAE', 'enrollments') !!} & {!! $data->department('MAT', 'enrollments') !!} \\
+            Monitores eleitos & {!! $data->totals['selections'] !!} & {!! $data->department('MAC', 'selections') !!} & {!! $data->department('MAP', 'selections') !!} & {!! $data->department('MAE', 'selections') !!} & {!! $data->department('MAT', 'selections') !!} \\
             \hline
         \end{tabular}
     \end{center}
 \end{table}
-@php
-    $courses = $schoolterm->getTutorsCourses();
-    $tutors = $schoolterm->tutors;
-@endphp
-@if($courses->isNotEmpty() and $tutors->isNotEmpty())
-    @php
-        $pos = $courses->filter(function($course){
-            if(str_contains($course->nomcur, "Doutorado") or str_contains($course->nomcur, "Mestrado")){
-                return true;
-            }else{
-                return false;
-            }
-        });
-        $grad = $courses->filter(function($course){
-            if(!str_contains($course->nomcur, "Doutorado") and !str_contains($course->nomcur, "Mestrado")){
-                return true;
-            }else{
-                return false;
-            }
-        });
-        $label = "Dos ".$tutors->count()." monitores ";
-        if($tutors->count()!=$courses->count()){
-            $label .= "foi possível encontrar o curso de ".$courses->count()." deles, onde ";
-        }
-        if($grad and !$pos){
-            $label .= "todos são alunos de graduação. ";
-        }elseif(!$grad and $pos){
-            $label .= "todos são alunos de pós graduação. ";
-        }else{
-            $label .= $grad->count()." são alunos de graduação e ".$pos->count()." são alunos de pós-graduação. ";
-        }
 
-        if($grad){
-            $grad_grouped_by_course = $grad->groupBy(["nomcur"])->map(function($group){return collect($group)->count();})->sort()->reverse();
-            $label .= "Os monitores alunos de graduação ". ( $grad_grouped_by_course->count() > 1 ? "estão distribuidos em ".$grad_grouped_by_course->count()." cursos em que os mais frequentes são " : "são do curso " );
-            $i = min(2, $grad_grouped_by_course->count()-1);
-            $first = true;
-            foreach($grad_grouped_by_course as $nomcur=>$n){
-                if(!$first){
-                    if($i!=0){
-                        $label .= ", ";
-                    }else{
-                        $label .= " e ";
-                    }
-                }
-                $label .= $nomcur." com ".$n.( $n > 1 ? " monitores" : " monitor");
-                $first = false;
-                if($i == 0){
-                    $label .= ". ";
-                    break;
-                }else{
-                    $i -= 1;
-                }
-            }
-        }
-        if($pos){
-            $pos_grouped_by_course = $pos->groupBy(["nomcur"])->map(function($group){return collect($group)->count();})->sort()->reverse();
-            $label .= "Os monitores alunos de pós-graduação ". ( $pos_grouped_by_course->count() > 1 ? "estão distribuidos em ".$pos_grouped_by_course->count()." cursos em que os mais frequentes são " : "são do curso " );
-            $i = min(2, $pos_grouped_by_course->count()-1);
-            $first = true;
-            foreach($pos_grouped_by_course as $nomcur=>$n){
-                if(!$first){
-                    if($i!=0){
-                        $label .= ", ";
-                    }else{
-                        $label .= " e ";
-                    }
-                }
-                $label .= $nomcur." com ".$n.( $n > 1 ? " monitores" : " monitor");
-                $first = false;
-                if($i == 0){
-                    $label .= ". ";
-                    break;
-                }else{
-                    $i -= 1;
-                }
-            }
-        }
-    @endphp
-   {!! $label !!}
+{!! \App\Services\LatexEscaper::escape($data->tutorSummary['label']) !!}
 
-    @if(\Storage::disk("local")->has("graphs/monitorias_pie_".$schoolterm->year.$schoolterm->period[0].".jpg"))
-        \begin{figure}[H]
-        \includegraphics[scale=0.6]{{!! 'graphs/monitorias_pie_'.$schoolterm->year.$schoolterm->period[0].'.jpg' !!}}
-        \end{figure}
-    @endif
+@if($data->graphs['pie'])
+\begin{figure}[H]
+\includegraphics[scale=0.6]{{!! $data->graphs['pie'] !!}}
+\end{figure}
 @endif
 
-
-@if(\Storage::disk("local")->has("graphs/monitorias_por_departamento.jpg"))
-
+@if($data->graphs['departments'])
 A figura abaixo mostra a relação de monitorias dos departamentos ao longo do tempo.
-    \begin{figure}[H]
-    \includegraphics[scale=0.6]{{!! 'graphs/monitorias_por_departamento.jpg' !!}}
-    \end{figure}
+\begin{figure}[H]
+\includegraphics[scale=0.6]{{!! $data->graphs['departments'] !!}}
+\end{figure}
 @endif
 
 \pagebreak
 
-@if(App\Models\Selection::whereHas("schoolclass", function($query)use($schoolterm){$query->whereBelongsTo($schoolterm);})->where("sitatl","!=","Desligado")->get()->isNotEmpty())
- 
+@if(array_sum(array_map(fn ($rows) => count($rows), $data->internalTables)) > 0)
 \begin{landscape}
 \section*{Detalhamento por Departamento}
 
-@if(App\Models\Selection::whereHas("schoolclass", function($query)use($schoolterm){$query->whereBelongsTo($schoolterm);})->whereHas('schoolclass.department', function ($query) { return $query->where('nomabvset', 'MAC');})->where("sitatl","!=","Desligado")->get()->isNotEmpty())
-
-\subsection*{Departamento de Ciência da Computação}
+@foreach($data->departmentAbbreviations() as $abbr)
+@php($rows = $data->internalTables[$abbr] ?? [])
+@if(count($rows) > 0)
+\subsection*{Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}}
 
 \begin{footnotesize}
 \begin{longtable}{c  c  p{4cm}  p{4cm} p{4cm} p{8cm}}
-    \caption{Relação de monitores eleitos do Departamento de Ciência da Computação.}\\
+    \caption{Relação de monitores eleitos do Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}.}\\
     \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina}
-        &   \makecell[b]{Código \\da \\Turma} 
-        &   \makecell[b]{Nome da Disciplina}
-        &   \makecell[b]{Professor(a) Solicitante}
-        &   \makecell[b]{Monitores Eleitos}  
-        &   \makecell[b]{Curso}  \\
+    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código \\da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Professor(a) Solicitante} & \makecell[b]{Monitores Eleitos} & \makecell[b]{Curso} \\
     \midrule
 \endfirsthead
-    \caption[]{Relação de monitores eleitos do Departamento de Ciência da Computação (cont.).}    \\
+    \caption[]{Relação de monitores eleitos do Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!} (cont.).} \\
     \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina}
-        &   \makecell[b]{Código\\ da \\Turma} 
-        &   \makecell[b]{Nome da Disciplina}
-        &   \makecell[b]{Professor(a) Solicitante}
-        &   \makecell[b]{Monitores Eleitos}  
-        &   \makecell[b]{Curso}  \\
+    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código\\ da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Professor(a) Solicitante} & \makecell[b]{Monitores Eleitos} & \makecell[b]{Curso} \\
     \midrule
 \endhead
     \multicolumn{5}{r}{\footnotesize\itshape Continua na próxima página}
 \endfoot
 \endlastfoot
-
-@foreach($schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAC');})->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get() as $schoolclass)
-    {!! $schoolclass->coddis !!} & 
-    {!! $schoolclass->codtur !!} & 
-    {!! $schoolclass->nomdis !!} &     
-    \href{mailto:{!! $schoolclass->requisition->instructor->codema !!}}{{!! $schoolclass->requisition->instructor->getNomAbrev()!!}}  & 
-    \makecell[l]{@foreach($schoolclass->selections()->where("sitatl","!=","Desligado")->get() as $selection) \href{mailto:{!! $selection->student->codema !!}}{{!! $selection->student->getNomAbrev() !!}} {!! $selection->enrollment->voluntario ? "(Voluntário)" : "" !!}\\ @endforeach} & 
-    \makecell[l]{@foreach($schoolclass->selections()->where("sitatl","!=","Desligado")->get() as $selection) {!! $selection->student->courses()->whereBelongsTo($selection->schoolclass->schoolterm)->first()->nomcur ?? "Não Encontrado" !!}\\ @endforeach} 
-    \\ 
+@foreach($rows as $row)
+    {!! \App\Services\LatexEscaper::escape($row['coddis']) !!} &
+    {!! \App\Services\LatexEscaper::escape($row['codtur']) !!} &
+    {!! \App\Services\LatexEscaper::escape($row['nomdis']) !!} &
+    \href{mailto:{!! \App\Services\LatexEscaper::escape($row['instructor_email']) !!}}{{!! \App\Services\LatexEscaper::escape($row['instructor']) !!}} &
+    \makecell[l]{@foreach($row['selections'] as $selection) \href{mailto:{!! \App\Services\LatexEscaper::escape($selection['email']) !!}}{{!! \App\Services\LatexEscaper::escape($selection['name']) !!}} {!! $selection['voluntary'] ? "(Voluntário)" : "" !!}\\ @endforeach} &
+    \makecell[l]{@foreach($row['selections'] as $selection) {!! \App\Services\LatexEscaper::escape($selection['course']) !!}\\ @endforeach}
+    \\
     \midrule
 @endforeach
 \end{longtable}
@@ -263,144 +145,7 @@ A figura abaixo mostra a relação de monitorias dos departamentos ao longo do t
 
 \pagebreak
 @endif
-
-@if(App\Models\Selection::whereHas("schoolclass", function($query)use($schoolterm){$query->whereBelongsTo($schoolterm);})->whereHas('schoolclass.department', function ($query) { return $query->where('nomabvset', 'MAP');})->where("sitatl","!=","Desligado")->get()->isNotEmpty())
-
-\subsection*{Departamento de Matemática Aplicada}
-
-\begin{footnotesize}
-\begin{longtable}{c  c  p{4cm}  p{4cm} p{4cm} p{8cm}}
-    \caption{Relação de monitores eleitos do Departamento de Matemática Aplicada.}\\
-    \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina}
-        &   \makecell[b]{Código \\da \\Turma} 
-        &   \makecell[b]{Nome da Disciplina}
-        &   \makecell[b]{Professor(a) Solicitante}
-        &   \makecell[b]{Monitores Eleitos}  
-        &   \makecell[b]{Curso}  \\
-    \midrule
-\endfirsthead
-    \caption[]{Relação de monitores eleitos do Departamento de Matemática Aplicada (cont.).}    \\
-    \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina}
-        &   \makecell[b]{Código\\ da \\Turma} 
-        &   \makecell[b]{Nome da Disciplina}
-        &   \makecell[b]{Professor(a) Solicitante}
-        &   \makecell[b]{Monitores Eleitos}  
-        &   \makecell[b]{Curso}  \\
-    \midrule
-\endhead
-    \multicolumn{5}{r}{\footnotesize\itshape Continua na próxima página}
-\endfoot
-\endlastfoot
-
-@foreach($schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAP');})->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get() as $schoolclass)
-    {!! $schoolclass->coddis !!} & 
-    {!! $schoolclass->codtur !!} & 
-    {!! $schoolclass->nomdis !!} &   
-    \href{mailto:{!! $schoolclass->requisition->instructor->codema !!}}{{!! $schoolclass->requisition->instructor->getNomAbrev()!!}}  & 
-    \makecell[l]{@foreach($schoolclass->selections()->where("sitatl","!=","Desligado")->get() as $selection) \href{mailto:{!! $selection->student->codema !!}}{{!! $selection->student->getNomAbrev() !!}} {!! $selection->enrollment->voluntario ? "(Voluntário)" : "" !!}\\ @endforeach} & 
-    \makecell[l]{@foreach($schoolclass->selections()->where("sitatl","!=","Desligado")->get() as $selection) {!! $selection->student->courses()->whereBelongsTo($selection->schoolclass->schoolterm)->first()->nomcur ?? "Não Encontrado" !!}\\ @endforeach} 
-    \\ 
-    \midrule
 @endforeach
-\end{longtable}
-\end{footnotesize}
-
-
-\pagebreak
-@endif
-
-@if(App\Models\Selection::whereHas("schoolclass", function($query)use($schoolterm){$query->whereBelongsTo($schoolterm);})->whereHas('schoolclass.department', function ($query) { return $query->where('nomabvset', 'MAE');})->where("sitatl","!=","Desligado")->get()->isNotEmpty())
-
-\subsection*{Departamento de Estatística}
-
-\begin{footnotesize}
-\begin{longtable}{c  c  p{4cm}  p{4cm} p{4cm} p{8cm}}
-    \caption{Relação de monitores eleitos do Departamento de Estatística.}\\
-    \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina}
-        &   \makecell[b]{Código \\da \\Turma} 
-        &   \makecell[b]{Nome da Disciplina}
-        &   \makecell[b]{Professor(a) Solicitante}
-        &   \makecell[b]{Monitores Eleitos}  
-        &   \makecell[b]{Curso}  \\
-    \midrule
-\endfirsthead
-    \caption[]{Relação de monitores eleitos do Departamento de Estatística (cont.).}    \\
-    \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina}
-        &   \makecell[b]{Código\\ da \\Turma} 
-        &   \makecell[b]{Nome da Disciplina}
-        &   \makecell[b]{Professor(a) Solicitante}
-        &   \makecell[b]{Monitores Eleitos}  
-        &   \makecell[b]{Curso}  \\
-    \midrule
-\endhead
-    \multicolumn{5}{r}{\footnotesize\itshape Continua na próxima página}
-\endfoot
-\endlastfoot
-
-@foreach($schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAE');})->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get() as $schoolclass)
-    {!! $schoolclass->coddis !!} & 
-    {!! $schoolclass->codtur !!} & 
-    {!! $schoolclass->nomdis !!} &   
-    \href{mailto:{!! $schoolclass->requisition->instructor->codema !!}}{{!! $schoolclass->requisition->instructor->getNomAbrev()!!}}  & 
-    \makecell[l]{@foreach($schoolclass->selections()->where("sitatl","!=","Desligado")->get() as $selection) \href{mailto:{!! $selection->student->codema !!}}{{!! $selection->student->getNomAbrev() !!}} {!! $selection->enrollment->voluntario ? "(Voluntário)" : "" !!}\\ @endforeach} & 
-    \makecell[l]{@foreach($schoolclass->selections()->where("sitatl","!=","Desligado")->get() as $selection) {!! $selection->student->courses()->whereBelongsTo($selection->schoolclass->schoolterm)->first()->nomcur ?? "Não Encontrado" !!}\\ @endforeach} 
-    \\ 
-    \midrule
-@endforeach
-\end{longtable}
-\end{footnotesize}
-
-\pagebreak
-
-@endif
-
-@if(App\Models\Selection::whereHas("schoolclass", function($query)use($schoolterm){$query->whereBelongsTo($schoolterm);})->whereHas('schoolclass.department', function ($query) { return $query->where('nomabvset', 'MAT');})->where("sitatl","!=","Desligado")->get()->isNotEmpty())
-
-\subsection*{Departamento de Matemática}
-
-\begin{footnotesize}
-\begin{longtable}{c  c  p{4cm}  p{4cm} p{4cm} p{8cm}}
-    \caption{Relação de monitores eleitos do Departamento de Matemática.}\\
-    \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina}
-        &   \makecell[b]{Código \\da \\Turma} 
-        &   \makecell[b]{Nome da Disciplina}
-        &   \makecell[b]{Professor(a) Solicitante}
-        &   \makecell[b]{Monitores Eleitos}  
-        &   \makecell[b]{Curso}  \\
-    \midrule
-\endfirsthead
-    \caption[]{Relação de monitores eleitos do Departamento de Matemática (cont.).}    \\
-    \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina}
-        &   \makecell[b]{Código\\ da \\Turma} 
-        &   \makecell[b]{Nome da Disciplina}
-        &   \makecell[b]{Professor(a) Solicitante}
-        &   \makecell[b]{Monitores Eleitos}  
-        &   \makecell[b]{Curso}  \\
-    \midrule
-\endhead
-    \multicolumn{5}{r}{\footnotesize\itshape Continua na próxima página}
-\endfoot
-\endlastfoot
-
-@foreach($schoolterm->schoolclasses()->whereHas('department', function ($query) { return $query->where('nomabvset', 'MAT');})->whereHas("selections", function($query){$query->where("sitatl","!=","Desligado");})->get() as $schoolclass)
-    {!! $schoolclass->coddis !!} & 
-    {!! $schoolclass->codtur !!} & 
-    {!! $schoolclass->nomdis !!} &   
-    \href{mailto:{!! $schoolclass->requisition->instructor->codema !!}}{{!! $schoolclass->requisition->instructor->getNomAbrev()!!}}  & 
-    \makecell[l]{@foreach($schoolclass->selections()->where("sitatl","!=","Desligado")->get() as $selection) \href{mailto:{!! $selection->student->codema !!}}{{!! $selection->student->getNomAbrev() !!}} {!! $selection->enrollment->voluntario ? "(Voluntário)" : "" !!}\\ @endforeach} & 
-    \makecell[l]{@foreach($schoolclass->selections()->where("sitatl","!=","Desligado")->get() as $selection) {!! $selection->student->courses()->whereBelongsTo($selection->schoolclass->schoolterm)->first()->nomcur ?? "Não Encontrado" !!}\\ @endforeach} 
-    \\ 
-    \midrule
-@endforeach
-\end{longtable}
-\end{footnotesize}
-@endif
 \end{landscape}
 @endif
 

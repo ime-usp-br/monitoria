@@ -145,6 +145,7 @@ responsabilidade da infraestrutura de cada ambiente.
 | `CERTIFICATE_MIN_FREQUENCIES` | não | Mínimo de frequências `registered=true` para o Atestado de Conclusão; padrão `1`. |
 | `LATEX_PATH` | não | Padrão `scripts/pdflatex-safe.sh`; o wrapper executa `pdflatex -no-shell-escape` com `openin_any=p` e `openout_any=p`. |
 | `EXTERNAL_REPORT_TOKEN` | sim para relatório externo | **Segredo**. |
+| `REPORT_EXTERNAL_BEARER_ONLY` | não | `true` desativa o token por query string e exige `Authorization: Bearer` em `/reports/external` (transição `DEC-15`). O `periodoId` do relatório interno é validado por `exists:school_terms,id`. |
 | `SENTRY_LARAVEL_DSN` / `SENTRY_ENVIRONMENT` | não | Observabilidade; DSN é segredo. |
 | `BACKUP_DIR` | não | `storage/backups` no container. |
 | `BACKUP_RETENTION_DAYS` | não | `14`. |

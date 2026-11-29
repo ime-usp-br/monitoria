@@ -1080,6 +1080,8 @@ A implementação futura será considerada concluída quando:
 | Disparos | `GET /emails/*`, `POST /emails/trigger*` |
 | Usuários | CRUD `/users`, `GET /users/search`, `GET /users/loginas` |
 | Relatórios | `GET /reports`, `POST /reports/make`, `GET /reports/external` |
+
+**Jornada de relatórios (`P1-C06`):** `make` usa `ReportService`/`ReportPdfCache` e entrega o PDF do cache sem rerodar Python quando nada mudou; `external` aceita `Authorization: Bearer` (e token por URL apenas na transição), valida `ano` inteiro (1900–2100) e `periodo` `1`/`2` mapeado para `1° Semestre`/`2° Semestre`. Os testes E2E usam a massa mínima para gerar PDF e comparam `status`/`message` do contrato.
 | OldDB | ~~`GET /olddb`, `POST /olddb/import`~~ — **removido** (`DEC-09`) |
 | Monitor | `GET /monitor/getimportschoolclassesjob`; `GET /monitor/getImportOldDBJob` foi **removido** junto com `OldDB` (`DEC-09`) |
 

@@ -48,6 +48,7 @@ return [
 
     'report' => [
         'python_cmd' => env('PYTHON_CMD', '/usr/bin/python3'),
+        'external_bearer_only' => filter_var(env('REPORT_EXTERNAL_BEARER_ONLY', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'backup' => [
