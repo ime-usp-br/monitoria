@@ -11,6 +11,14 @@ final class PessoaData
     {
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function fromRow(array $attributes): self
+    {
+        return new self($attributes);
+    }
+
     public function codpes(): ?string
     {
         return isset($this->attributes['codpes']) ? (string) $this->attributes['codpes'] : null;

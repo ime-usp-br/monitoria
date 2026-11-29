@@ -60,4 +60,22 @@ final class ReplicadoResult
     {
         return $this->status === self::NOT_FOUND;
     }
+
+    /**
+     * Verdadeiro apenas quando a fonte respondeu e não havia registros.
+     * Indisponibilidade não é "vazio": é erro observável.
+     */
+    public function isEmpty(): bool
+    {
+        if ($this->isNotFound()) {
+            return true;
+        }
+
+        return $this->isOk() && $this->data === [];
+    }
+
+    public function dataOr(mixed $default = null): mixed
+    {
+        return $this->isOk() ? $this->data : $default;
+    }
 }

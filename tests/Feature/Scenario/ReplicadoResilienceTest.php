@@ -4,10 +4,90 @@ namespace Tests\Feature\Scenario;
 
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Replicado\ReplicadoService;
+use App\Services\Replicado\ReplicadoUnavailableException;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestHelpers\ReplicadoStubs;
 
 class ReplicadoResilienceTest extends ScenarioTestCase
 {
+    public function test_ctn_034_indisponibilidade_retorna_unavailable_e_nao_vazio(): void
+    {
+        ReplicadoStubs::mode('unavailable');
+
+        $result = app(ReplicadoService::class)->fetchAll('SELECT 1 AS total');
+
+        $this->assertSame(\App\Services\Replicado\ReplicadoResult::UNAVAILABLE, $result->status);
+        $this->assertTrue($result->isUnavailable());
+        $this->assertFalse($result->isOk());
+        $this->assertFalse($result->isNotFound());
+        // indisponibilidade não é "lista vazia": não é um resultado vazio válido
+        $this->assertFalse($result->isEmpty());
+    }
+
+    public function test_ctn_034_ausencia_de_dados_retorna_vazio_tipado(): void
+    {
+        ReplicadoStubs::mode('ok');
+
+        $service = app(ReplicadoService::class);
+
+        $lista = $service->fetchAll('SELECT 1 AS total');
+        $this->assertTrue($lista->isOk());
+        $this->assertTrue($lista->isEmpty());
+        $this->assertFalse($lista->isUnavailable());
+
+        $linha = $service->fetch('SELECT 1 AS total');
+        $this->assertTrue($linha->isNotFound());
+        $this->assertTrue($linha->isEmpty());
+        $this->assertFalse($linha->isUnavailable());
+    }
+
+    public function test_ctn_034_rows_nao_converte_indisponibilidade_em_lista_vazia(): void
+    {
+        ReplicadoStubs::mode('unavailable');
+
+        $this->expectException(ReplicadoUnavailableException::class);
+
+        app(ReplicadoService::class)->rows('SELECT 1 AS total');
+    }
+
+    public function test_ctn_034_escrita_dependente_falha_fechada_sem_registro_em_branco(): void
+    {
+        ReplicadoStubs::mode('unavailable');
+
+        try {
+            $data = Student::getFromReplicadoByCodpes('9900001');
+            Student::updateOrCreate(['codpes' => '9900001'], (array) $data);
+            $this->fail('A indisponibilidade do Replicado deveria impedir a escrita dependente.');
+        } catch (ReplicadoUnavailableException $exception) {
+            $this->assertStringContainsString('indispon', strtolower($exception->getMessage()));
+        }
+
+        $this->assertDatabaseMissing('students', ['codpes' => '9900001']);
+    }
+
+    public function test_ctn_034_cache_negativo_curto_evita_nova_conexao_e_recupera(): void
+    {
+        ReplicadoStubs::mode('unavailable');
+        $service = app(ReplicadoService::class);
+
+        $primeiro = $service->fetchAll('SELECT 1 AS total', [], 'ctn-034-cache');
+        $this->assertTrue($primeiro->isUnavailable());
+
+        // Fonte já voltou, mas a janela de cache negativo/circuit breaker responde
+        // indisponível sem tocar novamente no Replicado.
+        ReplicadoStubs::mode('ok');
+        $segundo = $service->fetchAll('SELECT 1 AS total', [], 'ctn-034-cache');
+        $this->assertTrue($segundo->isUnavailable());
+
+        // Encerrada a janela, o adaptador volta a consultar e a semântica de vazio
+        // tipado reaparece (não é indisponibilidade).
+        Cache::flush();
+        $terceiro = $service->fetchAll('SELECT 1 AS total', [], 'ctn-034-cache');
+        $this->assertFalse($terceiro->isUnavailable());
+        $this->assertTrue($terceiro->isOk());
+    }
+
     public function test_queda_do_replicado_nao_revoga_papeis_existentes(): void
     {
         $user = User::factory()->create([

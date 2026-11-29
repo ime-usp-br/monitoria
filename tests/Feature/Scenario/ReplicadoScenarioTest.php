@@ -8,6 +8,7 @@ use App\Models\Instructor;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Replicado\ReplicadoUnavailableException;
 use Tests\TestHelpers\ReplicadoStubs;
 
 class ReplicadoScenarioTest extends ScenarioTestCase
@@ -104,5 +105,25 @@ class ReplicadoScenarioTest extends ScenarioTestCase
 
         $vinculos = User::getVinculosFromReplicadoByCodpes('1234');
         $this->assertContains('Docente', $vinculos);
+    }
+
+    public function test_cen_replicado_010_ctn_034_importacao_de_turmas_falha_fechada_sem_turma_em_branco()
+    {
+        $term = $this->createOpenTerm();
+
+        ReplicadoStubs::mode('unavailable');
+
+        // O fluxo real de importação (Job -> SchoolClass::getFromReplicadoBySchoolTerm)
+        // consome rows(); indisponibilidade não pode virar lista vazia e concluir como
+        // sucesso: deve lançar ReplicadoUnavailableException antes de qualquer escrita.
+        try {
+            SchoolClass::getFromReplicadoBySchoolTerm($term);
+            $this->fail('A indisponibilidade do Replicado deveria lançar ReplicadoUnavailableException.');
+        } catch (ReplicadoUnavailableException $exception) {
+            $this->assertStringContainsString('indispon', strtolower($exception->getMessage()));
+        }
+
+        $this->assertSame(0, SchoolClass::where('school_term_id', $term->id)->count());
+        $this->assertDatabaseMissing('school_classes', ['school_term_id' => $term->id]);
     }
 }

@@ -23,4 +23,8 @@ return [
 
     // Cache curto de listagens/consultas (5–15 min).
     'cache_ttl' => (int) env('REPLICADO_CACHE_TTL', 600),
+
+    // Cache negativo e circuit breaker: janela curta em que uma falha recente
+    // continua sendo respondida como `unavailable` sem tocar no Replicado.
+    'negative_ttl' => max(0, (int) env('REPLICADO_NEGATIVE_TTL', 30)),
 ];

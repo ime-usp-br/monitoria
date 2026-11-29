@@ -10,16 +10,21 @@ use Uspdev\Replicado\DB as ReplicadoDb;
 use Uspdev\Replicado\Pessoa;
 
 /**
- * Porta única de acesso ao Replicado (DEC-12/TEC-10).
+ * Porta única de acesso ao Replicado (DEC-12/TEC-10, DOS-004/INV-011/DTC-001).
  *
  * - timeout curto e retry limitado;
- * - cache curto apenas de resultados bem-sucedidos;
+ * - cache positivo curto apenas de resultados bem-sucedidos;
+ * - cache negativo e circuit breaker de janela curta para indisponibilidade;
  * - erros retornam ReplicadoResult::unavailable, sem die()/exit;
- * - em testes/E2E usa o pacote (que é substituído por stubs/fake); em runtime
- *   usa uma conexão PDO própria com timeout, evitando o die() do pacote.
+ * - em testes/E2E usa o pacote (substituído por stubs/fake); em runtime usa
+ *   conexão PDO própria com timeout, conexão resetada a cada falha;
+ * - `rows()`/`row()` não convertem indisponibilidade em lista vazia: falham
+ *   fechado com ReplicadoUnavailableException.
  */
 class ReplicadoService
 {
+    private const CIRCUIT_KEY = 'replicado:circuit_open';
+
     private static ?PDO $pdo = null;
 
     public function fetchAll(string $sql, array $params = [], ?string $cacheKey = null, ?int $ttl = null): ReplicadoResult
@@ -33,25 +38,77 @@ class ReplicadoService
     }
 
     /**
-     * Conveniência para models: devolve [] quando o Replicado está fora.
+     * Atalho legado para models.
+     *
+     * Retorna [] apenas quando a fonte respondeu sem resultados. Indisponibilidade
+     * lança ReplicadoUnavailableException para que escrita dependente falhe fechada.
      *
      * @return array<int, array<string, mixed>>
+     *
+     * @throws ReplicadoUnavailableException
      */
     public function rows(string $sql, array $params = [], ?string $cacheKey = null, ?int $ttl = null): array
     {
         $result = $this->fetchAll($sql, $params, $cacheKey, $ttl);
+
+        if ($result->isUnavailable()) {
+            throw ReplicadoUnavailableException::fromResult($result);
+        }
 
         return $result->isOk() ? (array) $result->data : [];
     }
 
     /**
      * @return array<string, mixed>
+     *
+     * @throws ReplicadoUnavailableException
      */
     public function row(string $sql, array $params = [], ?string $cacheKey = null, ?int $ttl = null): array
     {
         $result = $this->fetch($sql, $params, $cacheKey, $ttl);
 
+        if ($result->isUnavailable()) {
+            throw ReplicadoUnavailableException::fromResult($result);
+        }
+
         return $result->isOk() ? (array) $result->data : [];
+    }
+
+    /**
+     * Dados de uma pessoa como DTO tipado; distingue indisponível de inexistente.
+     */
+    public function pessoa(?string $codpes): ReplicadoResult
+    {
+        if ($codpes === null || $codpes === '') {
+            return ReplicadoResult::notFound();
+        }
+
+        if ($this->usesPackage()) {
+            try {
+                $nome = Pessoa::obterNome($codpes);
+
+                return $nome === null || $nome === ''
+                    ? ReplicadoResult::notFound()
+                    : ReplicadoResult::ok(PessoaData::fromRow(['codpes' => $codpes, 'nompes' => $nome]));
+            } catch (Throwable $exception) {
+                Log::warning('Replicado indisponível ao obter nome.', ['error' => $exception->getMessage()]);
+
+                return ReplicadoResult::unavailable($exception->getMessage());
+            }
+        }
+
+        $result = $this->fetch(
+            'SELECT P.codpes, P.nompesttd AS nompes FROM PESSOA AS P WHERE P.codpes = convert(INT, :codpes)',
+            ['codpes' => $codpes],
+            'replicado:pessoa:'.$codpes,
+            900
+        );
+
+        if (! $result->isOk()) {
+            return $result;
+        }
+
+        return ReplicadoResult::ok(PessoaData::fromRow((array) $result->data));
     }
 
     public function pessoaName(?string $codpes): ?string
@@ -60,13 +117,19 @@ class ReplicadoService
             return null;
         }
 
-        try {
-            return Pessoa::obterNome($codpes);
-        } catch (Throwable $exception) {
-            Log::warning('Replicado indisponível ao obter nome.', ['error' => $exception->getMessage()]);
+        $result = $this->pessoa($codpes);
+
+        if ($result->isUnavailable()) {
+            Log::warning('Replicado indisponível ao obter nome.', ['error' => $result->error]);
 
             return null;
         }
+
+        if (! $result->isOk() || ! $result->data instanceof PessoaData) {
+            return null;
+        }
+
+        return $result->data->nomeExibicao();
     }
 
     /**
@@ -78,13 +141,46 @@ class ReplicadoService
             return [];
         }
 
-        try {
-            return (array) Pessoa::vinculos($codpes);
-        } catch (Throwable $exception) {
-            Log::warning('Replicado indisponível ao obter vínculos.', ['error' => $exception->getMessage()]);
+        if ($this->usesPackage()) {
+            try {
+                return (array) Pessoa::vinculos($codpes);
+            } catch (Throwable $exception) {
+                Log::warning('Replicado indisponível ao obter vínculos.', ['error' => $exception->getMessage()]);
+
+                return [];
+            }
+        }
+
+        $result = $this->fetchAll(
+            'SELECT L.tipvinext, L.nomfnc, L.nomset, L.sglclgund FROM LOCALIZAPESSOA AS L'
+                .' WHERE L.codpes = convert(INT, :codpes)',
+            ['codpes' => $codpes],
+            'replicado:localizapessoa:'.$codpes,
+            900
+        );
+
+        if (! $result->isOk()) {
+            Log::warning('Replicado indisponível ao obter vínculos.', ['error' => $result->error]);
 
             return [];
         }
+
+        $vinculos = [];
+        foreach ((array) $result->data as $row) {
+            $partes = array_filter([
+                $row['tipvinext'] ?? null,
+                $row['nomfnc'] ?? null,
+                $row['nomset'] ?? null,
+                $row['sglclgund'] ?? null,
+            ], static fn ($value): bool => $value !== null && $value !== '');
+
+            $vinculo = trim(implode(' - ', $partes));
+            if ($vinculo !== '' && ! in_array($vinculo, $vinculos, true)) {
+                $vinculos[] = $vinculo;
+            }
+        }
+
+        return $vinculos;
     }
 
     public function vinculos(string $codpes): ReplicadoResult
@@ -141,10 +237,17 @@ class ReplicadoService
     {
         $ttl ??= (int) config('replicado.cache_ttl', 600);
         if (app()->environment('testing')) {
-            // Stubs/fakes são reconfigurados a cada teste: cache atrapalharia.
+            // Stubs/fakes são reconfigurados a cada teste: cache positivo atrapalharia.
             $ttl = 0;
         }
+
+        $negativeTtl = max(0, (int) config('replicado.negative_ttl', 30));
         $cacheKey = $cacheKey !== null ? 'replicado:'.sha1($cacheKey.'|'.$sql.'|'.json_encode($params)) : null;
+        $negativeKey = $cacheKey !== null ? $cacheKey.':negative' : null;
+
+        if ($negativeTtl > 0 && (bool) Cache::get(self::CIRCUIT_KEY, false)) {
+            return ReplicadoResult::unavailable('circuito aberto após indisponibilidade recente.');
+        }
 
         if ($cacheKey !== null && $ttl > 0) {
             $cached = Cache::get($cacheKey);
@@ -153,10 +256,24 @@ class ReplicadoService
             }
         }
 
+        if ($negativeKey !== null && $negativeTtl > 0 && (bool) Cache::get($negativeKey, false)) {
+            return ReplicadoResult::unavailable('cache negativo: indisponibilidade recente.');
+        }
+
         $result = $this->run($mode, $sql, $params);
 
-        if ($result->isOk() && $cacheKey !== null && $ttl > 0) {
-            Cache::put($cacheKey, $result->data, $ttl);
+        if ($result->isOk()) {
+            if ($cacheKey !== null && $ttl > 0) {
+                Cache::put($cacheKey, $result->data, $ttl);
+            }
+            if ($negativeKey !== null) {
+                Cache::forget($negativeKey);
+            }
+        } elseif ($result->isUnavailable() && $negativeTtl > 0) {
+            if ($negativeKey !== null) {
+                Cache::put($negativeKey, true, $negativeTtl);
+            }
+            Cache::put(self::CIRCUIT_KEY, true, $negativeTtl);
         }
 
         return $result;
@@ -188,6 +305,11 @@ class ReplicadoService
                 return ReplicadoResult::ok((array) $data);
             } catch (Throwable $exception) {
                 $lastError = $exception;
+
+                // Descarta a conexão possivelmente morta: o próximo retry/tentativa
+                // abre uma conexão nova em vez de reutilizar um socket quebrado.
+                self::$pdo = null;
+
                 Log::warning('Falha na consulta ao Replicado.', [
                     'attempt' => $attempt,
                     'error' => $exception->getMessage(),
@@ -250,6 +372,7 @@ class ReplicadoService
             PDO::ATTR_TIMEOUT => $timeout,
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_PERSISTENT => false,
         ]);
     }
 }
