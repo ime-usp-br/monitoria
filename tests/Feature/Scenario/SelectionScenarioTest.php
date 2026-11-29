@@ -61,12 +61,11 @@ class SelectionScenarioTest extends ScenarioTestCase
         $this->assertSame($env['class']->id, $solicitacoes->first()->school_class_id);
     }
 
-    public function test_cen_selection_004_store_com_inscricao_ja_eleita_deseleciona_a_selecao_anterior()
+    public function test_cen_selection_004_store_com_monitoria_vigente_bloqueia_sem_apagar_historico()
     {
         $env = $this->seedEnvironment();
         $enrollment = $env['enrollment'];
 
-        // create a previous selection with dependent records
         $previous = $this->createSelection(['enrollment_id' => $enrollment->id]);
         Frequency::createFromSelection($previous);
         SelfEvaluation::create([
@@ -83,26 +82,23 @@ class SelectionScenarioTest extends ScenarioTestCase
             'overall' => 0,
         ]);
 
+        $selectionsBefore = Selection::count();
+        $frequenciesBefore = Frequency::where('student_id', $previous->student_id)
+            ->where('school_class_id', $previous->school_class_id)->count();
+
         $this->actingAs($env['secretaria'])->from('/selections')
             ->post('/selections', ['enrollment_id' => $enrollment->id])
             ->assertRedirect();
 
-        // Estado intermediário do P0-C11: eleição nasce Aguardando Confirmação,
-        // sem frequências. O P0-C12 passa a bloquear a re-seleção destrutiva.
-        $this->assertDatabaseMissing('selections', ['id' => $previous->id]);
-        $this->assertSame(0, SelfEvaluation::where('selection_id', $previous->id)->count());
-        $this->assertSame(0, InstructorEvaluation::where('selection_id', $previous->id)->count());
+        $this->assertSessionHasWarningContaining('vigente');
 
-        // new selection created as pending, with no frequencies
-        $this->assertDatabaseHas('selections', [
-            'student_id' => $enrollment->student_id,
-            'school_class_id' => $enrollment->school_class_id,
-            'sitatl' => 'Aguardando Confirmação',
-            'codpescad' => $env['secretaria']->codpes,
-        ]);
-        $this->assertSame(0, Frequency::where('student_id', $previous->student_id)
-            ->where('school_class_id', $previous->school_class_id)
-            ->count());
+        // Nada é apagado: seleção, frequências e avaliações permanecem.
+        $this->assertSame($selectionsBefore, Selection::count());
+        $this->assertDatabaseHas('selections', ['id' => $previous->id, 'sitatl' => 'Ativo']);
+        $this->assertSame($frequenciesBefore, Frequency::where('student_id', $previous->student_id)
+            ->where('school_class_id', $previous->school_class_id)->count());
+        $this->assertSame(1, SelfEvaluation::where('selection_id', $previous->id)->count());
+        $this->assertSame(1, InstructorEvaluation::where('selection_id', $previous->id)->count());
     }
 
     public function test_cen_selection_005_store_preenche_student_school_class_requisition_corretamente()
@@ -381,6 +377,7 @@ class SelectionScenarioTest extends ScenarioTestCase
         $this->assertSame('Aguardando Confirmação', $selection->sitatl);
         $this->assertSame($env['secretaria']->codpes, $selection->codpescad);
         $this->assertSame(1, (int) $selection->selecionado_sem_inscricao);
+        $this->assertSame('eleicao_sem_inscricao', $selection->motivo_sem_inscricao);
 
         $this->assertSame(0, Frequency::where('student_id', $student->id)->where('school_class_id', $env['class']->id)->count());
     }

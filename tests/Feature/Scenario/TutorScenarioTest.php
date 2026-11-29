@@ -85,15 +85,21 @@ class TutorScenarioTest extends ScenarioTestCase
         $this->assertSame('Concluido', $fixture['otherSelection']->fresh()->sitatl);
     }
 
-    public function test_cen_tutor_007_revoke_exclui_frequencias_futuras_nao_registradas()
+    public function test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro_nao_registrado()
     {
         $fixture = $this->envWithSelection();
         $selection = $fixture['selection'];
         $currentMonth = (int) date('m');
+        $futureMonth = $currentMonth < 12 ? $currentMonth + 1 : null;
 
-        Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $currentMonth, 'registered' => false]);
-        Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => min(12, $currentMonth + 1), 'registered' => false]);
-        $past = Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => max(1, $currentMonth - 1), 'registered' => true]);
+        $current = Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $currentMonth, 'registered' => false]);
+        $future = $futureMonth !== null
+            ? Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $futureMonth, 'registered' => false])
+            : null;
+        $past = null;
+        if ($currentMonth > 1) {
+            $past = Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $currentMonth - 1, 'registered' => true]);
+        }
 
         $this->from('/tutors')->actingAs($fixture['env']['secretaria'])
             ->patch('/tutors/revoke/'.$selection->id, ['motdes' => 'motivo'])
@@ -102,8 +108,14 @@ class TutorScenarioTest extends ScenarioTestCase
         $remaining = Frequency::where('student_id', $selection->student_id)
             ->where('school_class_id', $selection->school_class_id)
             ->pluck('id')->all();
-        $this->assertContains($past->id, $remaining);
-        $this->assertCount(1, $remaining);
+
+        $this->assertContains($current->id, $remaining);
+        if ($past !== null) {
+            $this->assertContains($past->id, $remaining);
+        }
+        if ($future !== null) {
+            $this->assertNotContains($future->id, $remaining);
+        }
     }
 
     public function test_cen_tutor_008_revoke_define_desligado_com_motivo_e_data_de_fim()

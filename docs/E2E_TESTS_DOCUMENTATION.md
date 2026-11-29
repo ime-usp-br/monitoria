@@ -819,6 +819,7 @@ Regras:
 - **Períodos (`P0-C07`):** `CEN-SCHOOLTERM-004` e `CEN-SCHOOLTERM-011` apontam para os testes PHPUnit reescritos de duplicidade/transição; os cenários E2E de criação/edição usam apenas `Em Preparação`, `Em Andamento` e `Encerrado`, com o aviso de slot único.
 - **Janelas/escopo (`P0-C08`):** `CEN-SCHOOLCLASS-013` aponta para o teste PHPUnit de `SchoolTermLocator`; `CEN-SCHOOLTERM-020/021/022` validam 23:59:59 em `America/Sao_Paulo` e `SchoolClassTermScopeTest` cobre a mesma `codtur/coddis` em dois semestres.
 - **Ciclo de confirmação (`P0-C11`):** `CEN-SELECTION-009` passa a `test_cen_selection_009_confirmacao_cria_frequencias` (eleição sem frequências + confirmação do aluno dono); `CEN-SELECTION-015` verifica `Aguardando Confirmação`/`selecionado_sem_inscricao=1`; o teste complementar `test_selection_recusa_libera_aluno` cobre a recusa.
+- **Preterir × Desligar (`P0-C12`):** `CEN-SELECTION-004` vira `test_cen_selection_004_store_nao_apaga_monitoria_vigente`; `CEN-TUTOR-007` vira `test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro`; `CEN-SELECTION-012` usa seleção `Aguardando Confirmação` (sem frequências).
 
 ### 11.5 Cenários que não fazem sentido no navegador
 

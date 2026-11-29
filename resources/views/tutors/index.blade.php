@@ -16,6 +16,20 @@
 
             <h4 class='text-center mb-3'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
 
+            @php
+                $aguardando = $selections->filter(fn ($s) => $s->status_enum === \App\Enums\SelectionStatus::AguardandoConfirmacao);
+                $vencidas = $aguardando->filter(fn ($s) => $s->isOverdueConfirmation());
+            @endphp
+            @if($aguardando->isNotEmpty())
+                <div class="alert alert-info">
+                    {{ $aguardando->count() }} monitor(es) aguardam confirmação do aluno.
+                    @if($vencidas->isNotEmpty())
+                        <b>{{ $vencidas->count() }}</b> convocação(ões) passaram do prazo informativo de 3 dias.
+                    @endif
+                    Monitores pendentes não aparecem na frequência, atestado ou avaliações.
+                </div>
+            @endif
+
             @include('tutors.modals.chooseSchoolTerm')
             @include('tutors.modals.revoke')
 
@@ -67,9 +81,9 @@
                                     class="btn btn-outline-danger btn-sm"
                                     data-toggle="modal"
                                     data-target="#revokeModal"
-                                    title="Desligar Monitor" 
+                                    title="{{ $selection->status_enum === \App\Enums\SelectionStatus::Ativo ? 'Desligar Monitor' : 'Somente monitorias Ativo podem ser desligadas' }}"
                                     href="{{ route('tutors.revoke', $selection) }}"
-                                    {{ $selection->sitatl == "Desligado" ? 'disabled' : '' }}
+                                    {{ $selection->status_enum !== \App\Enums\SelectionStatus::Ativo ? 'disabled' : '' }}
                                 >
                                     Desligar
                                 </button>
@@ -77,7 +91,15 @@
                             <td class="text-left">{{ $selection->student->nompes }}</td>
                             <td class="text-left">{{ $selection->student->codema }}</td>
                             <td class="text-left">{{ $selection->student->courses()->whereBelongsTo($selection->schoolclass->schoolterm)->first()->nomcur ?? "Não Encontrado" }}</td>
-                            <td>{{ $selection->sitatl }}</td>
+                            <td>
+                                {{ $selection->sitatl }}
+                                @if($selection->status_enum === \App\Enums\SelectionStatus::AguardandoConfirmacao)
+                                    <br><span class="badge badge-warning">Aguardando Confirmação</span>
+                                    @if($selection->isOverdueConfirmation())
+                                        <br><span class="badge badge-danger">Convocação vencida</span>
+                                    @endif
+                                @endif
+                            </td>
                             <td>{{ $selection->schoolclass->coddis }}</td>
                             <td class="text-left">{{ $selection->schoolclass->nomdis }}</td>
                             <td class="text-center" style="white-space: nowrap;">

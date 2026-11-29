@@ -31,6 +31,9 @@
                                     {{ $vaga->schoolclass->coddis }} - {{ $vaga->schoolclass->nomdis }}
                                     (turma {{ $vaga->schoolclass->codtur }})
                                     — <a href="{{ route('selections.confirm', $vaga) }}">confirmar ou recusar</a>
+                                    @if($vaga->isOverdueConfirmation())
+                                        <span class="badge badge-danger">prazo informativo vencido</span>
+                                    @endif
                                 </li>
                             @endforeach
                         </ul>

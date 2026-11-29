@@ -55,6 +55,16 @@
                 Alunos Inscritos
             </h4>
 
+            @php
+                $pendentes = $inscricoes->filter(fn ($inscricao) => $inscricao->selection && $inscricao->selection->sitatl === \App\Enums\SelectionStatus::AguardandoConfirmacao->value);
+            @endphp
+            @if($pendentes->isNotEmpty())
+                <div class="alert alert-info">
+                    {{ $pendentes->count() }} monitor(es) aguardam confirmação do aluno. Enquanto não confirmarem,
+                    não recebem frequência e não podem ser desligados — use <b>Preterir</b> para liberar a vaga.
+                </div>
+            @endif
+
             <p class="text-right">
                 <a class="btn btn-outline-primary"
                     data-toggle="tooltip" data-placement="top"
@@ -132,37 +142,55 @@
                                 @endif
                             </td>
                             <td>
-                                <b>{{ $inscricao->selection ? ( $inscricao->selection->sitatl != "Desligado" ? "Sim" : "Não" ) : 'Não' }}</b> 
+                                @php
+                                    $selecaoAtual = $inscricao->selection;
+                                    $statusAtual = $selecaoAtual?->status_enum;
+                                @endphp
+                                <b>
+                                    @if(!$selecaoAtual)
+                                        Não
+                                    @elseif($statusAtual === \App\Enums\SelectionStatus::AguardandoConfirmacao)
+                                        Aguardando Confirmação
+                                    @elseif($statusAtual === \App\Enums\SelectionStatus::Ativo)
+                                        Sim
+                                    @elseif($statusAtual === \App\Enums\SelectionStatus::Concluido)
+                                        Concluído
+                                    @else
+                                        Não
+                                    @endif
+                                </b>
                             </td>
                             <td style="text-decoration-skip: all;">
-                                
-                                @if($inscricao->selection)                                            
-                                    @if($inscricao->selection->sitatl == "Desligado")
-                                        <form method="POST"
-                                            action="{{ route('selections.store') }}"
-                                        >
-                                            <input name="enrollment_id" value="{{$inscricao->id}}" type="hidden">
-                                            @csrf
-                                            <button class='btn btn-outline-dark btn-sm'> Elerger Monitor Novamente</button>
-                                        </form>
-                                    @else
-                                        <form method="POST" action="{{ route('selections.destroy', $inscricao->selection) }}">
+                                @if($selecaoAtual)
+                                    @if($statusAtual === \App\Enums\SelectionStatus::AguardandoConfirmacao)
+                                        <form method="POST" action="{{ route('selections.destroy', $selecaoAtual) }}">
                                             @method('delete')
                                             @csrf
-                                            <button class='btn btn-outline-danger btn-sm'> Preterir Monitor</button>
+                                            <button class='btn btn-outline-danger btn-sm'>Preterir Monitor</button>
                                         </form>
+                                    @elseif($statusAtual === \App\Enums\SelectionStatus::Ativo)
+                                        <a class='btn btn-outline-danger btn-sm'
+                                            href="{{ route('tutors.index') }}"
+                                            title="Desligar (com motivo) somente no menu Monitores"
+                                        >Desligar no menu Monitores</a>
+                                    @elseif(in_array($statusAtual, [\App\Enums\SelectionStatus::Desligado, \App\Enums\SelectionStatus::Recusado], true))
+                                        <form method="POST" action="{{ route('selections.store') }}">
+                                            <input name="enrollment_id" value="{{$inscricao->id}}" type="hidden">
+                                            @csrf
+                                            <button class='btn btn-outline-dark btn-sm'>Eleger Monitor Novamente</button>
+                                        </form>
+                                    @else
+                                        <span class="text-muted">Monitoria encerrada</span>
                                     @endif
                                 @elseif($inscricao->hasOtherSelectionInOpenSchoolTerm())
-                                    Já foi eleito monitor da turma 
-                                    {{ $inscricao->student->getSelectionFromOpenSchoolTerm()->schoolclass->codtur }} da disciplina 
+                                    Já foi eleito monitor da turma
+                                    {{ $inscricao->student->getSelectionFromOpenSchoolTerm()->schoolclass->codtur }} da disciplina
                                     {{ $inscricao->student->getSelectionFromOpenSchoolTerm()->schoolclass->coddis }}
                                 @else
-                                    <form method="POST"
-                                        action="{{ route('selections.store') }}"
-                                    >
+                                    <form method="POST" action="{{ route('selections.store') }}">
                                         <input name="enrollment_id" value="{{$inscricao->id}}" type="hidden">
                                         @csrf
-                                        <button class='btn btn-outline-dark btn-sm'> Elerger Monitor</button>
+                                        <button class='btn btn-outline-dark btn-sm'>Eleger Monitor</button>
                                     </form>
                                 @endif
                             </td>

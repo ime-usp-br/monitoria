@@ -36,7 +36,7 @@ class Enrollment extends Model
 
     public function selection()
     {
-        return $this->hasOne(Selection::class);
+        return $this->hasOne(Selection::class)->latestOfMany();
     }
 
     public function others_scholarships()

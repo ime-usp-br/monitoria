@@ -109,6 +109,16 @@ class SelectionController extends Controller
             return back();
         }
 
+        // Re-seleção destrutiva é proibida: se já existe monitoria vigente nesta
+        // turma, bloqueia sem apagar seleção/frequências/avaliações (DEC-03).
+        if($inscricao->student->selections()
+                              ->where('school_class_id', $inscricao->school_class_id)
+                              ->whereIn('sitatl', SelectionStatus::activeValues())
+                              ->exists()){
+            Session::flash('alert-warning', 'Aluno já possui monitoria vigente nesta turma. Use Desligar ou aguarde a confirmação.');
+            return back();
+        }
+
         $course = Course::getCourseFromReplicado($inscricao->student, $inscricao->schoolclass->schoolterm);
 
         $requisition = app(RequisitionResolver::class)->forSelection(
@@ -117,27 +127,22 @@ class SelectionController extends Controller
             $validated['requisition_id'] ?? null
         );
 
-        // 3. Escrever somente dentro de transação
+        // 3. Escrever somente dentro de transação (sem limpeza destrutiva)
         DB::transaction(function () use ($inscricao, $validated, $course, $requisition) {
-            if($inscricao->selection){
-                Frequency::whereBelongsTo($inscricao->selection->student)->whereBelongsTo($inscricao->selection->schoolclass)->delete();
-                $inscricao->selection->selfevaluation()->delete();
-                $inscricao->selection->instructorevaluation()->delete();
-                $inscricao->selection->delete();
-            }
-
             $validated['student_id'] = $inscricao->student_id;
             $validated['school_class_id'] = $inscricao->school_class_id;
             $validated['school_term_id'] = $inscricao->schoolclass->school_term_id;
             $validated['requisition_id'] = $requisition->id;
             $validated['codpescad'] = Auth::user()->codpes;
             $validated['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
+            $validated['selecionado_sem_inscricao'] = 0;
 
             if($course){
                 Course::updateOrCreate(["student_id"=>$validated['student_id'],"schoolterm_id"=>$inscricao->schoolclass->schoolterm->id],$course);
             }
 
-            Selection::firstOrCreate($validated);
+            $selecao = Selection::firstOrCreate($validated);
+            app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
         });
 
         return back();
@@ -336,10 +341,12 @@ class SelectionController extends Controller
             $selection['school_term_id'] = $schoolclass->school_term_id;
             $selection['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
             $selection['selecionado_sem_inscricao'] = 1;
+            $selection['motivo_sem_inscricao'] = Selection::MOTIVO_SEM_INSCRICAO;
             $selection['codpescad'] = Auth::user()->codpes;
             $selection['requisition_id'] = $requisition->id;
 
-            Selection::firstOrCreate($selection);
+            $selecao = Selection::firstOrCreate($selection);
+            app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
         });
 
         return back();

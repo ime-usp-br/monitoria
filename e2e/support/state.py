@@ -143,12 +143,13 @@ def add_selection(
     sitatl: str = "Ativo",
     codpescad: int = 10001,
 ) -> int:
+    school_term_id = db.scalar("select school_term_id from school_classes where id=%s", (class_id,))
     selection_id = db.insert(
         "insert into selections "
-        "(student_id, school_class_id, enrollment_id, requisition_id, "
+        "(student_id, school_class_id, school_term_id, enrollment_id, requisition_id, "
         "selecionado_sem_inscricao, codpescad, sitatl, motdes, dtafimvin, created_at, updated_at) "
-        "values (%s, %s, %s, %s, 0, %s, %s, null, null, %s, %s)",
-        (student_id, class_id, enrollment_id, requisition_id, codpescad, sitatl, _now(), _now()),
+        "values (%s, %s, %s, %s, %s, 0, %s, %s, null, null, %s, %s)",
+        (student_id, class_id, school_term_id, enrollment_id, requisition_id, codpescad, sitatl, _now(), _now()),
     )
     temp.append(("delete from selections where id=%s", (selection_id,)))
     return selection_id

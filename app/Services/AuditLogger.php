@@ -244,8 +244,11 @@ class AuditLogger
         return Arr::only($selection->getAttributes(), [
             'student_id',
             'school_class_id',
+            'school_term_id',
             'requisition_id',
             'selecionado_sem_inscricao',
+            'motivo_sem_inscricao',
+            'codpescad',
             'sitatl',
             'motdes',
             'dtafimvin',

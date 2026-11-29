@@ -99,17 +99,24 @@ def test_cen_selection_003_membro_ve_apenas_departamento(page_as):
 
 
 @pytest.mark.p0
-def test_cen_selection_004_store_substitui_selecao_existente(page_as, manifest, temp):
+def test_cen_selection_004_store_nao_apaga_monitoria_vigente(page_as, manifest, temp):
     class_id, enrollment_id, requisition_id = _class_with_enrollment(
         manifest, temp, student="160004", coddis="MAC0987", codtur="20990033"
     )
-    old_selection = state.add_selection(
+    selection_id = state.add_selection(
         temp,
         student_id=manifest["students"]["160004"],
         class_id=class_id,
         enrollment_id=enrollment_id,
         requisition_id=requisition_id,
-        sitatl="Desligado",
+        sitatl="Ativo",
+    )
+    state.add_frequency(
+        temp,
+        student_id=manifest["students"]["160004"],
+        class_id=class_id,
+        month=3,
+        registered=True,
     )
 
     page = page_as("admin")
@@ -117,13 +124,18 @@ def test_cen_selection_004_store_substitui_selecao_existente(page_as, manifest, 
     response = http.submit(page, "POST", "/selections", {"enrollment_id": str(enrollment_id)})
     http.goto_response(page, response)
 
-    assert db.fetch_one("select id from selections where id=%s", (old_selection,)) is None
-    row = db.fetch_one(
-        "select sitatl, codpescad from selections where student_id=%s and school_class_id=%s",
+    expect(page.locator("body")).to_contain_text("monitoria vigente")
+    row = db.fetch_one("select sitatl from selections where id=%s", (selection_id,))
+    assert row is not None
+    assert row["sitatl"] == "Ativo"
+    assert db.scalar(
+        "select count(*) from selections where student_id=%s and school_class_id=%s",
         (manifest["students"]["160004"], class_id),
-    )
-    assert row["sitatl"] == "Aguardando Confirmação"
-    assert row["codpescad"] == 10001
+    ) == 1
+    assert db.scalar(
+        "select count(*) from frequencies where student_id=%s and school_class_id=%s",
+        (manifest["students"]["160004"], class_id),
+    ) == 1
 
 
 @pytest.mark.p0
@@ -272,25 +284,14 @@ def test_cen_selection_012_destroy_sem_presenca_exclui(page_as, manifest, temp):
         class_id=class_id,
         enrollment_id=enrollment_id,
         requisition_id=requisition_id,
+        sitatl="Aguardando Confirmação",
     )
-    for month in (8, 9, 10, 11):
-        state.add_frequency(
-            temp,
-            student_id=manifest["students"]["160004"],
-            class_id=class_id,
-            month=month,
-            registered=False,
-        )
 
     page = page_as("admin")
     page.goto(f"{BASE_URL}/selections/{class_id}/enrollments")
     response = http.submit(page, "DELETE", f"/selections/{selection_id}")
     assert response.status == 302
     assert db.fetch_one("select id from selections where id=%s", (selection_id,)) is None
-    assert db.scalar(
-        "select count(*) from frequencies where student_id=%s and school_class_id=%s",
-        (manifest["students"]["160004"], class_id),
-    ) == 0
 
 
 @pytest.mark.p1

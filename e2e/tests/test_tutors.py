@@ -99,29 +99,38 @@ def test_cen_tutor_006_revoke_bloqueia_nao_ativo(page_as, manifest):
 
 
 @pytest.mark.p0
-def test_cen_tutor_007_revoke_exclui_frequencias_futuras(page_as, manifest, temp):
+def test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro(page_as, manifest, temp):
     class_id, enrollment_id, selection_id = _selection_fixture(manifest, temp)
     student_id = manifest["students"]["160004"]
     current = clock.now().month
-    past = min(8, current - 1)
-    future = min(12, current + 1)
-    state.add_frequency(temp, student_id=student_id, class_id=class_id, month=past, registered=True)
+    past = current - 1 if current > 1 else None
+    future = current + 1 if current < 12 else None
+    if past is not None:
+        state.add_frequency(temp, student_id=student_id, class_id=class_id, month=past, registered=True)
     state.add_frequency(temp, student_id=student_id, class_id=class_id, month=current, registered=False)
-    state.add_frequency(temp, student_id=student_id, class_id=class_id, month=future, registered=False)
+    if future is not None:
+        state.add_frequency(temp, student_id=student_id, class_id=class_id, month=future, registered=False)
 
     page = page_as("admin")
     page.goto(f"{BASE_URL}/tutors")
     response = http.submit(page, "PATCH", f"/tutors/revoke/{selection_id}", {"motdes": "Desligamento E2E"})
     http.goto_response(page, response)
 
+    if past is not None:
+        assert db.fetch_one(
+            "select id from frequencies where student_id=%s and school_class_id=%s and month=%s",
+            (student_id, class_id, past),
+        ) is not None
+    # O mês corrente é preservado.
     assert db.fetch_one(
         "select id from frequencies where student_id=%s and school_class_id=%s and month=%s",
-        (student_id, class_id, past),
-    ) is not None
-    assert db.scalar(
-        "select count(*) from frequencies where student_id=%s and school_class_id=%s and month>=%s",
         (student_id, class_id, current),
-    ) == 0
+    ) is not None
+    if future is not None:
+        assert db.scalar(
+            "select count(*) from frequencies where student_id=%s and school_class_id=%s and month=%s",
+            (student_id, class_id, future),
+        ) == 0
 
 
 @pytest.mark.p0

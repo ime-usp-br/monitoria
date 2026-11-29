@@ -19,6 +19,8 @@ class Selection extends Model
     use HasFactory;
     use \Znck\Eloquent\Traits\BelongsToThrough;
 
+    public const MOTIVO_SEM_INSCRICAO = 'eleicao_sem_inscricao';
+
     protected $fillable = [
         'student_id',
         'school_class_id',
@@ -26,6 +28,7 @@ class Selection extends Model
         'enrollment_id',
         'requisition_id',
         'selecionado_sem_inscricao',
+        'motivo_sem_inscricao',
         'codpescad',# Código da Pessoal que Cadastrou
         'dtafimvin',# Data Fim Vinculo
         'sitatl',# Situação Atual - Aguardando Confirmação, Recusado, Ativo, Concluído e Desligado

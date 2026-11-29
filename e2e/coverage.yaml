@@ -676,7 +676,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_selections.py
-    nodeid: "tests/test_selections.py::test_cen_selection_004_store_substitui_selecao_existente[chromium]"
+    nodeid: "tests/test_selections.py::test_cen_selection_004_store_nao_apaga_monitoria_vigente[chromium]"
     status: implemented
   - cen: CEN-SELECTION-005
     module: SELECTION
@@ -904,7 +904,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_tutors.py
-    nodeid: "tests/test_tutors.py::test_cen_tutor_007_revoke_exclui_frequencias_futuras[chromium]"
+    nodeid: "tests/test_tutors.py::test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro[chromium]"
     status: implemented
   - cen: CEN-TUTOR-008
     module: TUTOR

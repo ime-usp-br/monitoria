@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\Student;
 use App\Models\SchoolTerm;
 use App\Services\SchoolTermLocator;
+use App\Services\AuditLogger;
 use App\Models\Selection;
 use App\Models\Instructor;
 use App\Models\Frequency;
@@ -81,10 +82,12 @@ class TutorController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($selection, $validated) {
+            // Apaga apenas meses estritamente futuros e ainda não registrados;
+            // preserva o mês corrente, os meses passados e as avaliações.
             Frequency::where('student_id', $selection->student_id)
                 ->where('school_class_id', $selection->school_class_id)
                 ->where('registered', false)
-                ->where('month', '>=', (int)date('m'))
+                ->where('month', '>', (int)date('m'))
                 ->delete();
 
             $selection->sitatl = SelectionStatus::Desligado->value;
@@ -92,6 +95,8 @@ class TutorController extends Controller
             $selection->dtafimvin = date("d/m/Y");
 
             $selection->update();
+
+            app(AuditLogger::class)->selectionDismissed($selection, Auth::user());
         });
 
         Session::flash('alert-info', 'Monitor desligado com sucesso.');
