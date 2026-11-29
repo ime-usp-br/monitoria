@@ -42,7 +42,7 @@ class MailTemplateScenarioTest extends ScenarioTestCase
 
     public function test_cen_mailtemplate_001_crud_exige_permissao_editar_emails()
     {
-        $semPermissao = $this->createUser('Monitor');
+        $semPermissao = $this->createUser('');
         $template = $this->createMailTemplate();
 
         $this->actingAs($semPermissao)->get('/mailtemplates')->assertForbidden();

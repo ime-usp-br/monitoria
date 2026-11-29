@@ -13,7 +13,7 @@ class TestMailTemplateRequest extends FormRequest
      */
     public function authorize()
     {
-        return true;
+        return \Illuminate\Support\Facades\Gate::allows('Editar E-mails');
     }
 
     /**
@@ -24,8 +24,8 @@ class TestMailTemplateRequest extends FormRequest
     public function rules()
     {
         $rules = [
-            'mailtemplate_id' => 'required|numeric',
-            'email' => 'required',
+            'mailtemplate_id' => 'required|numeric|exists:App\Models\MailTemplate,id',
+            'email' => 'required|email',
         ];
 
         return $rules;

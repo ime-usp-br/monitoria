@@ -10,7 +10,7 @@ def test_cen_instructor_001_busca_json_por_codpes(page_as, manifest):
     page = page_as("admin")
     response = http.ajax_get(page, "/instructors", {"codpes": "20001"})
     assert response.status == 200
-    assert response.json() == "Docente MAC E2E"
+    assert response.json() == {"codpes": "20001", "nompes": "Docente MAC E2E"}
 
 
 @pytest.mark.p1
@@ -18,7 +18,18 @@ def test_cen_instructor_002_busca_json_sem_vinculo_docente(page_as):
     page = page_as("admin")
     response = http.ajax_get(page, "/instructors", {"codpes": "10003"})
     assert response.status == 200
-    assert response.json() == ""
+    assert response.json() == {"codpes": "10003", "nompes": None}
+
+
+@pytest.mark.p1
+def test_cen_instructor_001b_json_exige_visualizar_docente(page_as, manifest):
+    page = page_as("aluno_com_historico")
+    response = http.ajax_get(page, "/instructors", {"codpes": "20001"})
+    assert response.status == 403
+
+    page = page_as("docente")
+    response = http.ajax_get(page, "/instructors", {"codpes": "20001"})
+    assert response.status == 403
 
 
 @pytest.mark.p0

@@ -178,7 +178,7 @@ class InstructorEvaluationScenarioTest extends ScenarioTestCase
         $this->actingAs($fixture['env']['secretaria'])->get('/instructorevaluations/'.$ie->id)->assertOk();
 
         // terceiro sem permissão
-        $semPermissao = $this->createUser('Monitor');
+        $semPermissao = $this->createUser('');
         $this->actingAs($semPermissao)->get('/instructorevaluations/'.$ie->id)->assertForbidden();
     }
 

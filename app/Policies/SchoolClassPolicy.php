@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\DepartmentScope;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class SchoolClassPolicy
@@ -16,8 +17,13 @@ class SchoolClassPolicy
             return true;
         }
 
-        return $user->hasPermissionTo('editar turma')
-            && $schoolClass->isInstructor($user->codpes);
+        if (! $user->hasPermissionTo('editar turma') || ! $schoolClass->isInstructor($user->codpes)) {
+            return false;
+        }
+
+        // Docente só edita turma do próprio departamento; instrutores nunca
+        // são alterados por Docente (regra aplicada também no controller).
+        return DepartmentScope::userBelongsToDepartment($user, $schoolClass->department_id);
     }
 
     public function viewEnrollments(User $user, SchoolClass $schoolClass): bool

@@ -211,6 +211,15 @@ class SchoolClassController extends Controller
 
         $canManageInstructors = Auth::user()->hasRole(['Secretaria', 'Administrador']);
 
+        if(!$canManageInstructors && array_key_exists('instrutores', $validated)){
+            $current = $schoolclass->instructors()->pluck('codpes')->map(fn ($codpes) => (string) $codpes)->sort()->values()->all();
+            $submitted = collect($validated['instrutores'])->pluck('codpes')->map(fn ($codpes) => (string) $codpes)->sort()->values()->all();
+
+            if($current !== $submitted){
+                abort(403, 'Apenas Secretaria/Administrador podem alterar os docentes da turma.');
+            }
+        }
+
         DB::transaction(function () use ($schoolclass, $validated, $canManageInstructors) {
             if($canManageInstructors){
                 $schoolclass->instructors()->detach();
@@ -335,7 +344,15 @@ class SchoolClassController extends Controller
             abort(403);
         }
 
-        $turma = SchoolClass::find($schoolclass);
+        $turma = SchoolClass::findOrFail($schoolclass);
+        $user = Auth::user();
+
+        $authorized = $user->hasAnyRole(['Secretaria', 'Administrador'])
+            || $turma->isInstructor($user->codpes);
+
+        if(!$authorized){
+            abort(403);
+        }
 
         return view('schoolclasses.electedTutors', [
             'turma' => $turma,

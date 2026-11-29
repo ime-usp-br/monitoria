@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\SelectionStatus;
 use App\Models\Enrollment;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
@@ -28,9 +29,25 @@ class EnrollmentPolicy
 
     public function update(User $user, Enrollment $enrollment): bool
     {
-        return $user->hasRole('Aluno')
-            && $user->hasPermissionTo('editar inscrição')
-            && $this->owns($user, $enrollment);
+        if ($user->hasAnyRole(['Secretaria', 'Administrador'])) {
+            return $user->hasPermissionTo('editar inscrição');
+        }
+
+        if (! $user->hasRole('Aluno')
+            || ! $user->hasPermissionTo('editar inscrição')
+            || ! $this->owns($user, $enrollment)) {
+            return false;
+        }
+
+        // Aluno só altera a inscrição antes de a monitoria entrar em vigor
+        // (Aguardando Confirmação/Ativo). Depois disso, só Secretaria/Admin.
+        $selection = $enrollment->selection;
+
+        return ! $selection || ! in_array($selection->status_enum, [
+            SelectionStatus::AguardandoConfirmacao,
+            SelectionStatus::Ativo,
+            SelectionStatus::Concluido,
+        ], true);
     }
 
     public function delete(User $user, Enrollment $enrollment): bool

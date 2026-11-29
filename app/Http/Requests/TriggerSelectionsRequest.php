@@ -13,7 +13,7 @@ class TriggerSelectionsRequest extends FormRequest
      */
     public function authorize()
     {
-        return true;
+        return \Illuminate\Support\Facades\Gate::allows('Disparar emails');
     }
 
     /**
@@ -25,7 +25,7 @@ class TriggerSelectionsRequest extends FormRequest
     {
         $rules = [
             'school_classes_id' => 'required|array',
-            'school_classes_id.*' => 'required|numeric',
+            'school_classes_id.*' => 'required|numeric|exists:App\Models\SchoolClass,id',
         ];
 
         return $rules;

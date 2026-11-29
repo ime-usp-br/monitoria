@@ -4,13 +4,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
+use App\Services\AuditLogger;
 use Spatie\Permission\Models\Role;
 use App\Http\Requests\UserRequest;
 use App\Http\Requests\UserSearchRequest;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
-use Uspdev\Replicado\Pessoa;
-use Auth;
 use Illuminate\Support\Facades\Gate;
 
 class UserController extends Controller
@@ -113,13 +111,26 @@ class UserController extends Controller
             abort(403, 'Apenas administradores podem gerenciar o papel de Administrador.');
         }
 
-        DB::transaction(function () use ($usuario, $validated) {
-            $usuario->roles()->detach();
-            $usuario->assignRole($validated['roles']);
-            $usuario->update($validated);
+        $roles = array_values(array_unique($validated['roles']));
+        unset($validated['roles']);
+        $before = $usuario->getRoleNames()->values()->all();
+
+        User::withoutAutomaticRoleSync(function () use ($usuario, $validated, $roles, $before) {
+            DB::transaction(function () use ($usuario, $validated, $roles, $before) {
+                $usuario->roles()->detach();
+                $usuario->assignRole($roles);
+                $usuario->update($validated);
+
+                app(AuditLogger::class)->rolesChanged(
+                    $usuario,
+                    $before,
+                    $usuario->getRoleNames()->values()->all(),
+                    request()->user()
+                );
+            });
         });
+
         return redirect('/users');
-        
     }
 
     /**

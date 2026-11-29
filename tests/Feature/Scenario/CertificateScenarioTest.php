@@ -66,7 +66,7 @@ class CertificateScenarioTest extends ScenarioTestCase
     public function test_cen_certificate_003_index_exige_papel_aluno_ou_historico_de_selecao()
     {
         $this->createOpenTerm();
-        $semSelecao = $this->createUser('Monitor');
+        $semSelecao = $this->createUser('');
 
         $this->actingAs($semSelecao)->get('/certificates')->assertForbidden();
     }

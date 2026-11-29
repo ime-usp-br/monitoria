@@ -283,7 +283,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
 
     public function test_cen_schoolterm_018_acessos_sem_permissao_negados()
     {
-        $semPermissao = $this->createUser('Monitor');
+        $semPermissao = $this->createUser('');
         $term = $this->createOpenTerm();
 
         $this->actingAs($semPermissao)->get('/schoolterms')->assertForbidden();

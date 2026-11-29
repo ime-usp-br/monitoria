@@ -221,7 +221,7 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
         $this->actingAs($fixture['env']['aluno'])->get('/selfevaluations/'.$se->id)->assertOk();
         $this->actingAs($fixture['env']['secretaria'])->get('/selfevaluations/'.$se->id)->assertOk();
 
-        $semPermissao = $this->createUser('Monitor');
+        $semPermissao = $this->createUser('');
         $this->actingAs($semPermissao)->get('/selfevaluations/'.$se->id)->assertForbidden();
     }
 

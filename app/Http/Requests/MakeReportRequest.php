@@ -13,7 +13,7 @@ class MakeReportRequest extends FormRequest
      */
     public function authorize()
     {
-        return true;
+        return \Illuminate\Support\Facades\Gate::allows('gerar relatorio');
     }
 
     /**
@@ -24,7 +24,7 @@ class MakeReportRequest extends FormRequest
     public function rules()
     {
         $rules = [
-            'periodoId' => 'required|numeric',
+            'periodoId' => 'required|numeric|exists:App\Models\SchoolTerm,id',
         ];
 
         return $rules;

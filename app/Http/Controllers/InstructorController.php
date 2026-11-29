@@ -23,26 +23,29 @@ class InstructorController extends Controller
      */
     public function index(IndexInstructorRequest $request)
     {
-        $validated = $request->validated();
-        
-        if($request->expectsJson()){
-            $codpes = $request->get('codpes');
-            $nompes = Pessoa::obterNome($codpes);
-
-            $vinculos = Pessoa::vinculos($codpes);
-            if($vinculos){
-                foreach($vinculos as $vinculo){
-                    if(str_contains($vinculo, "Docente")){
-                        return response()->json($nompes);
-                    }
-                }
-            }
-
-            return response()->json("");
-        }
-
+        // A autorização vem antes de qualquer consulta ao Replicado: um aluno
+        // não pode usar o endpoint como oráculo de nomes/CPFs (TEC-08).
         if(!Gate::allows('visualizar docente')){
             abort(403);
+        }
+
+        $validated = $request->validated();
+
+        if($request->expectsJson()){
+            $codpes = (string) ($validated['codpes'] ?? '');
+            $nompes = $codpes !== '' ? Pessoa::obterNome($codpes) : null;
+
+            $vinculos = $codpes !== '' ? Pessoa::vinculos($codpes) : [];
+            $isDocente = collect($vinculos)->contains(fn ($vinculo) => str_contains((string) $vinculo, 'Docente'));
+
+            if(!$isDocente){
+                return response()->json(['codpes' => $codpes, 'nompes' => null]);
+            }
+
+            return response()->json([
+                'codpes' => $codpes,
+                'nompes' => $nompes,
+            ]);
         }
 
         $docentes = Instructor::select(DB::raw('instructors.*, SUM(requisitions.requested_number) as requested_number'))

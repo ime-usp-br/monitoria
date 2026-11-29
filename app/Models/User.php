@@ -10,6 +10,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 use \Spatie\Permission\Traits\HasRoles;
 use \Uspdev\SenhaunicaSocialite\Traits\HasSenhaunica;
+use App\Services\AuditLogger;
 use Uspdev\Replicado\DB;
 
 class User extends Authenticatable
@@ -48,24 +49,75 @@ class User extends Authenticatable
 
     protected static $syncingVinculo = false;
 
+    protected static $automaticRoleSyncDisabled = false;
+
     public static function booted(){
 
         static::saved(function ($user){
-            if (static::$syncingVinculo) {
+            if (static::$syncingVinculo || static::$automaticRoleSyncDisabled) {
                 return;
             }
             static::$syncingVinculo = true;
             try {
-                $codpes = (string) $user->codpes;
-                $administrators = (array) config('monitoria.log_as_administrator', []);
-                if (in_array($codpes, $administrators, true) && !$user->hasRole('Administrador')) {
-                    $user->assignRole('Administrador');
-                }
+                $user->syncAdministratorRole();
                 $user->syncVinculoRoles();
             } finally {
                 static::$syncingVinculo = false;
             }
         });
+    }
+
+    /**
+     * Executa uma alteração explícita de papéis pela interface administrativa
+     * sem que a sincronização automática (LOG_AS_ADMINISTRATOR/Replicado)
+     * desfaça a decisão do operador.
+     */
+    public static function withoutAutomaticRoleSync(callable $callback)
+    {
+        $previous = static::$automaticRoleSyncDisabled;
+        static::$automaticRoleSyncDisabled = true;
+
+        try {
+            return $callback();
+        } finally {
+            static::$automaticRoleSyncDisabled = $previous;
+        }
+    }
+
+    /**
+     * Concede/revoga Administrador conforme LOG_AS_ADMINISTRATOR, com
+     * auditoria. Falhas de sincronização com o Replicado nunca passam por
+     * aqui, portanto não revogam o papel.
+     */
+    public function syncAdministratorRole(): void
+    {
+        if (!$this->codpes) {
+            return;
+        }
+
+        $administrators = array_map(
+            static fn ($codpes): string => (string) trim((string) $codpes),
+            (array) config('monitoria.log_as_administrator', [])
+        );
+
+        $shouldHave = in_array((string) $this->codpes, $administrators, true);
+        $hasRole = $this->hasRole('Administrador');
+
+        if ($shouldHave === $hasRole) {
+            return;
+        }
+
+        $before = $this->getRoleNames()->values()->all();
+
+        if ($shouldHave) {
+            $this->assignRole('Administrador');
+        } else {
+            $this->removeRole('Administrador');
+        }
+
+        $this->unsetRelation('roles');
+
+        app(AuditLogger::class)->rolesChanged($this, $before, $this->getRoleNames()->values()->all());
     }
 
     public function syncVinculoRoles(): void

@@ -13,7 +13,7 @@ class TriggerAttendanceRecordsRequest extends FormRequest
      */
     public function authorize()
     {
-        return true;
+        return \Illuminate\Support\Facades\Gate::allows('Disparar emails');
     }
 
     /**
@@ -25,7 +25,7 @@ class TriggerAttendanceRecordsRequest extends FormRequest
     {
         $rules = [
             'frequencies_id' => 'required|array',
-            'frequencies_id.*' => 'required|numeric',
+            'frequencies_id.*' => 'required|numeric|exists:App\Models\Frequency,id',
         ];
 
         return $rules;

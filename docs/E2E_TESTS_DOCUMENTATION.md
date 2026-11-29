@@ -818,6 +818,7 @@ Regras:
 - **Preterir × Desligar (`P0-C12`):** `CEN-SELECTION-004` vira `test_cen_selection_004_store_nao_apaga_monitoria_vigente`; `CEN-TUTOR-007` vira `test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro`; `CEN-SELECTION-012` usa seleção `Aguardando Confirmação` (sem frequências).
 - **Frequência/retificação (`P0-C13`):** `CEN-FREQUENCY-006/010` validam o `PATCH` com `registered` explícito e a confirmação do estado alvo; o complemento PHPUnit `FrequencyRetroactiveTest` cobre retroativo em `Em Andamento`, bloqueio em `Encerrado`, auditoria antes/depois e acesso da Secretaria sem acrescentar novo `CEN-*` à matriz de 236.
 - **Atestado (`P0-C14`):** `CEN-CERTIFICATE-005/006/007` passam a exercitar `POST .../generate` e `POST .../request`; o aluno vê "Solicitar Atestado" e a Secretaria "Gerar Atestado"; o teste adicional `test_cen_certificate_008_aluno_solicita_atestado_com_protocolo` verifica o protocolo em `certificate_requests`.
+- **Permissões (`P1-C01`):** o papel `Monitor` não existe mais; Presidente seleciona em todos os departamentos e Vice apenas observa (`test_selections.py`); `/instructors?codpes=` retorna o DTO `{codpes, nompes}` e exige `visualizar docente` antes de consultar o Replicado (`test_instructors.py`); `/monitor/*` e `electedTutors` são cobertos por `InternalEndpointsSecurityTest` (PHPUnit, `non-ui`).
 
 ### 11.5 Cenários que não fazem sentido no navegador
 

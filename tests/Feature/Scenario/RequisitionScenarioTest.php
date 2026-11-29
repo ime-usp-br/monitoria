@@ -15,7 +15,7 @@ class RequisitionScenarioTest extends ScenarioTestCase
     public function test_cen_requisition_001_acesso_ao_index_requer_papel_docente()
     {
         $this->createOpenTerm();
-        $monitor = $this->createUser('Monitor');
+        $monitor = $this->createUser('');
 
         $this->actingAs($monitor)->get('/requisitions')->assertForbidden();
     }

@@ -344,8 +344,10 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** uma turma com inscrições e com seleções
 - **Quando** um usuário com `visualizar inscrição` acessa `schoolclasses.enrollments`
 - **Então** a view de inscrições da turma é renderizada
-- **Quando** um usuário com `registrar frequencia` acessa `schoolclasses.electedTutors`
+- **Quando** um Docente com `registrar frequencia` e vínculo atual com a turma acessa `schoolclasses.electedTutors`
 - **Então** a view de monitores eleitos da turma é renderizada
+- **Quando** um Docente de outra turma (ou Aluno) tenta acessar
+- **Então** recebe `403`; turma inexistente retorna `404` (`P1-C01`, `InternalEndpointsSecurityTest`)
 
 ### CEN-SCHOOLCLASS-016 — Formulário de criação popula departamentos do Replicado
 - **Dado** departamentos disponíveis no Replicado para a unidade `env('UNIDADE')`
@@ -356,16 +358,19 @@ Para todos os cenários, assumir disponíveis:
 
 ## 4. Cenários — Docentes (`Instructor`)
 
-### CEN-INSTRUCTOR-001 — Busca JSON por codpes retorna nome de docente [N/D]
-- **Dado** um `codpes` válido no Replicado com vínculo de Docente
-- **Quando** o endpoint de busca consulta `Instructor::getFromReplicadoByCodpes`
-- **Então** a resposta JSON contém o `nompes` do docente
+### CEN-INSTRUCTOR-001 — Busca JSON por codpes retorna DTO mínimo de docente
+- **Dado** um usuário com `visualizar docente`
+- **Quando** o endpoint `/instructors?codpes=` consulta um `codpes` com vínculo Docente
+- **Então** a resposta JSON é exatamente `{codpes, nompes}`
 - **E** o vínculo verificado é `tipfnc='Docente'`
+- **Dado** um usuário **sem** `visualizar docente` (ex.: Aluno/Docente)
+- **Quando** ele chama o mesmo endpoint
+- **Então** recebe `403` **antes** de qualquer consulta ao Replicado (`P1-C01`, `TEC-08`)
 
-### CEN-INSTRUCTOR-002 — Busca JSON por codpes sem vínculo docente retorna vazio [N/D]
+### CEN-INSTRUCTOR-002 — Busca JSON por codpes sem vínculo docente retorna DTO nulo
 - **Dado** um `codpes` sem vínculo Docente no Replicado
-- **Quando** o endpoint de busca é consultado
-- **Então** a resposta JSON é `""`
+- **Quando** o endpoint é consultado por usuário autorizado
+- **Então** a resposta JSON é `{codpes, nompes: null}` (sem dados brutos)
 
 ### CEN-INSTRUCTOR-003 — Index lista docentes ordenados pela quantidade de solicitações
 - **Dado** docentes com diferentes `SUM(requisitions.requested_number)` e docentes sem solicitações
@@ -696,6 +701,7 @@ Para todos os cenários, assumir disponíveis:
 - **Então** todas as solicitações das turmas do período vigente são listadas
 - **E** a listagem é ordenada por departamento
 - **E** o `Vice-Presidente` **não** acessa `selections.index` (não possui `Selecionar monitor`), embora visualize inscritos/históricos de todos os departamentos pelas telas próprias (`DEC-11`, `DEC-16`); apenas o Presidente seleciona em todos os departamentos
+- **Verificação (`P1-C01`)**: `tests/Feature/Security/PermissionMatrixTest.php` prova os escopos `global`/`departamento`; `SelectionScenarioTest::test_cen_selection_002/003/008/013` e `test_selections.py` cobrem a listagem e a eleição por papel.
 
 ### CEN-SELECTION-003 — Index do Membro Comissão lista apenas o próprio departamento
 - **Dado** solicitações nos departamentos MAC (do membro) e MAT
@@ -828,7 +834,7 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um usuário sem nenhum dos papéis `Docente`, `Secretaria` ou `Admin`
 - **Quando** ele acessa `frequencies.index`
 - **Então** o acesso é negado
-- **[Alvo Fase 2 — DEC-11]:** hoje o `index` ainda exige apenas `Docente`; a Secretaria/Admin passarão a acessar a tela de frequências com auditoria.
+- **Implementado (`P0-C13`/`P1-C01`):** o `index` exige Docente **ou** Secretaria/Admin com `registrar frequencia`; a matriz única mantém a permissão da Secretaria com escopo `global` (`PermissionMatrixTest`). No `P1-C02` a listagem do Docente passa a usar `schoolclass.instructors` (docentes atuais), não `requisition.instructor`.
 
 ### CEN-FREQUENCY-003 — Show via URL assinada válida
 - **Dado** uma frequência de um tutor numa turma e uma URL assinada válida para `frequencies.show`
@@ -1362,6 +1368,7 @@ Para todos os cenários, assumir disponíveis:
 - **Então** todos os papéis anteriores são desanexados
 - **E** apenas `Secretaria` passa a ser atribuído
 - **E** os dados do usuário são atualizados
+- **E** a mudança é registrada em `audit_logs` (`user.roles_changed`, antes/depois), dentro de transação (`P1-C01`)
 
 ### CEN-USER-004 — Validação do UserRequest
 - **Dado** o endpoint `users.update`
@@ -1411,8 +1418,8 @@ Para todos os cenários, assumir disponíveis:
 - **Então** o papel `Administrador` não é atribuído automaticamente
 - **Dado** um usuário que recebeu `Administrador` via `LOG_AS_ADMINISTRATOR` e cujo `codpes` é removido da lista
 - **Quando** ele é salvo
-- **Então** o papel `Administrador` é **revogado** (`DEC-11`)
-- **[Alvo Fase 2 — DEC-11]:** a revogação automática ainda não existe no código atual; o cenário passa a valer após a Fase 2.
+- **Então** o papel `Administrador` é **revogado** (`DEC-11`), com `user.roles_changed` em `audit_logs`
+- **Implementado (`P1-C01`):** `User::syncAdministratorRole()` concede/revoga conforme a lista; `test_cen_user_009c_log_as_administrator_revoga_quando_codpes_sai_da_lista` cobre a revogação. A edição explícita de papéis pela tela usa `withoutAutomaticRoleSync()` para não desfazer a decisão do operador.
 
 ### CEN-USER-010 — Login cria Student/Instructor correspondente [N/D]
 - **Dado** um usuário com papel `Aluno` que não possui registro em `Student`

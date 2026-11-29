@@ -2,17 +2,27 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use romanzipp\QueueMonitor\Models\Monitor;
 
 class MonitorController extends Controller
 {
     public function getImportSchoolClassesJob()
     {
-        $max_id = Monitor::where(['name'=>'App\Jobs\ProcessGetSchoolClassesFromReplicado'])->max('id');
-        $max_progress = Monitor::where(['id'=>$max_id])->max('progress');
-        return response()->json(Monitor::where(['id'=>$max_id, 
-                                                'progress'=>$max_progress])
-                                        ->first());
+        if (! Gate::allows('visualizar monitor de fila')) {
+            abort(403);
+        }
+
+        $monitor = Monitor::where('name', 'App\\Jobs\\ProcessGetSchoolClassesFromReplicado')
+            ->orderByDesc('id')
+            ->first();
+
+        return response()->json([
+            'id' => $monitor?->id,
+            'name' => $monitor?->name,
+            'progress' => $monitor?->progress,
+            'status' => $monitor?->status,
+            'failed' => (bool) ($monitor?->failed ?? false),
+        ]);
     }
 }

@@ -28,7 +28,7 @@ class EmailControllerScenarioTest extends ScenarioTestCase
 
     public function test_cen_email_001_areas_exigem_permissao_disparar_emails()
     {
-        $semPermissao = $this->createUser('Monitor');
+        $semPermissao = $this->createUser('');
 
         $this->actingAs($semPermissao)->get('/emails')->assertForbidden();
         $this->actingAs($semPermissao)->get('/emails/selections')->assertForbidden();

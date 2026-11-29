@@ -73,8 +73,8 @@ def test_cen_selection_001_index_exige_permissao(page_as):
 
 
 @pytest.mark.p0
-def test_cen_selection_002_admin_e_secretaria_listam_todas(page_as):
-    for role in ("admin", "secretaria"):
+def test_cen_selection_002_admin_secretaria_presidente_listam_todas(page_as):
+    for role in ("admin", "secretaria", "presidente"):
         page = page_as(role)
         page.goto(f"{BASE_URL}/selections")
         body = page.locator("body").inner_text()
@@ -399,3 +399,5 @@ def test_cen_selection_018_select_unenrolled_bloqueia_sem_historico(page_as, man
     )
     http.goto_response(page, response)
     expect(page.locator("body")).to_contain_text("não subiu o histórico escolar")
+
+

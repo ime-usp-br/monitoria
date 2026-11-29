@@ -11,7 +11,7 @@ class UserScenarioTest extends ScenarioTestCase
 {
     public function test_cen_user_001_index_exige_permissao_editar_usuario()
     {
-        $semPermissao = $this->createUser('Monitor');
+        $semPermissao = $this->createUser('');
 
         $this->actingAs($semPermissao)->get('/users')->assertForbidden();
     }
@@ -25,7 +25,7 @@ class UserScenarioTest extends ScenarioTestCase
         $this->vicePresidente();
         $this->createUser('Docente');
         $this->createUser('Aluno');
-        $this->createUser('Monitor');
+        $this->createUser('');
 
         $resp = $this->actingAs($admin)->get('/users');
         $resp->assertOk();
@@ -110,7 +110,7 @@ class UserScenarioTest extends ScenarioTestCase
         $admin = $this->admin();
         $docente = $this->docente(['name' => 'Fulano Docente']);
         $aluno = $this->aluno(['name' => 'Ciclano Aluno']);
-        $this->createUser('Monitor', ['name' => 'Beltrano Monitor']);
+        $this->createUser('', ['name' => 'Beltrano Monitor']);
 
         // por nome
         $resp = $this->actingAs($admin)->get('/users/search?name=Fulano&codpes=');
@@ -187,6 +187,31 @@ class UserScenarioTest extends ScenarioTestCase
         ]);
 
         $this->assertFalse($user->fresh()->hasRole('Administrador'));
+    }
+
+    public function test_cen_user_009c_log_as_administrator_revoga_quando_codpes_sai_da_lista()
+    {
+        $this->setEnv('LOG_AS_ADMINISTRATOR', '987654322');
+
+        $user = User::factory()->create([
+            'name' => 'Adm Revogavel',
+            'email' => 'adm.revogavel@ime.usp.br',
+            'codpes' => '987654322',
+        ]);
+
+        $this->assertTrue($user->fresh()->hasRole('Administrador'));
+
+        $this->setEnv('LOG_AS_ADMINISTRATOR', '');
+
+        $user->name = 'Adm Revogado';
+        $user->save();
+
+        $this->assertFalse($user->fresh()->hasRole('Administrador'));
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'user.roles_changed',
+            'entity_type' => User::class,
+            'entity_id' => $user->id,
+        ]);
     }
 
     public function test_cen_user_011_secretaria_nao_pode_atribuir_administrador()

@@ -8,7 +8,7 @@ class ReportScenarioTest extends ScenarioTestCase
 {
     public function test_cen_report_001_index_exige_permissao_gerar_relatorio()
     {
-        $semPermissao = $this->createUser('Monitor');
+        $semPermissao = $this->createUser('');
 
         $this->actingAs($semPermissao)->get('/reports')->assertForbidden();
     }
@@ -26,7 +26,7 @@ class ReportScenarioTest extends ScenarioTestCase
 
     public function test_cen_report_004_make_sem_permissao_e_negado()
     {
-        $semPermissao = $this->createUser('Monitor');
+        $semPermissao = $this->createUser('');
         $term = $this->createOpenTerm();
 
         $this->actingAs($semPermissao)

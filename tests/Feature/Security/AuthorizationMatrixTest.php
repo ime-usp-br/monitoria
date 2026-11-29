@@ -155,6 +155,29 @@ class AuthorizationMatrixTest extends ScenarioTestCase
             ->assertRedirect('/schoolclasses');
     }
 
+    public function test_docente_cannot_change_instructors_even_in_own_class(): void
+    {
+        $env = $this->seedEnvironment();
+        $otherInstructor = $this->createInstructor(['department_id' => $env['department_mac']->id]);
+
+        $payload = $this->schoolClassPayload($env['instructor']->codpes);
+        $payload['instrutores'] = [['codpes' => $otherInstructor->codpes]];
+
+        $this->actingAs($env['docente'])
+            ->put('/schoolclasses/'.$env['class']->id, $payload)
+            ->assertForbidden();
+
+        $this->assertTrue($env['class']->fresh()->instructors->contains($env['instructor']));
+        $this->assertFalse($env['class']->fresh()->instructors->contains($otherInstructor));
+
+        // Secretaria continua podendo trocar docentes.
+        $this->actingAs($env['secretaria'])
+            ->put('/schoolclasses/'.$env['class']->id, $payload)
+            ->assertRedirect('/schoolclasses');
+
+        $this->assertTrue($env['class']->fresh()->instructors->contains($otherInstructor));
+    }
+
     public function test_class_enrollments_are_not_visible_to_students_or_unrelated_teachers(): void
     {
         $env = $this->seedEnvironment();

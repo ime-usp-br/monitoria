@@ -12,7 +12,7 @@ class InstructorScenarioTest extends ScenarioTestCase
     {
         $resp = $this->actingAs($this->secretaria())->getJson('/instructors?codpes=2000');
 
-        $resp->assertOk()->assertExactJson(['Professor Do Ime']);
+        $resp->assertOk()->assertExactJson(['codpes' => '2000', 'nompes' => 'Professor Do Ime']);
     }
 
     public function test_cen_instructor_001b_busca_json_exige_autenticacao()
@@ -26,7 +26,7 @@ class InstructorScenarioTest extends ScenarioTestCase
 
         $resp = $this->actingAs($this->secretaria())->getJson('/instructors?codpes=2000');
 
-        $resp->assertOk()->assertExactJson(['']);
+        $resp->assertOk()->assertExactJson(['codpes' => '2000', 'nompes' => null]);
     }
 
     public function test_cen_instructor_003_index_lista_docentes_ordenados_pela_quantidade_de_solicitacoes()

@@ -28,7 +28,7 @@ class UpdateEnrollmentRequest extends FormRequest
             'disponibilidade_noturno' => 'sometimes|bool',
             'voluntario' => 'sometimes|bool',
             'observacoes' => 'nullable|max:65500',
-            'preferencia_horario' => 'required',
+            'preferencia_horario' => 'nullable|string|max:255',
             'scholarships' => 'sometimes|array',
             'scholarships.*' => 'required|numeric|exists:App\Models\Scholarship,id',
         ];

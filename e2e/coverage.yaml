@@ -662,7 +662,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_selections.py
-    nodeid: "tests/test_selections.py::test_cen_selection_002_admin_e_secretaria_listam_todas[chromium]"
+    nodeid: "tests/test_selections.py::test_cen_selection_002_admin_secretaria_presidente_listam_todas[chromium]"
     status: implemented
   - cen: CEN-SELECTION-003
     module: SELECTION

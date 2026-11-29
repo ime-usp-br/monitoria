@@ -199,19 +199,46 @@ class EnrollmentController extends Controller
      */
     public function update(UpdateEnrollmentRequest $request, Enrollment $enrollment)
     {
-        if(!Auth::user()){
+        $user = Auth::user();
+
+        if(!$user){
             Session::flash('alert-warning', 'Antes de se inscrever você precisa fazer login');
             return redirect('/');
-        }elseif(!Auth::user()->hasRole('Aluno')){
+        }
+
+        $isManager = $user->hasAnyRole(['Secretaria', 'Administrador'])
+            && $user->can('editar inscrição');
+
+        if(!$isManager && !$user->hasRole('Aluno')){
             abort(403);
-        }elseif(!SchoolTerm::isEnrollmentPeriod()){
+        }
+
+        if(!$isManager && !SchoolTerm::isEnrollmentPeriod()){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
-        } 
+        }
 
         $this->authorize("update", $enrollment);
 
+        // Secretaria/Admin só corrigem o caráter voluntário após a seleção;
+        // os demais campos continuam pertencendo ao aluno.
+        if($isManager && !$user->hasRole('Aluno')){
+            $enrollment->update([
+                'voluntario' => $request->has('voluntario')
+                    ? ($request->boolean('voluntario') ? 1 : 0)
+                    : (int) $enrollment->voluntario,
+            ]);
+
+            return back();
+        }
+
         $validated = $request->validated();
+
+        if(empty($validated['preferencia_horario'])){
+            throw ValidationException::withMessages([
+                'preferencia_horario' => 'Informe a preferência de horário.',
+            ]);
+        }
 
         $validated['voluntario'] = isset($validated['voluntario']) ? 1 : 0;
 

@@ -76,9 +76,9 @@
           $.ajax({
             url: baseURL + '/instructors?codpes=' + codpes,
             dataType: 'json',
-          success: function success(instructorName){
-            var nompes = instructorName;
-            if(nompes != ""){
+          success: function success(instructor){
+            var nompes = instructor && typeof instructor === 'object' ? instructor.nompes : instructor;
+            if(nompes != "" && nompes != null){
               var html = ['<div id="instrutor-new'+id+'">',
                   '<input id="instrutores[new'+id+'][codpes]" name="instrutores[new'+id+'][codpes]" type="hidden" value='+codpes+'>',
                   '<label id="label-instrutor-new'+id+'" class="font-weight-normal">'+nompes+'</label>',

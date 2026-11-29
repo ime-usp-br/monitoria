@@ -13,7 +13,7 @@ class TriggerInstructorEvaluationsRequest extends FormRequest
      */
     public function authorize()
     {
-        return true;
+        return \Illuminate\Support\Facades\Gate::allows('Disparar emails');
     }
 
     /**
@@ -25,7 +25,7 @@ class TriggerInstructorEvaluationsRequest extends FormRequest
     {
         $rules = [
             'selections_id' => 'required|array',
-            'selections_id.*' => 'required|numeric',
+            'selections_id.*' => 'required|numeric|exists:App\Models\Selection,id',
         ];
 
         return $rules;

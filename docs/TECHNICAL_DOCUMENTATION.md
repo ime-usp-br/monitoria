@@ -62,39 +62,49 @@ A autorização é implementada com **Spatie Permission** e verificada nos contr
 | `Secretaria` | Equipe da Seção de Estágio e Monitoria; amplo acesso operacional, incluindo frequências (com auditoria), seleção/desligamento, relatórios, atestados e usuários (exceto Admin, com auditoria). Tem exclusividade para alterar bolsista/voluntário após a seleção e autonomia para editar, transferir o docente responsável ou excluir solicitações (`DEC-11`, `DEC-12B`). |
 | `Docente` | Professor; cria/edita solicitações, registra frequência e avalia monitores **apenas das turmas que ministra**. Não pode alterar a lista de professores da turma nem criar turma fora do departamento. |
 | `Aluno` | Estudante; envia histórico escolar, gerencia inscrições dentro da janela, confirma/recusa seleção, preenche autoavaliação e solicita **Atestado de Monitoria**. |
-| ~~`Monitor`~~ | Papel legado sem uso, **removido pela `DEC-11`** (remoção física do seeder/policies na Fase 2). |
+| ~~`Monitor`~~ | Papel legado sem uso, **removido pela `DEC-11`**: saiu do seeder e a migration `2026_11_29_000009_remove_legacy_monitor_role` limpa `roles`/`model_has_roles`/`role_has_permissions`. Monitores são alunos com `Selection` ativa, não um papel. |
 | `Presidente de Comissão` | Visualiza inscritos, históricos, monitores, relatórios e avaliações de **todos os departamentos**; tem permissão efetiva para selecionar e preterir monitores em qualquer departamento (`DEC-11`, `DEC-16`). |
 | `Vice Presidente de Comissão` | Visualiza inscritos, históricos, monitores, relatórios e avaliações de **todos os departamentos**. |
 | `Membro Comissão` | Membro da comissão de monitoria; seleciona e pretere monitores **estritamente dentro do próprio departamento**. Pode acumular docência, com registro em auditoria. |
 
-> **[Alvo Fase 2 — DEC-11 / DEC-16]:** remover o papel `Monitor`; conceder
-> `Selecionar monitor`/`Preterir monitor` ao `Presidente de Comissão`; ampliar a
-> visão global de Presidente, Vice, Secretaria e Admin para todos os
-> departamentos; manter o `Membro Comissão` restrito ao próprio departamento.
-> A permissão de frequência passa a considerar **todos os docentes atuais da
-> turma**, e não apenas o instrutor da solicitação.
+**Implementado no `P1-C01` (`DEC-11` / `DEC-16`):** o papel `Monitor` foi
+removido; o `Presidente de Comissão` recebeu `Selecionar monitor`/`Preterir
+monitor` com escopo `global`; `Vice` mantém a visão global sem selecionar;
+`Membro Comissão` seleciona/pretere apenas no próprio departamento. A permissão
+de frequência continua com Docente (escopo `proprio`) e Secretaria (escopo
+`global`), e a lista de docentes elegíveis é a **atual** da turma.
 
-### 2.2 Permissões (definidas no `RolesAndPermissionsSeeder`)
+### 2.2 Permissões (matriz única em `config/permissions.php`)
 
-`visualizar menu de configuração`, `editar usuario`, `visualizar periodo letivo`, `criar periodo letivo`, `editar periodo letivo`, `deletar periodo letivo`, `visualizar turma`, `criar turma`, `editar turma`, `deletar turma`, `importar turmas do replicado`, `buscar turmas`, `visualizar solicitação de monitor`, `criar solicitação de monitor`, `editar solicitação de monitor`, `deletar solicitação de monitor`, `visualizar docente`, `criar docente`, `editar docente`, `deletar docente`, `visualizar inscrição`, `fazer inscrição`, `editar inscrição`, `deletar inscrição`, `baixar histórico escolar`, `Selecionar monitor`, `Preterir monitor`, `Disparar emails`, `registrar frequencia`, `gerar relatorio`, `visualizar monitores`, `visualizar todos inscritos`, `Emitir Atestado`, `Editar E-mails`, `Visualizar auto avaliações`, `Visualizar avaliações dos docentes`.
+O seeder deixou de manter listas paralelas: `config/permissions.php` declara a
+lista canônica de permissões, os papéis e o escopo (`global`, `departamento`,
+`proprio`). `App\Support\PermissionMatrix` é a fachada usada pelo seeder e pelos
+testes; `RolesAndPermissionsSeeder` apenas materializa a matriz.
+
+Lista canônica: `visualizar menu de configuração`, `editar usuario`, `visualizar periodo letivo`, `criar periodo letivo`, `editar periodo letivo`, `deletar periodo letivo`, `visualizar turma`, `criar turma`, `editar turma`, `deletar turma`, `importar turmas do replicado`, `buscar turmas`, `visualizar solicitação de monitor`, `criar solicitação de monitor`, `editar solicitação de monitor`, `deletar solicitação de monitor`, `visualizar docente`, `criar docente`, `editar docente`, `deletar docente`, `visualizar inscrição`, `fazer inscrição`, `editar inscrição`, `deletar inscrição`, `baixar histórico escolar`, `dispensar histórico escolar`, `Selecionar monitor`, `Preterir monitor`, `Disparar emails`, `registrar frequencia`, `gerar relatorio`, `visualizar monitores`, `visualizar todos inscritos`, `Emitir Atestado`, `Editar E-mails`, `Visualizar auto avaliações`, `Visualizar avaliações dos docentes`, `visualizar monitor de fila`.
 
 Veja a [Seção 15 — Matriz de Autorização](#15-matriz-de-autorização) para saber quais papéis possuem cada permissão.
 
 ### 2.3 Atribuição Automática de Papéis (Model `User`)
 
 - Em todo `User->save()`, o hook estático `booted()` executa:
-  1. Se o `codpes` do usuário está listado em `LOG_AS_ADMINISTRATOR`, ele recebe o papel `Administrador`.
-  2. `syncVinculoRoles()` é chamada: com base nos **vínculos** obtidos do Replicado (`getVinculosFromReplicadoByCodpes`), os papéis `Aluno` (vínculos ALUNOGR/ALUNOPOS/ALUNOPOSESP) e `Docente` (SERVIDOR com `tipfnc=Docente`) são atribuídos/removidos para corresponder ao vínculo atual (idempotente).
+  1. `syncAdministratorRole()`: concede **e revoga** o papel `Administrador`
+     conforme o `codpes` esteja ou não em `LOG_AS_ADMINISTRATOR`, registrando a
+     mudança em `audit_logs` (`user.roles_changed`). A edição explícita de
+     papéis pela tela de usuários usa `User::withoutAutomaticRoleSync()` para
+     não desfazer a decisão do operador.
+  2. `syncVinculoRoles()` é chamada: com base nos **vínculos** obtidos do
+     Replicado (`getVinculosFromReplicadoByCodpes`), os papéis `Aluno` (vínculos
+     ALUNOGR/ALUNOPOS/ALUNOPOSESP) e `Docente` (SERVIDOR com `tipfnc=Docente`)
+     são atribuídos/removidos para corresponder ao vínculo atual (idempotente).
 - No login, se um usuário com papel `Aluno` não possui registro correspondente em `Student` (por `codpes`), um é criado automaticamente a partir do Replicado (`MainController@index`). O mesmo vale para usuários `Docente` sem registro em `Instructor`.
-- A configuração `LOG_AS_ADMINISTRATOR` hoje **concede** o papel a quem está na lista. A revogação automática ao remover o número USP da variável ainda não existe.
+- A revogação de `Administrador` quando o `codpes` sai de
+  `LOG_AS_ADMINISTRATOR` está implementada (`P1-C01`), sempre com auditoria.
 
-> **[Alvo Fase 2 — DEC-11 / DEC-12]:** `LOG_AS_ADMINISTRATOR` deve **revogar**
-> o papel quando o `codpes` for retirado da lista. A sincronização de vínculos
-> deve tolerar queda do Replicado: erro/indisponibilidade **não remove** papéis
-> de usuários já cadastrados. O sistema deve reconhecer o vínculo mais recente
-> (pós-graduação, matrícula restabelecida e transição aluno→docente), priorizar
-> o **nome social** e manter `codpes` como chave única, atualizando o nome do
-> registro existente em vez de duplicar a pessoa.
+> **[Próximo passo — `P1-C03` / DEC-12]:** a sincronização de vínculos passará a
+> tolerar queda do Replicado (erro/indisponibilidade **não remove** papéis),
+> escolherá o vínculo mais recente, priorizará o **nome social** e tornará
+> `codpes` único em `users`/`students`/`instructors`.
 
 ---
 
@@ -416,7 +426,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 
 | Método | Acesso | Comportamento |
 |--------|--------|---------------|
-| `index` | Caminho JSON: consulta o Replicado por `nompes` de um `codpes` e verifica vínculo "Docente" → retorna o nome em JSON ou `""`. Caminho web (`visualizar docente`): lista docentes com `SUM(requisitions.requested_number)` (com solicitações, ordenados por quantidade decrescente), mesclados com docentes sem solicitações. |
+| `index` | **Gate `visualizar docente` antes de qualquer consulta.** Caminho JSON: consulta o Replicado por `codpes`, verifica vínculo "Docente" e retorna o DTO mínimo `{codpes, nompes}` (`nompes: null` quando não há vínculo); nunca retorna stack/dados brutos. Caminho web: lista docentes com `SUM(requisitions.requested_number)` (com solicitações, ordenados por quantidade decrescente), mesclados com docentes sem solicitações. |
 | `requisitions` | `visualizar docente` | Renderiza as solicitações do docente (`instructors.requisitions`). |
 | `search` | `visualizar docente` | Filtra docentes por `codpes`. |
 | `destroy` | `deletar docente` | `DeletionGuard` bloqueia docente com solicitações ou monitorias via requisição; cadastro vazio desanexa turmas, audita e exclui. |
@@ -634,7 +644,7 @@ Regras normativas (`DEC-13`, `DEC-14`):
 |--------|--------|---------------|
 | `index` | `editar usuario` | Lista usuários com papéis "especiais" (Administrador, Secretaria, Membro Comissão, Presidente/Vice) primeiro e os demais depois. |
 | `edit` | `editar usuario` | Formulário de edição com papéis. |
-| `update` | `editar usuario` | Desanexa todos os papéis, atribui os papéis validados e atualiza o usuário. |
+| `update` | `editar usuario` | Em `DB::transaction`, desanexa todos os papéis, atribui os papéis validados (`exists:roles,name`) e atualiza o usuário; audita `rolesChanged` com papéis antes/depois. Secretaria não atribui/remove `Administrador`. A sincronização automática é suspensa durante a operação para preservar a decisão do operador. |
 | `search` | `editar usuario` | Filtra por nome (like), codpes e papéis. |
 | `loginas` | `editar usuario` | Renderiza a view "logar como" (UI auxiliar de impersonação). |
 | create/store/show/destroy | — | Stubs vazios. |
@@ -662,10 +672,12 @@ Regras normativas (`DEC-13`, `DEC-14`):
 
 ### 6.19 Monitor de Filas — `MonitorController`
 
-- `getImportSchoolClassesJob` retorna o registro `Monitor` mais recente do job de turmas (max id, depois linha com max progress), usado para polling de progresso. O consultor do job de importação legada foi removido junto com `OldDB`.
-
-> **[Alvo Fase 2 — TEC-08]:** `/monitor/*` fica restrito a
-> Admin/Secretaria, com DTO mínimo (sem stack trace/dados brutos).
+- `getImportSchoolClassesJob` exige o Gate `visualizar monitor de fila`
+  (Secretaria/Admin) **antes** de consultar a tabela `queue_monitor` e retorna o
+  registro mais recente do job de turmas como DTO mínimo
+  `{id, name, progress, status, failed}` — sem `data`, `exception`, `job_id`
+  ou stack trace (`TEC-08`). Aluno/Docente recebem `403`.
+- O consultor do job de importação legada foi removido junto com `OldDB`.
 
 ### 6.20 Controllers autônomos de Departamento / Atividade / Recomendação
 Esses controllers de recurso existem, mas **todos os métodos são stubs vazios**; departamentos são criados implicitamente pelos fluxos de importação de turmas, atividades pelas solicitações e recomendações pelas solicitações.
@@ -937,16 +949,16 @@ Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em
 
 ## 15. Matriz de Autorização (normativa — `DEC-11`, `DEC-12B`, `DEC-16`, `TEC-08`)
 
-Esta matriz é a **fonte única** para menu lateral, Policies e controllers. O papel `Monitor` **deixa de existir**. `Administrador` tem todas as permissões e é o único que atribui/remove o papel de Administrador.
+Esta matriz é a **fonte única** para menu lateral, Policies e controllers, e está materializada em `config/permissions.php` (`P1-C01`). O papel `Monitor` **não existe** (seeder + migration de limpeza). `Administrador` tem todas as permissões e é o único que atribui/remove o papel de Administrador.
 
 | Permissão / ação | Secretaria | Docente | Aluno | Presidente | Vice Pres. | Membro Comissão |
 |---|---|---|---|---|---|---|
 | visualizar todos inscritos / históricos | ✔ (todos os deptos) | | | ✔ (todos os deptos) | ✔ (todos os deptos) | ✔ (somente próprio depto) |
 | visualizar menu de configuração | ✔ | ✔ | | | | |
 | editar usuario | ✔ (exceto Admin, com auditoria) | | | | | |
-| visualizar periodo letivo | ✔ | ✔ | ✔ | | | |
+| visualizar periodo letivo | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | criar/editar periodo letivo | ✔ | | | | | |
-| visualizar turma | ✔ | ✔ | ✔ | | | |
+| visualizar turma | ✔ | ✔ (próprias) | ✔ | ✔ | ✔ | ✔ (próprio depto) |
 | criar/editar turma | ✔ | ✔ (somente próprias e do próprio departamento; sem alterar docentes) | | | | |
 | importar turmas do replicado | ✔ | | | | | |
 | buscar turmas | ✔ | | | | | |
@@ -970,6 +982,7 @@ Esta matriz é a **fonte única** para menu lateral, Policies e controllers. O p
 | dispensar histórico escolar | ✔ (excepcional, com justificativa e auditoria) | | | | | |
 | alterar bolsista/voluntário pós-seleção | ✔ (exclusivo) | | | | | |
 | visualizar auditoria | ✔ | | | | | |
+| visualizar monitor de fila (`/monitor/*`) | ✔ | | | | | |
 
 Regras de acesso complementares:
 
@@ -990,11 +1003,14 @@ Views e controllers devem obedecer exatamente a esta matriz (fim das divergênci
 
 **Comparação de departamento (`P0-C09`):** toda checagem de escopo usa `App\Services\DepartmentScope` ou o `department_id` inteiro (`sameDepartment`/`sameDepartmentId`/`instructorDepartment`). É proibido comparar models de `Department` com `==`, que depende de atributos internos e já produziu autorização indevida em `SelectionController`.
 
-> **[Alvo Fase 2 — DEC-11 / DEC-12B / DEC-16 / TEC-08]:** aplicar a matriz no
-> seeder, nas Policies e nos controllers; remover `Monitor`; conceder seleção ao
-> Presidente; ampliar a visão global; liberar frequência a todos os docentes da
-> turma; restringir edição de modelos ao Admin; implementar o DTO mínimo e os
-> Gates de `/monitor/*` e `/instructors`.
+**Implementado no `P1-C01`:** a matriz é aplicada pelo seeder
+(`config/permissions.php`), o papel `Monitor` foi removido, o Presidente passou
+a selecionar/preterir globalmente, a visão global de Vice/Secretaria/Presidente
+foi ampliada, a edição de modelos permanece restrita ao Admin, e os endpoints
+`/monitor/*` e `/instructors` JSON têm Gate antes de consultar o Replicado, com
+DTO mínimo. A autonomia da Secretaria sobre solicitações (`DEC-12B`) entra no
+`P1-C02`; a liberação de frequência a **todos os docentes atuais** da turma é
+concluída no `P1-C02`/`P1-C04`.
 
 ---
 
