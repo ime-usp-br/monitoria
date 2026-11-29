@@ -1,6 +1,14 @@
 <?php
 
+use App\Support\DeploymentProfile;
 use Illuminate\Support\Str;
+
+// Perfil de implantação (DOS-006 / DTC-003): em servidor único o driver `file`
+// é aceito e documentado; a partir de duas réplicas a sessão DEVE usar
+// armazenamento compartilhado (Redis), pois arquivos locais não são visíveis
+// entre réplicas. `SESSION_DRIVER` continua tendo precedência explícita.
+$sessionReplicas = (int) env('REPLICA_COUNT', 1);
+$sessionDriver = env('SESSION_DRIVER');
 
 return [
 
@@ -18,7 +26,10 @@ return [
     |
     */
 
-    'driver' => env('SESSION_DRIVER', 'file'),
+    'driver' => DeploymentProfile::resolve(
+        is_string($sessionDriver) ? $sessionDriver : null,
+        DeploymentProfile::sessionDriver($sessionReplicas)
+    ),
 
     /*
     |--------------------------------------------------------------------------

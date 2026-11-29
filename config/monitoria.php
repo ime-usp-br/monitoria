@@ -83,6 +83,23 @@ return [
 
     /*
     |----------------------------------------------------------------------
+    | Bulkhead por rota (DOS-006 / DTC-003)
+    |----------------------------------------------------------------------
+    |
+    | Teto de requisições por minuto aplicado individualmente a cada rota
+    | (a chave inclui o nome da rota). Impede que uma rota lenta consuma
+    | todos os workers e derrube as demais. Em testes/E2E os tetos são
+    | elevados para não interferir na suíte.
+    |
+    */
+    'bulkhead' => [
+        'authenticated_per_minute' => (int) env('BULKHEAD_AUTHENTICATED_PER_MINUTE', 60),
+        'public_evaluation_per_minute' => (int) env('BULKHEAD_PUBLIC_EVALUATION_PER_MINUTE', 10),
+        'public_frequency_per_minute' => (int) env('BULKHEAD_PUBLIC_FREQUENCY_PER_MINUTE', 20),
+    ],
+
+    /*
+    |----------------------------------------------------------------------
     | Formulários (DEC-22)
     |----------------------------------------------------------------------
     |

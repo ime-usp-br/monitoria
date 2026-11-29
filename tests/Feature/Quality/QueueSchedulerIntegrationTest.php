@@ -123,6 +123,27 @@ class QueueSchedulerIntegrationTest extends ScenarioTestCase
         $this->assertDatabaseCount('failed_jobs', 0);
     }
 
+    public function test_readiness_falha_quando_fila_indisponivel_e_up_continua_liveness(): void
+    {
+        $original = config('queue.default');
+
+        config(['queue.default' => 'driver-inexistente']);
+
+        try {
+            $this->get('/up')->assertOk();
+
+            $this->get('/ready')
+                ->assertStatus(503)
+                ->assertJsonPath('ready', false)
+                ->assertJsonPath('checks.1.name', 'fila')
+                ->assertJsonPath('checks.1.ok', false);
+
+            $this->artisan('monitoria:health --readiness')->assertExitCode(1);
+        } finally {
+            config(['queue.default' => $original]);
+        }
+    }
+
     public function test_schedule_run_executa_fechamento_e_heartbeat_reais(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 8, 15, 12, 0));

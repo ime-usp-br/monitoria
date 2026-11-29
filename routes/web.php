@@ -22,6 +22,7 @@ use App\Http\Controllers\MailTemplateController;
 use App\Http\Controllers\MailOutboxController;
 use App\Http\Controllers\SelfEvaluationController;
 use App\Http\Controllers\InstructorEvaluationController;
+use App\Http\Controllers\HealthController;
 
 /*
 |--------------------------------------------------------------------------
@@ -37,6 +38,9 @@ use App\Http\Controllers\InstructorEvaluationController;
 // Público
 Route::get('/', [MainController::class, 'index'])->name('home');
 Route::view('/privacidade', 'privacy')->name('privacy');
+
+// Readiness (banco e fila). `/up` continua sendo apenas liveness do framework.
+Route::get('/ready', HealthController::class)->name('health.ready');
 Route::post('/csp-report', CspReportController::class)->name('csp.report')->middleware('throttle:30,1');
 Route::get('/schoolterms/{schoolterm}/edital', [SchoolTermController::class, 'publicNotice'])->name('schoolterms.publicNotice');
 Route::get('/reports/external', [ReportController::class, 'external'])->name('reports.external')->middleware('throttle:20,1');

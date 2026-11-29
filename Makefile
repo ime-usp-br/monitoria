@@ -21,7 +21,7 @@ help:
 	@echo "  make test         Executa a suíte isolada (docker-compose.test.yml)"
 	@echo "  make logs         Acompanha logs dos serviços"
 	@echo "  make ps           Status dos serviços"
-	@echo "  make health       Valida /up através do nginx"
+	@echo "  make health       Valida liveness (/up) e readiness (/ready) via nginx"
 	@echo "  make config       Valida docker compose config (usa .env.example)"
 	@echo "  make config-test  Valida docker-compose.test.yml"
 	@echo "  make prod-check   Verifica o contrato de deploy"

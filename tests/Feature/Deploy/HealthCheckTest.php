@@ -104,4 +104,74 @@ class HealthCheckTest extends TestCase
             ->expectsOutputToContain('heartbeat ausente')
             ->assertExitCode(1);
     }
+
+    public function test_readiness_verifica_apenas_banco_e_fila(): void
+    {
+        $checks = app(HealthCheckService::class)->readiness();
+
+        $this->assertSame(['banco de dados', 'fila'], array_column($checks, 'name'));
+        $this->assertTrue(app(HealthCheckService::class)->isReady());
+
+        $this->artisan('monitoria:health --readiness')
+            ->expectsOutputToContain('banco de dados')
+            ->expectsOutputToContain('fila')
+            ->doesntExpectOutputToContain('scheduler')
+            ->assertExitCode(0);
+    }
+
+    public function test_up_nao_e_prova_de_prontidao_quando_fila_indisponivel(): void
+    {
+        $this->get('/up')->assertOk();
+
+        $original = config('queue.default');
+        config(['queue.default' => 'driver-inexistente']);
+
+        try {
+            $this->get('/ready')
+                ->assertStatus(503)
+                ->assertJson([
+                    'ready' => false,
+                    'checks' => [
+                        ['name' => 'banco de dados', 'ok' => true],
+                        ['name' => 'fila', 'ok' => false],
+                    ],
+                ]);
+
+            $this->artisan('monitoria:health --readiness')->assertExitCode(1);
+        } finally {
+            config(['queue.default' => $original]);
+        }
+    }
+
+    public function test_readiness_falha_quando_banco_indisponivel(): void
+    {
+        $original = config('database.default');
+
+        config([
+            'database.connections.readiness_broken' => [
+                'driver' => 'mysql',
+                'host' => '127.0.0.1',
+                'port' => '1',
+                'database' => 'inexistente',
+                'username' => 'inexistente',
+                'password' => 'inexistente',
+                'charset' => 'utf8mb4',
+                'collation' => 'utf8mb4_unicode_ci',
+                'prefix' => '',
+                'options' => [\PDO::ATTR_TIMEOUT => 1],
+            ],
+            'database.default' => 'readiness_broken',
+        ]);
+        DB::purge('readiness_broken');
+
+        try {
+            $check = app(HealthCheckService::class)->checkDatabase();
+
+            $this->assertFalse($check['ok']);
+            $this->artisan('monitoria:health --readiness')->assertExitCode(1);
+        } finally {
+            config(['database.default' => $original]);
+            DB::purge('readiness_broken');
+        }
+    }
 }

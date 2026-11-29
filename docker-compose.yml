@@ -27,6 +27,13 @@ x-app-environment: &app-environment
   TZ: ${TZ:-America/Sao_Paulo}
 
   WEB_PORT: ${WEB_PORT:-8080}
+  # Perfil de estado compartilhado (DOS-006 / DTC-003):
+  # REPLICA_COUNT=1 -> single-server documentado (sessão/cache/arquivos locais)
+  # REPLICA_COUNT>=2 -> sessão/cache/locks em Redis e arquivos em S3/NFS.
+  REPLICA_COUNT: ${REPLICA_COUNT:-1}
+  BULKHEAD_AUTHENTICATED_PER_MINUTE: ${BULKHEAD_AUTHENTICATED_PER_MINUTE:-60}
+  BULKHEAD_PUBLIC_EVALUATION_PER_MINUTE: ${BULKHEAD_PUBLIC_EVALUATION_PER_MINUTE:-10}
+  BULKHEAD_PUBLIC_FREQUENCY_PER_MINUTE: ${BULKHEAD_PUBLIC_FREQUENCY_PER_MINUTE:-20}
   LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
   LOG_DEPRECATIONS_CHANNEL: ${LOG_DEPRECATIONS_CHANNEL:-null}
   LOG_LEVEL: ${LOG_LEVEL:-debug}
@@ -45,18 +52,33 @@ x-app-environment: &app-environment
   DATABASE_URL: ${DATABASE_URL:-}
   DB_WAIT_TIMEOUT: ${DB_WAIT_TIMEOUT:-120}
   DEPLOY_READY_TIMEOUT: ${DEPLOY_READY_TIMEOUT:-180}
+  DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-5}
   MYSQL_ATTR_SSL_CA: ${MYSQL_ATTR_SSL_CA:-}
 
-  CACHE_DRIVER: ${CACHE_DRIVER:-file}
-  SESSION_DRIVER: ${SESSION_DRIVER:-file}
+  # Vazio usa o perfil automático de REPLICA_COUNT. Sobrescreva apenas para
+  # forçar um driver específico (ex.: FILESYSTEM_DRIVER=shared em NFS).
+  CACHE_DRIVER: ${CACHE_DRIVER:-}
+  SESSION_DRIVER: ${SESSION_DRIVER:-}
   SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
   SESSION_ENCRYPT: ${SESSION_ENCRYPT:-true}
   QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
-  FILESYSTEM_DRIVER: ${FILESYSTEM_DRIVER:-local}
+  FILESYSTEM_DRIVER: ${FILESYSTEM_DRIVER:-}
+  SHARED_STORAGE_PATH: ${SHARED_STORAGE_PATH:-}
   REDIS_URL: ${REDIS_URL:-}
   REDIS_HOST: ${REDIS_HOST:-}
   REDIS_PORT: ${REDIS_PORT:-6379}
   REDIS_PASSWORD: ${REDIS_PASSWORD:-null}
+  # Cliente Redis do perfil escalado: `predis` (PHP puro, instalado via
+  # Composer) ou `phpredis` quando a extensão PECL estiver disponível.
+  REDIS_CLIENT: ${REDIS_CLIENT:-predis}
+
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
+  AWS_BUCKET: ${AWS_BUCKET:-}
+  AWS_URL: ${AWS_URL:-}
+  AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+  AWS_USE_PATH_STYLE_ENDPOINT: ${AWS_USE_PATH_STYLE_ENDPOINT:-false}
 
   RUN_MIGRATIONS: ${RUN_MIGRATIONS:-false}
   RUN_SEEDERS: ${RUN_SEEDERS:-false}
@@ -131,6 +153,13 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
+    # Readiness real (banco + fila). `/up` é apenas liveness e não é usado aqui.
+    healthcheck:
+      test: ["CMD-SHELL", "php artisan monitoria:health --readiness"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     logging:
       driver: json-file
       options:
@@ -201,6 +230,9 @@ services:
     environment:
       WEB_PORT: ${WEB_PORT:-8080}
       TZ: ${TZ:-America/Sao_Paulo}
+      # Usado pelo healthcheck.sh para enviar o Host permitido pelo TrustHosts.
+      APP_URL: ${APP_URL:?APP_URL é obrigatório}
+      HEALTHCHECK_HOST: ${HEALTHCHECK_HOST:-}
     volumes:
       - app-storage:/var/www/storage:ro
     expose:
@@ -212,7 +244,7 @@ services:
           - "${APP_PROJECT:-monitoria}-${DEPLOY_ENV:?DEPLOY_ENV é obrigatório}-web"
     depends_on:
       app:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "sh /usr/local/bin/healthcheck.sh"]
       interval: 15s

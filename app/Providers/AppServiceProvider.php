@@ -57,6 +57,14 @@ class AppServiceProvider extends ServiceProvider
         putenv('REPLICADO_PATHLOG=' . $replicadoLog);
     }
 
+    private function bulkheadKey(Request $request): string
+    {
+        $actor = $request->user()?->id ?: $request->ip();
+        $route = $request->route()?->getName() ?: $request->path();
+
+        return $actor.'|'.$route;
+    }
+
     protected function isAbsolutePath(string $path): bool
     {
         return $path[0] === '/' || preg_match('/^[A-Za-z]:[\\\\\/]/', $path) === 1;
@@ -79,22 +87,33 @@ class AppServiceProvider extends ServiceProvider
             'external_report_token' => (string) config('services.external_report.token'),
         ]);
 
+        // Bulkhead por rota (DOS-006 / DTC-003): cada rota possui seu próprio
+        // balde, limitado por usuário/IP. Uma rota lenta não consome o teto
+        // das demais nem esgota todos os workers PHP-FPM.
         RateLimiter::for('authenticated', function (Request $request) {
-            $maxAttempts = app()->environment('testing') || config('monitoria.e2e.disable_rate_limit') ? 1000 : 60;
+            $limit = app()->environment('testing') || config('monitoria.e2e.disable_rate_limit')
+                ? 1000
+                : (int) config('monitoria.bulkhead.authenticated_per_minute', 60);
 
-            return Limit::perMinute($maxAttempts)->by($request->user()?->id ?: $request->ip());
+            return Limit::perMinute($limit)->by($this->bulkheadKey($request));
         });
 
         RateLimiter::for('public-evaluation', function (Request $request) {
             $selection = $request->input('selectionID', $request->input('selection_id', ''));
 
-            $maxAttempts = config('monitoria.e2e.disable_rate_limit') ? 1000 : 10;
+            $limit = config('monitoria.e2e.disable_rate_limit')
+                ? 1000
+                : (int) config('monitoria.bulkhead.public_evaluation_per_minute', 10);
 
-            return Limit::perMinute($maxAttempts)->by($request->ip().'|'.$selection);
+            return Limit::perMinute($limit)->by($this->bulkheadKey($request).'|'.$selection);
         });
 
         RateLimiter::for('public-frequency', function (Request $request) {
-            return Limit::perMinute(20)->by($request->ip());
+            $limit = config('monitoria.e2e.disable_rate_limit')
+                ? 1000
+                : (int) config('monitoria.bulkhead.public_frequency_per_minute', 20);
+
+            return Limit::perMinute($limit)->by($this->bulkheadKey($request));
         });
 
         SchoolTerm::observe(ReportCacheObserver::class);

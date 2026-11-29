@@ -44,14 +44,25 @@ três ambientes; as diferenças ficam apenas nas variáveis configuradas no
 Portainer. Não há `.env` no servidor, banco ou Redis dentro da stack, portas
 publicadas ou bind mount de código.
 
-A operação é oficialmente em **servidor único** (`DEC-10`). A stack inclui um
-serviço `web` (nginx), um serviço `app` (php-fpm), um `worker` de fila e um
-serviço **`scheduler` dedicado** (`DEC-07`, `P0-C15`) que executa
+A operação é oficialmente em **servidor único** (`DEC-10`, `RRS-010`). A stack
+inclui um serviço `web` (nginx), um serviço `app` (php-fpm), um `worker` de fila
+e um serviço **`scheduler` dedicado** (`DEC-07`, `P0-C15`) que executa
 `php artisan schedule:work` com `withoutOverlapping`, `onOneServer` e trava
 `Cache::lock`. O `SchoolTermClosureService` faz **catch-up idempotente**: um
 semestre vencido enquanto o serviço esteve fora é encerrado no próximo ciclo,
 convertendo monitorias `Ativo` em `Concluído` e registrando a auditoria. O
 healthcheck do scheduler usa o heartbeat `storage/framework/scheduler.last-run`.
+
+**Perfil de estado compartilhado (`DOS-006`, `DTC-003`):** `REPLICA_COUNT=1`
+mantém o perfil single-server documentado (sessão/cache/arquivos locais); o
+teto é o número de workers do PHP-FPM e o plano de continuidade é o backup
+diário + restore trimestral (`RGN-014`). Com `REPLICA_COUNT>=2`, sessão, cache
+e locks passam automaticamente para Redis e os arquivos para S3 (ou NFS via
+`FILESYSTEM_DRIVER=shared` e `SHARED_STORAGE_PATH`) — nunca use arquivo local
+com duas réplicas. O cliente Redis (`predis/predis`) e o adaptador S3
+(`league/flysystem-aws-s3-v3`) já estão em `require`, então o perfil escalado é
+executável sem extensão PECL. `DB_CONNECT_TIMEOUT` limita a abertura de conexão
+e o `config/monitoria.php` define o bulkhead por rota (teto por usuário/IP e rota).
 
 - Contrato operacional: [`docs/deploy/README.md`](docs/deploy/README.md)
 - Variáveis (copiável para o Portainer): [`.env.example`](.env.example)
@@ -64,7 +75,7 @@ Comandos locais:
 cp .env.example .env      # opcional, apenas para uso local
 make config               # valida o compose com .env.example
 make up                   # sobe app + worker + scheduler + web
-make health               # valida /up através do nginx
+make health               # valida liveness (/up) e readiness (/ready) via nginx
 make scheduler-status     # status/logs do serviço scheduler
 make test                 # suíte PHPUnit com banco efêmero isolado
 make backup-db            # backup do banco externo do ambiente atual
@@ -211,12 +222,15 @@ Instale os pacotes LaTeX para gerar os relatórios
 ### Saúde operacional
 
     php artisan monitoria:health
+    php artisan monitoria:health --readiness
     php artisan monitoria:health --deep
     php artisan monitoria:health --scheduler-only
 
 Valida banco, fila, armazenamento, heartbeat do scheduler e `failed_jobs` recentes.
-`--deep` é mantido por compatibilidade (o modo padrão já é completo);
-`--scheduler-only` é usado pelo healthcheck do serviço `scheduler`.
+`--readiness` valida apenas banco e fila (prontidão; usado pelo healthcheck do
+serviço `app`). `--deep` é mantido por compatibilidade (o modo padrão já é
+completo); `--scheduler-only` é usado pelo healthcheck do serviço `scheduler`.
+O endpoint `/up` é apenas liveness; a prontidão HTTP fica em `/ready`.
 
     php artisan monitoria:alerts --dry-run
 

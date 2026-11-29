@@ -35,6 +35,33 @@ class HealthCheckService
     }
 
     /**
+     * Prontidão (readiness): apenas dependências que impedem atender tráfego.
+     *
+     * `/up` é liveness e não prova prontidão; esta é a verificação usada pelo
+     * healthcheck do container `app` e pelo endpoint `/ready`.
+     *
+     * @return array<int, array{name: string, ok: bool, message: string}>
+     */
+    public function readiness(): array
+    {
+        return [
+            $this->checkDatabase(),
+            $this->checkQueue(),
+        ];
+    }
+
+    public function isReady(): bool
+    {
+        foreach ($this->readiness() as $check) {
+            if (! $check['ok']) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * @return array{name: string, ok: bool, message: string}
      */
     public function checkDatabase(): array

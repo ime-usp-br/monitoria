@@ -1,6 +1,13 @@
 <?php
 
+use App\Support\DeploymentProfile;
 use Illuminate\Support\Str;
+
+// Perfil de implantação (DOS-006 / DTC-003): o cache abriga também os locks
+// distribuídos. Com duas ou mais réplicas o driver precisa ser compartilhado
+// (Redis); `CACHE_DRIVER` continua tendo precedência explícita.
+$cacheReplicas = (int) env('REPLICA_COUNT', 1);
+$cacheDriver = env('CACHE_DRIVER');
 
 return [
 
@@ -15,7 +22,10 @@ return [
     |
     */
 
-    'default' => env('CACHE_DRIVER', 'file'),
+    'default' => DeploymentProfile::resolve(
+        is_string($cacheDriver) ? $cacheDriver : null,
+        DeploymentProfile::cacheDriver($cacheReplicas)
+    ),
 
     /*
     |--------------------------------------------------------------------------
@@ -75,6 +85,8 @@ return [
 
         'redis' => [
             'driver' => 'redis',
+            // Sessão/cache em `cache`; locks (`Cache::lock`, `onOneServer`)
+            // em `default`, sempre no mesmo Redis compartilhado.
             'connection' => 'cache',
             'lock_connection' => 'default',
         ],

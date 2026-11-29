@@ -206,8 +206,13 @@ else
 fi
 
 # Resíduos de serviços inexistentes (DEC-17/DEC-25).
+#
+# Exceção: o perfil REPLICA_COUNT>=2 usa S3 como disco compartilhado (DTC-003),
+# então as variáveis do adaptador S3 são legítimas na allowlist do Compose e no
+# .env.example. Qualquer outra AWS_* e todo Pusher/Memcached seguem residuais.
 residual_env='^(AWS_|PUSHER_|MIX_PUSHER_|MEMCACHED_HOST)'
-if grep -qE "$residual_env" .env.example; then
+s3_env='^[[:space:]]*(AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_DEFAULT_REGION|AWS_BUCKET|AWS_URL|AWS_ENDPOINT|AWS_USE_PATH_STYLE_ENDPOINT)[[:space:]]*[=:]'
+if grep -E "$residual_env" .env.example | grep -vqE "$s3_env"; then
     fail ".env.example ainda contém variáveis residuais AWS_/PUSHER_/MEMCACHED_*"
 else
     pass ".env.example sem variáveis residuais AWS_/PUSHER_/MEMCACHED_*"
@@ -215,7 +220,13 @@ fi
 
 for compose in docker-compose.yml docker-compose.e2e.yml docker-compose.test.yml; do
     [[ -f "$compose" ]] || continue
-    if grep -qE '(AWS_|PUSHER_|MIX_PUSHER_|MEMCACHED_HOST)' "$compose"; then
+    if [[ "$compose" == "docker-compose.yml" ]]; then
+        residual="$(grep -E '(AWS_|PUSHER_|MIX_PUSHER_|MEMCACHED_HOST)' "$compose" | grep -vE "$s3_env" || true)"
+    else
+        residual="$(grep -E '(AWS_|PUSHER_|MIX_PUSHER_|MEMCACHED_HOST)' "$compose" || true)"
+    fi
+
+    if [[ -n "$residual" ]]; then
         fail "$compose ainda contém variáveis residuais AWS_/PUSHER_/MEMCACHED_*"
     else
         pass "$compose sem variáveis residuais AWS_/PUSHER_/MEMCACHED_*"

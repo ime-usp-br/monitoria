@@ -41,7 +41,7 @@ Princípios:
 - Uma única stack de aplicação (`docker-compose.yml`) para os três ambientes.
 - Dev, homologação e produção diferem apenas em valores de variáveis.
 - Nenhum segredo no repositório; nenhuma porta publicada pela aplicação.
-- Logs em stdout/stderr; healthcheck em `/up`; `restart: unless-stopped`.
+- Logs em stdout/stderr; healthcheck de liveness em `/up` e readiness em `/ready`; `restart: unless-stopped`.
 - Pool PHP-FPM versionado em `docker/php/www.conf` (copiado pelo `Dockerfile`):
   `pm=dynamic`, `pm.max_children=20`, `pm.start_servers=4`,
   `pm.min_spare_servers=2`, `pm.max_spare_servers=8`, `pm.max_requests=500`,
@@ -133,13 +133,18 @@ responsabilidade da infraestrutura de cada ambiente.
 | `LOG_CHANNEL` | sim | `stderr` para logs em stdout/stderr; `daily` para gravação em disco com rotação. |
 | `LOG_LEVEL` | não | `debug` em dev; `info`/`warning` em homolog/prod. |
 | `LOG_DAILY_DAYS` | não | Dias de retenção do canal `daily`/`alerts` (padrão `60`; faixa recomendada 30–90). |
-| `CACHE_DRIVER` | não | `file` (padrão do projeto). |
-| `SESSION_DRIVER` | não | `file`. |
+| `REPLICA_COUNT` | não | `1` = single-server documentado; `>=2` força sessão/cache/locks em Redis e arquivos em S3/NFS. |
+| `CACHE_DRIVER` | não | Vazio usa o perfil de `REPLICA_COUNT` (`file` ou `redis`). |
+| `SESSION_DRIVER` | não | Vazio usa o perfil de `REPLICA_COUNT` (`file` ou `redis`). |
 | `SESSION_ENCRYPT` | não | `true`. Cookie seguro é automático com `APP_ENV=production`. |
 | `QUEUE_CONNECTION` | não | `database`; o worker usa a mesma conexão. |
 | `QUEUE_RETRY_AFTER` | não | `3900`; deve ser **estritamente maior** que o `--timeout=3600` do worker. |
-| `FILESYSTEM_DRIVER` | não | `local`; mídia em `storage/app`. |
-| `REDIS_URL` / `REDIS_HOST` / `REDIS_PORT` | não | Só se houver Redis externo. A stack não sobe Redis. |
+| `FILESYSTEM_DRIVER` | não | Vazio usa o perfil (`local` ou `s3`); use `shared` para NFS em `SHARED_STORAGE_PATH`. |
+| `REDIS_URL` / `REDIS_HOST` / `REDIS_PORT` | não | Externo à stack; obrigatório com `REPLICA_COUNT>=2`. A stack não sobe Redis. |
+| `REDIS_CLIENT` | não | `predis` (PHP puro, já incluído em `require`) ou `phpredis` quando a extensão PECL estiver carregada. |
+| `AWS_*` | não | Credenciais/região/bucket do disco S3 quando `REPLICA_COUNT>=2` (ou `FILESYSTEM_DRIVER=s3`). |
+| `DB_CONNECT_TIMEOUT` | não | Segundos para abrir conexão com o banco (padrão `5`); readiness falha sem banco. |
+| `BULKHEAD_AUTHENTICATED_PER_MINUTE` / `BULKHEAD_PUBLIC_EVALUATION_PER_MINUTE` / `BULKHEAD_PUBLIC_FREQUENCY_PER_MINUTE` | não | Bulkhead por rota, por usuário/IP (padrões `60`, `10`, `20`). |
 | `MAIL_*` | não | SMTP por ambiente. Em desenvolvimento/teste use Mailpit (`MAIL_HOST=mailpit`, `MAIL_PORT=1025`) ou mailer `array`/`log`; não existe `MAIL_DEV_TEST` nem redirecionamento global de e-mail. |
 | `SENHAUNICA_KEY` / `SENHAUNICA_SECRET` | sim para login USP | Segredos do cadastro da aplicação. |
 | `SENHAUNICA_CALLBACK_ID` | sim para login USP | |
@@ -161,6 +166,7 @@ responsabilidade da infraestrutura de cada ambiente.
 | `TECH_ALERT_EMAIL` | não | Destino dos alertas automáticos (500, `failed_jobs`, scheduler inativo). Vazio = apenas log `alerts`. Não é segredo. |
 | `TECH_ALERT_DEDUPE_MINUTES` / `TECH_ALERT_FAILED_JOBS_WINDOW` | não | Deduplicação (15 min) e janela de falhas (1440 min). |
 | `HEALTH_SCHEDULER_MAX_AGE` | não | Heartbeat tolerado pelo `monitoria:health` (padrão `300`s). |
+| `HEALTH_QUEUE_MAX_AGE` / `HEALTH_FAILED_JOBS_WINDOW` | não | Idade máxima do job mais antigo (padrão `3600`s) e janela de `failed_jobs` (padrão `1440` min). |
 | `ALERTS_SCHEDULER_MAX_AGE` | não | Limite do alerta de agendador inativo (padrão `93600`s = 26h). |
 | `BACKUP_DIR` | não | `storage/backups` no container. |
 | `BACKUP_RETENTION_DAYS` | não | `14`. |
@@ -212,7 +218,7 @@ grava heartbeat a cada minuto. Reprocesse falhas definitivas com
    (`db-dev.<dominio>`, `db-homolog.<dominio>` ou `db.<dominio>`).
 6. Confirmar que o domínio do banco resolve dentro do container (seção 7).
 7. Configurar o Proxy Host no NPM (seção 5).
-8. Fazer deploy e aguardar o healthcheck `/up`.
+8. Fazer deploy e aguardar o healthcheck de readiness (`/ready`).
 9. Validar `RUN_MIGRATIONS=false` em produção; migrações são passo explícito (seção 7).
 10. Rodar smoke test e registrar stack, domínio, branch, imagem e tag.
 
@@ -317,23 +323,39 @@ make health
 docker compose exec -T web sh /usr/local/bin/healthcheck.sh
 ```
 
-O endpoint real é `/up` (Laravel). O healthcheck do compose consulta
-`http://127.0.0.1:${WEB_PORT}/up` dentro do nginx; isso valida nginx + php-fpm +
-aplicação. A verificação interna é feita por:
+`/up` é **apenas liveness** (nginx + php-fpm + bootstrap) e não prova
+prontidão. A prontidão real fica em `/ready`, que devolve 200 somente com banco
+e fila respondendo, e 503 caso qualquer dependência esteja indisponível. O
+healthcheck do compose consulta os dois endpoints dentro do nginx
+(`http://127.0.0.1:${WEB_PORT}/up` e `/ready`) enviando o `Host` permitido pelo
+`TrustHosts` (derivado de `APP_URL`, ou `HEALTHCHECK_HOST`). O serviço `app`
+usa `php artisan monitoria:health --readiness` e o `web` só sobe com `app`
+saudável. A verificação interna completa é feita por:
 
 ```sh
 docker compose exec -T app php artisan monitoria:health
+docker compose exec -T app php artisan monitoria:health --readiness
 docker compose exec -T scheduler php artisan monitoria:health --scheduler-only
 ```
 
 `monitoria:health` valida banco, fila, storage, heartbeat e `failed_jobs` (o `--deep` continua aceito por compatibilidade).
-O `scripts/healthcheck.sh` aceita `--deep` para chamar o comando no container
-que tenha PHP, mantendo o `/up` leve para o nginx (`DEC-20`, `P0-C16`).
+O `scripts/healthcheck.sh` aceita `--liveness`, `--readiness` e `--deep`
+(exige PHP/artisan); o modo padrão valida liveness e readiness (`DEC-20`,
+`P0-C16`, `DTC-003`).
+
+**Perfil de estado compartilhado e timeouts (`DOS-006`, `DTC-003`):**
+`REPLICA_COUNT=1` é o perfil single-server documentado; o teto é a capacidade
+do host (workers FPM) e o plano de continuidade é o backup/restore de
+`RGN-014`. Com `REPLICA_COUNT>=2`, sessão/cache/locks passam a Redis e arquivos
+a S3 (ou NFS com `FILESYSTEM_DRIVER=shared`); `DB_CONNECT_TIMEOUT` limita a
+abertura da conexão e o bulkhead por rota é configurado por
+`BULKHEAD_*_PER_MINUTE` em `config/monitoria.php`.
 
 Smoke test mínimo após deploy:
 
 ```sh
 curl -fsS https://<dominio-publico>/up
+curl -fsS https://<dominio-publico>/ready
 curl -fsSI https://<dominio-publico>/ | head
 docker compose exec -T app php artisan queue:failed
 docker compose exec -T app php artisan monitoria:alerts --dry-run
@@ -445,7 +467,7 @@ temporária. Plano de cutover (somente após autorização da infra):
 2. Validar migrations e smoke test em homologação com a branch alvo.
 3. Publicar a imagem/tag da branch alvo e criar a stack `monitoria-prod` no
    Portainer com as variáveis de produção.
-4. Validar DNS do banco, healthcheck e `/up` na nova stack.
+4. Validar DNS do banco, healthcheck de readiness (`/ready`) e liveness (`/up`) na nova stack.
 5. Alterar o Proxy Host do NPM para `monitoria-prod-web:8080`.
 6. Rodar smoke test completo (login USP, filas, e-mail, relatórios).
 7. Rollback: reapontar o NPM para a stack antiga; se necessário, restaurar o
@@ -477,7 +499,7 @@ Não trate a produção temporária como produção canônica.
 1. `docker compose exec -T app getent hosts "$DB_HOST"` e `make db-check`.
 2. Conferir firewall, DNS e disponibilidade do MariaDB com a infraestrutura.
 3. Se o banco voltou, reiniciar `app`, `worker` e `scheduler` (quando existir);
-   validar `/up` e o agendamento.
+   validar `/ready`, `/up` e o agendamento.
 4. Se houver corrupção/perda, acionar restore do backup mais recente e validar
    a aplicação antes de reabrir.
 
@@ -549,7 +571,7 @@ Não trate a produção temporária como produção canônica.
 - Banco, usuário, permissões e backup central na infraestrutura.
 - Monitoramento leve e alertas automáticos (`DEC-20`): erros 500, `failed_jobs` e
   ausência de execução do agendador, via Sentry/GlitchTip (`send_default_pii =
-  false`) ou e-mail técnico; `/up` como probe; logs com rotação de 30 a 90 dias,
+  false`) ou e-mail técnico; `/up` como liveness e `/ready` como readiness; logs com rotação de 30 a 90 dias,
   identificador de correlação por requisição e sem dados pessoais sensíveis.
 - Autorização e execução do cutover de produção.
 
