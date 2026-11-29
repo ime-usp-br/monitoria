@@ -26,6 +26,7 @@ class StoreSelectionRequest extends FormRequest
         $rules = [
             'enrollment_id' => 'required|numeric',
             'requisition_id' => 'nullable|numeric|exists:App\Models\Requisition,id',
+            'motivo_excecao' => 'nullable|string|max:1000',
         ];
 
         return $rules;

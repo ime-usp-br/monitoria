@@ -106,4 +106,37 @@ class AuditLogScenarioTest extends ScenarioTestCase
         $this->assertFalse(Gate::forUser($this->createUser('Docente'))->allows('visualizar auditoria'));
         $this->assertFalse(Gate::forUser($this->createUser('Aluno'))->allows('visualizar auditoria'));
     }
+
+    public function test_ctn_005_excecao_auditada_registra_ator_papel_motivo_periodo_e_resultado(): void
+    {
+        $secretaria = $this->secretaria();
+        $selection = $this->createSelection();
+        $term = $this->createClosedTerm();
+
+        $log = app(AuditLogger::class)->selectionExceptionUsed(
+            $selection,
+            $term,
+            'Recomposição autorizada pela Secretaria',
+            $secretaria
+        );
+
+        $this->assertDatabaseHas('audit_logs', [
+            'id' => $log->id,
+            'actor_id' => $secretaria->id,
+            'actor_codpes' => (string) $secretaria->codpes,
+            'action' => AuditLogger::SELECTION_EXCEPTION_USED,
+            'entity_type' => \App\Models\Selection::class,
+            'entity_id' => $selection->id,
+        ]);
+
+        $log->refresh();
+
+        $this->assertSame('Recomposição autorizada pela Secretaria', $log->after['reason']);
+        $this->assertSame('accepted', $log->after['result']);
+        $this->assertSame((int) $term->id, (int) $log->after['school_term_id']);
+        $this->assertSame($term->period, $log->after['period']);
+        $this->assertSame((int) $term->year, (int) $log->after['year']);
+        $this->assertSame('Secretaria', $log->after['role']);
+        $this->assertContains('Secretaria', $log->after['roles']);
+    }
 }

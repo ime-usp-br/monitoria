@@ -22,6 +22,7 @@ class AuditLogger
     public const SELECTION_PRETERIDED = 'selection.preterided';
     public const SELECTION_DISMISSED = 'selection.dismissed';
     public const SELECTION_CONCLUDED = 'selection.concluded';
+    public const SELECTION_EXCEPTION_USED = 'selection.exception_used';
     public const FREQUENCY_CHANGED = 'frequency.changed';
     public const CERTIFICATE_REQUESTED = 'certificate.requested';
     public const SCHOOL_TERM_CREATED = 'school_term.created';
@@ -65,6 +66,39 @@ class AuditLogger
     public function selectionCreated(Selection $selection, ?User $actor = null): AuditLog
     {
         return $this->record(self::SELECTION_CREATED, Selection::class, $selection->getKey(), null, $this->selectionSnapshot($selection), $actor);
+    }
+
+    /**
+     * Exceção auditada da Secretaria/Administrador para eleição em período
+     * encerrado (RGN-003 / CTN-005). Registra ator, papel, motivo, período e
+     * resultado da exceção.
+     */
+    public function selectionExceptionUsed(
+        Selection $selection,
+        SchoolTerm $schoolTerm,
+        string $reason,
+        ?User $actor = null,
+        string $result = 'accepted'
+    ): AuditLog {
+        $roles = $actor?->getRoleNames()->values()->all() ?? [];
+
+        return $this->record(
+            self::SELECTION_EXCEPTION_USED,
+            Selection::class,
+            $selection->getKey(),
+            null,
+            [
+                'reason' => $reason,
+                'role' => $roles[0] ?? null,
+                'roles' => $roles,
+                'school_term_id' => $schoolTerm->getKey(),
+                'year' => $schoolTerm->year,
+                'period' => $schoolTerm->period,
+                'status' => $schoolTerm->status,
+                'result' => $result,
+            ],
+            $actor
+        );
     }
 
     public function selectionConfirmed(Selection $selection, ?User $actor = null): AuditLog

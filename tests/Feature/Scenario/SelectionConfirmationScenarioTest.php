@@ -3,6 +3,7 @@
 namespace Tests\Feature\Scenario;
 
 use App\Mail\NotifyStudentAboutSelectionConfirmation;
+use App\Enums\SchoolTermStatus;
 use App\Models\Frequency;
 use App\Models\MailTemplate;
 use App\Models\Requisition;
@@ -136,8 +137,7 @@ class SelectionConfirmationScenarioTest extends ScenarioTestCase
     }
 
     public function test_turma_com_duas_solicitacoes_grava_requisition_correta(): void
-    {
-        $env = $this->seedEnvironment();
+    {        $env = $this->seedEnvironment();
 
         $instructorA = $this->createInstructor(['department_id' => $env['department_mac']->id]);
         $instructorB = $this->createInstructor(['department_id' => $env['department_mac']->id]);
@@ -174,5 +174,29 @@ class SelectionConfirmationScenarioTest extends ScenarioTestCase
 
         $selection2 = $this->elect($env, $enrollment2->id, ['requisition_id' => $first->id]);
         $this->assertSame($first->id, $selection2->requisition_id);
+    }
+
+    public function test_ctn_004_confirmacao_e_recusa_sao_recusadas_em_periodo_encerrado(): void
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->elect($env, $env['enrollment']->id);
+
+        $env['term']->update(['status' => SchoolTermStatus::Encerrado->value]);
+
+        $this->actingAs($env['aluno'])
+            ->post('/selections/'.$selection->id.'/confirm')
+            ->assertRedirect();
+
+        $this->assertSessionHasWarningContaining('Encerrado');
+        $this->assertSame('Aguardando Confirmação', $selection->fresh()->sitatl);
+        $this->assertNull($selection->fresh()->confirmed_at);
+
+        $this->actingAs($env['aluno'])
+            ->post('/selections/'.$selection->id.'/decline')
+            ->assertRedirect();
+
+        $this->assertSessionHasWarningContaining('Encerrado');
+        $this->assertSame('Aguardando Confirmação', $selection->fresh()->sitatl);
+        $this->assertNull($selection->fresh()->declined_at);
     }
 }

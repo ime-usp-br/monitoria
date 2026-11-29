@@ -13,6 +13,7 @@ use App\Models\SchoolTerm;
 use App\Models\Selection;
 use App\Models\SelfEvaluation;
 use App\Models\Student;
+use App\Services\AuditLogger;
 
 class SelectionScenarioTest extends ScenarioTestCase
 {
@@ -434,5 +435,114 @@ class SelectionScenarioTest extends ScenarioTestCase
 
         $this->assertSessionHasWarningContaining('histórico');
         $this->assertSame(0, Selection::count());
+    }
+
+    public function test_ctn_004_eleicao_em_periodo_encerrado_e_recusada_com_indicacao_do_periodo()
+    {
+        $env = $this->seedEnvironment();
+        $env['term']->update(['status' => SchoolTermStatus::Encerrado->value]);
+
+        $this->actingAs($env['membro'])->from('/selections')
+            ->post('/selections', ['enrollment_id' => $env['enrollment']->id])
+            ->assertRedirect();
+
+        $this->assertSessionHasWarningContaining('Encerrado');
+        $this->assertSessionHasWarningContaining($env['term']->period);
+        $this->assertSame(0, Selection::count());
+    }
+
+    public function test_ctn_004_excecao_em_periodo_encerrado_negada_a_presidente_e_membro()
+    {
+        $env = $this->seedEnvironment();
+        $env['term']->update(['status' => SchoolTermStatus::Encerrado->value]);
+
+        foreach ([$env['presidente'], $env['membro']] as $usuario) {
+            $this->actingAs($usuario)->from('/selections')
+                ->post('/selections', [
+                    'enrollment_id' => $env['enrollment']->id,
+                    'motivo_excecao' => 'Recomposição solicitada pelo docente',
+                ])
+                ->assertRedirect();
+
+            $this->assertSessionHasWarningContaining('Secretaria');
+        }
+
+        $this->assertSame(0, Selection::count());
+        $this->assertDatabaseMissing('audit_logs', ['action' => AuditLogger::SELECTION_EXCEPTION_USED]);
+    }
+
+    public function test_ctn_005_excecao_da_secretaria_em_periodo_encerrado_e_permitida_e_auditada()
+    {
+        $env = $this->seedEnvironment();
+        $env['term']->update(['status' => SchoolTermStatus::Encerrado->value]);
+
+        $motivo = 'Recomposição após falha operacional registrada pela Secretaria.';
+
+        $this->actingAs($env['secretaria'])->from('/selections')
+            ->post('/selections', [
+                'enrollment_id' => $env['enrollment']->id,
+                'motivo_excecao' => $motivo,
+            ])
+            ->assertRedirect();
+
+        $selection = Selection::where('enrollment_id', $env['enrollment']->id)->firstOrFail();
+        $this->assertSame('Aguardando Confirmação', $selection->sitatl);
+
+        $log = \App\Models\AuditLog::where('action', AuditLogger::SELECTION_EXCEPTION_USED)->firstOrFail();
+
+        $this->assertSame($env['secretaria']->id, $log->actor_id);
+        $this->assertSame($motivo, $log->after['reason']);
+        $this->assertSame((int) $env['term']->id, (int) $log->after['school_term_id']);
+        $this->assertSame($env['term']->period, $log->after['period']);
+        $this->assertSame('accepted', $log->after['result']);
+        $this->assertContains('Secretaria', $log->after['roles']);
+    }
+
+    public function test_tela_de_inscricoes_exibe_campo_de_motivo_da_excecao_em_periodo_encerrado()
+    {
+        $env = $this->seedEnvironment();
+        $env['term']->update(['status' => SchoolTermStatus::Encerrado->value]);
+
+        $resp = $this->actingAs($env['secretaria'])
+            ->get('/selections/'.$env['class']->id.'/enrollments');
+
+        $resp->assertOk();
+        $resp->assertSee('name="motivo_excecao"', false);
+    }
+
+    public function test_excecao_da_secretaria_sem_motivo_e_recusada()
+    {
+        $env = $this->seedEnvironment();
+        $env['term']->update(['status' => SchoolTermStatus::Encerrado->value]);
+
+        $this->actingAs($env['secretaria'])->from('/selections')
+            ->post('/selections', ['enrollment_id' => $env['enrollment']->id])
+            ->assertRedirect();
+
+        $this->assertSessionHasWarningContaining('motivo');
+        $this->assertSame(0, Selection::count());
+    }
+
+    public function test_eleicao_reaproveita_registro_recusado_da_mesma_turma_e_periodo()
+    {
+        $env = $this->seedEnvironment();
+
+        $recusado = $this->createSelection([
+            'enrollment_id' => $env['enrollment']->id,
+            'sitatl' => \App\Enums\SelectionStatus::Recusado->value,
+        ]);
+
+        $this->actingAs($env['secretaria'])->from('/selections')
+            ->post('/selections', ['enrollment_id' => $env['enrollment']->id])
+            ->assertRedirect();
+
+        $registros = Selection::where('student_id', $env['student']->id)
+            ->where('school_class_id', $env['class']->id)
+            ->where('school_term_id', $env['term']->id)
+            ->get();
+
+        $this->assertCount(1, $registros);
+        $this->assertSame($recusado->id, $registros->first()->id);
+        $this->assertSame('Aguardando Confirmação', $registros->first()->sitatl);
     }
 }

@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\SchoolTermStatus;
 use App\Enums\SelectionStatus;
 use App\Mail\NotifyStudentAboutSelectionConfirmation;
 use App\Models\Frequency;
 use App\Models\MailTemplate;
+use App\Models\SchoolClass;
+use App\Models\SchoolTerm;
 use App\Models\Selection;
 use App\Models\Student;
 use App\Models\User;
@@ -23,6 +26,7 @@ class SelectionConfirmationService
     {
         $this->authorize($selection, $actor);
         $this->assertPending($selection);
+        $this->assertTermOpen($selection);
 
         return DB::transaction(function () use ($selection, $actor) {
             $selection->sitatl = SelectionStatus::Ativo->value;
@@ -41,6 +45,7 @@ class SelectionConfirmationService
     {
         $this->authorize($selection, $actor);
         $this->assertPending($selection);
+        $this->assertTermOpen($selection);
 
         return DB::transaction(function () use ($selection, $actor) {
             $selection->sitatl = SelectionStatus::Recusado->value;
@@ -116,6 +121,28 @@ class SelectionConfirmationService
         if ($selection->status_enum !== SelectionStatus::AguardandoConfirmacao) {
             throw ValidationException::withMessages([
                 'selection' => 'Esta monitoria encontra-se com status '.$selection->sitatl.'.',
+            ]);
+        }
+    }
+
+    /**
+     * Confirmação e recusa só atuam no período aberto da seleção (RGN-003).
+     */
+    private function assertTermOpen(Selection $selection): void
+    {
+        $term = $selection->school_term_id ? SchoolTerm::find($selection->school_term_id) : null;
+        $term ??= SchoolClass::find($selection->school_class_id)?->schoolterm()->first();
+
+        if (! $term) {
+            throw ValidationException::withMessages([
+                'selection' => 'Não foi possível identificar o período letivo desta monitoria.',
+            ]);
+        }
+
+        if ($term->status_enum === SchoolTermStatus::Encerrado) {
+            throw ValidationException::withMessages([
+                'selection' => 'Confirmação e recusa não são permitidas: o período '
+                    .$term->period.' de '.$term->year.' encontra-se Encerrado.',
             ]);
         }
     }

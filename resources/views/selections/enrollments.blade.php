@@ -4,6 +4,11 @@
 
 @section('content')
 @parent
+@php
+    $termoDaTurma = $turma->schoolterm;
+    $periodoEncerrado = $termoDaTurma?->status_enum === \App\Enums\SchoolTermStatus::Encerrado;
+    $podeUsarExcecao = $periodoEncerrado && Auth::user()->hasRole(['Secretaria', 'Administrador']);
+@endphp
 <div id="layout_conteudo">
     <div class="justify-content-center">
         <div class="col-md-12">
@@ -189,6 +194,11 @@
                                         <form method="POST" action="{{ route('selections.store') }}">
                                             <input name="enrollment_id" value="{{$inscricao->id}}" type="hidden">
                                             @csrf
+                                            @if($podeUsarExcecao)
+                                                <input class="form-control form-control-sm mb-1" type="text" name="motivo_excecao"
+                                                    required maxlength="1000" placeholder="Motivo da exceção (obrigatório)"
+                                                    aria-label="Motivo da exceção para eleição em período encerrado">
+                                            @endif
                                             <button class='btn btn-outline-dark btn-sm'>Eleger Monitor Novamente</button>
                                         </form>
                                     @else
@@ -202,6 +212,11 @@
                                     <form method="POST" action="{{ route('selections.store') }}">
                                         <input name="enrollment_id" value="{{$inscricao->id}}" type="hidden">
                                         @csrf
+                                        @if($podeUsarExcecao)
+                                            <input class="form-control form-control-sm mb-1" type="text" name="motivo_excecao"
+                                                required maxlength="1000" placeholder="Motivo da exceção (obrigatório)"
+                                                aria-label="Motivo da exceção para eleição em período encerrado">
+                                        @endif
                                         <button class='btn btn-outline-dark btn-sm'>Eleger Monitor</button>
                                     </form>
                                 @endif

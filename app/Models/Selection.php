@@ -57,6 +57,25 @@ class Selection extends Model
         });
     }
 
+    /**
+     * Chave lógica da eleição: (student_id, school_class_id, school_term_id).
+     * Deve ser consultada sob lock para serializar submissões concorrentes.
+     */
+    public static function findByElectionKey(
+        int $studentId,
+        int $schoolClassId,
+        int $schoolTermId,
+        bool $lockForUpdate = false
+    ): ?self {
+        return static::query()
+            ->where('student_id', $studentId)
+            ->where('school_class_id', $schoolClassId)
+            ->where('school_term_id', $schoolTermId)
+            ->orderByDesc('id')
+            ->when($lockForUpdate, static fn ($query) => $query->lockForUpdate())
+            ->first();
+    }
+
     public function getStatusEnumAttribute(): ?SelectionStatus
     {
         return SelectionStatus::fromLegacy($this->attributes['sitatl'] ?? null);

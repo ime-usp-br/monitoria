@@ -16,6 +16,7 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\Frequency;
 use App\Models\Course;
+use App\Enums\SchoolTermStatus;
 use App\Enums\SelectionStatus;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
@@ -92,34 +93,40 @@ class SelectionController extends Controller
         $inscricao = Enrollment::with(['student', 'schoolclass.department', 'schoolclass.schoolterm'])
             ->findOrFail($validated['enrollment_id']);
 
-        $schoolterm = app(SchoolTermLocator::class)->forStage('selecao');
-
-        if(!$schoolterm){
-            Session::flash('alert-warning', 'Não foi encontrado um periodo letivo com status em aberto.');
-            return back();
-        }
-
         $this->authorizeDepartment($inscricao->schoolclass);
 
-        if($inscricao->student->selections()
-                              ->whereHas('schoolclass', function ($query) use ($schoolterm) { return $query->whereBelongsTo($schoolterm); })
-                              ->whereIn('sitatl', SelectionStatus::activeValues())
-                              ->where('school_class_id', '!=', $inscricao->schoolclass->id)->exists()){
-            Session::flash('alert-warning', 'Aluno já foi eleito monitor de outra turma.');
-            return back();
+        // O período da eleição é o da turma da inscrição; o resolvedor canônico
+        // define qual período está vigente para a etapa de seleção.
+        $term = $inscricao->schoolclass->schoolterm
+            ?? app(SchoolTermLocator::class)->forPeriodoId($inscricao->schoolclass->school_term_id);
+
+        $openTerm = app(SchoolTermLocator::class)->forStage('selecao');
+
+        $motivoExcecao = trim((string) ($validated['motivo_excecao'] ?? ''));
+        $podeUsarExcecao = Auth::user()->hasRole(['Secretaria', 'Administrador']);
+        $periodoEncerrado = $term?->status_enum === SchoolTermStatus::Encerrado;
+
+        $pertenceAoPeriodoVigente = $term !== null
+            && $openTerm !== null
+            && ! $periodoEncerrado
+            && (int) $term->getKey() === (int) $openTerm->getKey();
+
+        $excecaoAplicada = false;
+
+        if (! $pertenceAoPeriodoVigente) {
+            // A exceção exige explicitamente o papel, independentemente de o
+            // usuário deter o gate "Selecionar monitor" (Presidente/Membro
+            // também o detêm e não podem usar a exceção).
+            if ($periodoEncerrado && $podeUsarExcecao && $motivoExcecao !== '') {
+                $excecaoAplicada = true;
+            } else {
+                Session::flash('alert-warning', $this->electionBlockedMessage($term, $periodoEncerrado, $podeUsarExcecao));
+                return back();
+            }
         }
 
-        // Re-seleção destrutiva é proibida: se já existe monitoria vigente nesta
-        // turma, bloqueia sem apagar seleção/frequências/avaliações (DEC-03).
-        if($inscricao->student->selections()
-                              ->where('school_class_id', $inscricao->school_class_id)
-                              ->whereIn('sitatl', SelectionStatus::activeValues())
-                              ->exists()){
-            Session::flash('alert-warning', 'Aluno já possui monitoria vigente nesta turma. Use Desligar ou aguarde a confirmação.');
-            return back();
-        }
-
-        $course = Course::getCourseFromReplicado($inscricao->student, $inscricao->schoolclass->schoolterm);
+        // I/O externo (Replicado) antes da transação de escrita.
+        $course = Course::getCourseFromReplicado($inscricao->student, $term);
 
         $requisition = app(RequisitionResolver::class)->forSelection(
             $inscricao->schoolclass,
@@ -127,25 +134,105 @@ class SelectionController extends Controller
             $validated['requisition_id'] ?? null
         );
 
-        // 3. Escrever somente dentro de transação (sem limpeza destrutiva)
-        DB::transaction(function () use ($inscricao, $validated, $course, $requisition) {
-            $validated['student_id'] = $inscricao->student_id;
-            $validated['school_class_id'] = $inscricao->school_class_id;
-            $validated['school_term_id'] = $inscricao->schoolclass->school_term_id;
-            $validated['requisition_id'] = $requisition->id;
-            $validated['codpescad'] = Auth::user()->codpes;
-            $validated['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
-            $validated['selecionado_sem_inscricao'] = 0;
+        try {
+            // 3. Escrever somente dentro de transação. A linha da inscrição e do
+            // aluno são bloqueadas antes das checagens exists() e da eleição,
+            // serializando submissões concorrentes para o mesmo aluno.
+            DB::transaction(function () use ($inscricao, $course, $requisition, $term, $excecaoAplicada, $motivoExcecao) {
+                Enrollment::whereKey($inscricao->getKey())->lockForUpdate()->firstOrFail();
+                Student::whereKey($inscricao->student_id)->lockForUpdate()->firstOrFail();
 
-            if($course){
-                Course::updateOrCreate(["student_id"=>$validated['student_id'],"schoolterm_id"=>$inscricao->schoolclass->schoolterm->id],$course);
-            }
+                $studentId = (int) $inscricao->student_id;
+                $classId = (int) $inscricao->school_class_id;
+                $termId = (int) $inscricao->schoolclass->school_term_id;
 
-            $selecao = Selection::firstOrCreate($validated);
-            app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
-        });
+                if(Selection::query()
+                              ->where('student_id', $studentId)
+                              ->where('school_term_id', $termId)
+                              ->whereIn('sitatl', SelectionStatus::activeValues())
+                              ->where('school_class_id', '!=', $classId)->exists()){
+                    throw ValidationException::withMessages([
+                        'selection' => 'Aluno já foi eleito monitor de outra turma.',
+                    ]);
+                }
+
+                // Re-seleção destrutiva é proibida: se já existe monitoria vigente nesta
+                // turma, bloqueia sem apagar seleção/frequências/avaliações (DEC-03).
+                if(Selection::query()
+                              ->where('student_id', $studentId)
+                              ->where('school_class_id', $classId)
+                              ->whereIn('sitatl', SelectionStatus::activeValues())
+                              ->exists()){
+                    throw ValidationException::withMessages([
+                        'selection' => 'Aluno já possui monitoria vigente nesta turma. Use Desligar ou aguarde a confirmação.',
+                    ]);
+                }
+
+                $attributes = [
+                    'student_id' => $studentId,
+                    'school_class_id' => $classId,
+                    'school_term_id' => $termId,
+                    'enrollment_id' => $inscricao->getKey(),
+                    'requisition_id' => $requisition->id,
+                    'selecionado_sem_inscricao' => 0,
+                    'motivo_sem_inscricao' => null,
+                    'codpescad' => Auth::user()->codpes,
+                    'sitatl' => SelectionStatus::AguardandoConfirmacao->value,
+                    'confirm_sent_at' => null,
+                    'confirmed_at' => null,
+                    'declined_at' => null,
+                ];
+
+                // Chave lógica (student_id, school_class_id, school_term_id):
+                // reaproveita a linha existente sem duplicar. Registros históricos
+                // finais (Desligado/Concluído) permanecem intactos para a
+                // reposição prevista na RGN-004.
+                $selecao = Selection::findByElectionKey($studentId, $classId, $termId, true);
+
+                if ($selecao && ! in_array($selecao->status_enum, [SelectionStatus::Desligado, SelectionStatus::Concluido], true)) {
+                    $selecao->fill($attributes);
+                    $selecao->save();
+                } else {
+                    $selecao = Selection::create($attributes);
+                }
+
+                if($course){
+                    Course::updateOrCreate(["student_id"=>$studentId,"schoolterm_id"=>$termId],$course);
+                }
+
+                if ($excecaoAplicada && $term) {
+                    app(AuditLogger::class)->selectionExceptionUsed($selecao, $term, $motivoExcecao, Auth::user());
+                }
+
+                app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
+            });
+        } catch (ValidationException $e) {
+            Session::flash('alert-warning', collect($e->errors())->flatten()->first());
+            return back();
+        }
 
         return back();
+    }
+
+    private function electionBlockedMessage(?SchoolTerm $term, bool $periodoEncerrado, bool $podeUsarExcecao): string
+    {
+        if (! $term) {
+            return 'Eleição não permitida: não foi possível identificar o período letivo da turma.';
+        }
+
+        $periodo = $term->period.' de '.$term->year;
+
+        if ($periodoEncerrado) {
+            if (! $podeUsarExcecao) {
+                return "Eleição não permitida: o período {$periodo} encontra-se Encerrado. "
+                    .'A exceção é restrita à Secretaria ou Administrador.';
+            }
+
+            return "Eleição não permitida: o período {$periodo} encontra-se Encerrado. "
+                .'Informe o motivo da exceção.';
+        }
+
+        return "Eleição não permitida: o período {$periodo} não é o período vigente para seleção.";
     }
 
     /**
