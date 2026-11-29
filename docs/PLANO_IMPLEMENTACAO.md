@@ -156,6 +156,17 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 4. Nunca usar `Schema::dropColumn` em colunas legadas funcionais (`schoolterm_id`, `/schoolRecords`) — `DEC-25`.
 5. Toda migration deve ter `down()` reversível ou comentário explícito de irreversibilidade, como já ocorre em `2026_11_23_000000_revoke_mail_template_edit_from_secretaria.php`.
 
+### 3.4 Documentação acoplada ao commit (regra obrigatória)
+
+Nenhum commit deste plano pode deixar a documentação para o `P2-C03`. Cada um dos 30 commits (`P0-C01` a `P2-C03`) contém o subitem **`Documentação a atualizar neste commit:`**, que lista os arquivos e seções (`README.md`, `docs/TECHNICAL_DOCUMENTATION.md`, `docs/SCENARIO_TESTS_DOCUMENTATION.md`, `docs/E2E_TESTS_DOCUMENTATION.md`, `docs/deploy/README.md`, `docs/SEGURANCA_DEPLOY.md`, `docs/SEGREDOS_ROTACAO.md`, `docs/PLANO_SEGURANCA_E_UPGRADE.md` e `e2e/coverage.yaml`) alterados **no mesmo commit do código**:
+
+1. A nota de alvo de Fase 2 (linha iniciada por `> **[Alvo` e contendo `Fase 2 — DEC-XX / TEC-XX]:**`) correspondente é convertida em descrição do comportamento implementado no mesmo commit que o implementa, e o marcador é removido do arquivo.
+2. `e2e/coverage.yaml` e os totais de `docs/E2E_TESTS_DOCUMENTATION.md` são atualizados sempre que o commit cria, altera ou remove cenário/rota/tela coberta; quando o commit não afeta E2E, o subitem declara isso explicitamente.
+3. `docs/SCENARIO_TESTS_DOCUMENTATION.md` reflete o comportamento e o nome do teste alterado no mesmo commit, sem esperar a consolidação final.
+4. O `P2-C03` é apenas **verificação final** (varredura de resíduos e `DocsConsistencyTest`), não uma rodada de atualização documental acumulada.
+5. A ausência do subitem ou de qualquer arquivo listado reprova o commit no gate de aceite (§8.2).
+6. Este próprio plano descreve o marcador por partes (`` `[Alvo` + espaço + `Fase 2` ``) para não conter o literal que o `DocsConsistencyTest` proíbe; não reintroduza a forma literal em nenhum `.md`.
+
 ---
 
 # 4. PRIORIDADE P0 — Bloqueantes
@@ -184,6 +195,15 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `tests/Feature/Security/TrustedProxyAndRateLimitTest.php` se o default de `config('monitoria.trusted_proxies')` mudar.
 - Novo `tests/Feature/Security/ConfigurationHygieneTest.php`: (a) nenhum `env(` em `app/`, `routes/`, `resources/views/` (grep programático); (b) `Mail::alwaysTo` não existe; (c) boot em `production` com `APP_DEBUG=true` lança exceção; (d) `MAIL_DEV_TEST` ausente de `.env.example`.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Security/ConfigurationHygieneTest.php tests/Feature/Security/TrustedProxyAndRateLimitTest.php`
+
+**Documentação a atualizar neste commit:**
+- `README.md` — seção "Deploy (dev, homologação e produção)" e trechos de configuração/`.env`: remover `MAIL_DEV_TEST`, documentar Mailpit e as validações de boot.
+- `docs/TECHNICAL_DOCUMENTATION.md` §5 e §10: converter a nota de higiene de configuração (`TEC-09`) em descrição do comportamento implementado (`config()` apenas, validação no `boot()`).
+- `docs/deploy/README.md` §3.3 e §7: atualizar variáveis de ambiente, remover `MAIL_DEV_TEST` e registrar as falhas de boot em produção.
+- `docs/SEGURANCA_DEPLOY.md` — "Variáveis mínimas de produção": documentar `APP_DEBUG=false`, `APP_KEY`, `CERTIFICATE_SECRETARIA_EMAIL` e `EXTERNAL_REPORT_TOKEN` obrigatórios.
+- `docs/SEGREDOS_ROTACAO.md` — "Segredos que precisam ser avaliados": remover `MAIL_DEV_TEST` e reforçar `APP_KEY`.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §7: marcar o desvio global de e-mail como corrigido.
+- `e2e/coverage.yaml`: sem novos cenários; confirmar que `MAIL_DEV_TEST` não consta das variáveis E2E.
 
 **Definition of Done:** nenhuma chamada `env()` fora de `config/`; nenhum redirecionamento global de e-mail; configurações críticas falham cedo e com mensagem clara; suíte de segurança verde.
 
@@ -215,6 +235,14 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/Security/LegacyImportRemovedTest.php`: rotas `/olddb` e `/monitor/getImportOldDBJob` retornam 404; `class_exists(ProcessImportOldDB::class)` é falso.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Security/LegacyImportRemovedTest.php tests/Feature/Scenario/JobScenarioTest.php && bash scripts/validate_e2e_coverage.sh`
 
+**Documentação a atualizar neste commit:**
+- `README.md` — "Importação do banco antigo (CSV)": converter em nota de descontinuação (`DEC-09`) e documentar o comando CLI opcional.
+- `docs/TECHNICAL_DOCUMENTATION.md` §6.17, §9.2 e §16.14: descrever a remoção de rota/controller/job e a importação apenas por CLI fora do fluxo web.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §18 e §19: substituir `CEN-OLDDB-*` e `CEN-JOB-003/004` por estado descontinuado/removido.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4: atualizar a rastreabilidade e o total de cenários.
+- `e2e/coverage.yaml`: remover `CEN-OLDDB-001..006` e `CEN-JOB-003/004`; ajustar `summary.total` ao novo total.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §7: atualizar qualquer referência à importação legada.
+
 **Definition of Done:** não existe tela, rota, controller, job, request, teste nem link de menu da importação CSV; a suíte e a matriz E2E continuam 100% rastreáveis.
 
 ---
@@ -239,12 +267,19 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 6. Criar migration de normalização **sem** alterar colunas: `UPDATE school_terms SET status='Em Andamento' WHERE status='Aberto'; UPDATE ...='Encerrado' WHERE status='Fechado'; UPDATE selections SET sitatl='Concluído' WHERE sitatl='Concluido';` com `down()` que reverte apenas os valores.
 7. Adicionar casts/accessors nos models (`SchoolTerm::statusEnum`, `Selection::statusEnum`) sem quebrar atributos legados.
 8. Substituir literais em **novos** códigos dos commits seguintes; não fazer refactor cosmético amplo neste commit.
+9. Atualizar **simultaneamente** `tests/Feature/Scenario/ScenarioTestCase.php` (helpers `createOpenTerm`/`createClosedTerm`/`createSelection` e fixtures de status) com mapeamento limpo dos valores legados: `Aberto`→`Em Andamento`, `Fechado`→`Encerrado`, `Em Preparação` como estado novo e `Concluido`→`Concluído`; o mapeamento deve aceitar os dois vocabulários durante a transição para que nenhum teste intermediário entre `P0-C03` e `P0-C11` quebre.
 
 **Testes do commit:**
 - Novo `tests/Unit/EnumsTest.php`: valores, labels, `fromLegacy`, `isVigente`, transições proibidas.
 - Novo `tests/Feature/Scenario/StatusMigrationTest.php`: `migrate` transforma `Aberto/Fechado/Concluido`; `down` reverte.
 - Atualizar fixtures de `ScenarioTestCase` para usar Enums quando criarem termos/status, sem alterar ainda as expectativas de negócio.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Unit/EnumsTest.php tests/Feature/Scenario/StatusMigrationTest.php`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §3.1, §4.2, §4.14, §11.2 e §16.1/§16.5: converter as notas de alvo de Fase 2 (`DEC-03/DEC-07B`) em descrição dos Enums e do mapeamento legado.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §1.2 e §2: registrar os status canônicos e a atualização simultânea de `ScenarioTestCase`.
+- `docs/TECHNICAL_DOCUMENTATION.md` §16: atualizar a fundação de testes para Enums.
+- `e2e/coverage.yaml`: sem novos cenários; revisar descrições que usem `Aberto`/`Fechado`/`Concluido`.
 
 **Definition of Done:** Enums são a única fonte de estados; a migration normaliza dados legados; nenhuma regra de negócio nova depende de string solta.
 
@@ -271,6 +306,14 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/Scenario/AuditLogScenarioTest.php`: criação gera linha; `update`/`delete` lançam exceção; `before/after` corretos; `actor_codpes` correto; rollback de transação não deixa log órfão.
 - Novo `tests/Unit/AuditLogTest.php`.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/AuditLogScenarioTest.php tests/Unit/AuditLogTest.php`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.23 e §5.1: converter a nota de alvo de Fase 2 (`DEC-05`) da trilha de auditoria em schema/serviço implementados.
+- `docs/TECHNICAL_DOCUMENTATION.md` §15: registrar o Gate `visualizar auditoria` (Admin/Secretaria).
+- `docs/SEGURANCA_DEPLOY.md` — "Monitoramento e resposta": documentar auditoria imutável e retenção.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §7: registrar a trilha de auditoria para ações críticas.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §23: mapear `AuditLogScenarioTest`/`AuditLogTest`.
+- `e2e/coverage.yaml`: sem novos cenários de UI; declarar que a auditoria é verificada por PHPUnit.
 
 **Definition of Done:** a tabela é somente leitura na aplicação; o serviço é a única porta de escrita; todos os fluxos seguintes usam `AuditLogger` dentro de transação.
 
@@ -307,6 +350,15 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `ScenarioTestCase` se algum `tearDown` dependia de cascade.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/ReferentialIntegrityTest.php`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.4–§4.21: converter as notas de alvo de Fase 2 (`DEC-05`) em FKs `restrict` e unique de avaliações/cursos.
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.22: documentar a exceção de cascade do catálogo de bolsas.
+- `docs/deploy/README.md` §7: incluir o diagnóstico de órfãos antes das FKs e o rollback de desenvolvimento.
+- `docs/SEGURANCA_DEPLOY.md` — "Migrações": registrar diagnóstico prévio e irreversibilidade do `down()`.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §23: mapear `ReferentialIntegrityTest`.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §9.2/§9.11: atualizar integridade referencial.
+- `e2e/coverage.yaml`: sem alteração de cenários E2E.
+
 **Definition of Done:** nenhuma FK de histórico apaga em cascata; avaliações/cursos têm vínculo formal; duplicatas são impossíveis no banco.
 
 ---
@@ -330,7 +382,7 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
    - `Requisition`: bloqueia se houver `selections` (qualquer estado) ou `recommendations`; permite excluir solicitação vazia com auditoria.
    - `Selection`: permitir apenas `Aguardando Confirmação` sem frequência/avaliação (Preterir); `Ativo`/`Concluído`/`Desligado` sempre bloqueado para delete físico.
 2. Implementar `destroy()` reais em `SchoolTermController`, `RequisitionController`, `SchoolClassController`, `StudentController`, `InstructorController`, sempre: `Gate` → `DeletionGuard` → `DB::transaction` → `AuditLogger::emptyRecordDeleted` → `delete`.
-3. Adicionar modal Blade reutilizável `resources/views/partials/deleteConfirm.blade.php` com impacto e confirmação por digitação (`EXCLUIR`).
+3. Adicionar modal Blade reutilizável `resources/views/partials/deleteConfirm.blade.php` que mostre o resumo do que será removido (entidade, nome/identificador e dependências) e confirme por **botão explícito** (“Excluir cadastro vazio”), sem exigir digitação manual da palavra `EXCLUIR`; o modal deve deixar claro que só cadastros vazios podem ser excluídos.
 4. Atualizar views de índice para exibir botão de exclusão apenas quando `DeletionGuard::canDelete` permitir; mensagem clara quando bloqueado.
 5. `SelectionController@destroy` passa a delegar ao `SelectionStatusMachine` (Preterir somente Aguardando) e ao `AuditLogger`.
 
@@ -339,8 +391,15 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `SchoolTermScenarioTest::test_cen_schoolterm_016_deletar_periodo_eh_stub_vazio` para bloqueio/efeito real.
 - Atualizar `RequisitionScenarioTest::test_cen_requisition_017_destroy_eh_stub_vazio`.
 - Atualizar `SelectionScenarioTest::test_cen_selection_012` (Preterir só Aguardando).
-- Novo `tests/Feature/Scenario/DeletionGuardScenarioTest.php` cobrindo cada entidade, cadastro vazio e histórico.
+- Novo `tests/Feature/Scenario/DeletionGuardScenarioTest.php` cobrindo cada entidade, cadastro vazio e histórico; incluir assert de que o modal `deleteConfirm.blade.php` exibe o resumo do que será removido e confirma por botão, sem campo de digitação de `EXCLUIR`.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/DeletionGuardScenarioTest.php tests/Feature/Scenario/SchoolClassScenarioTest.php tests/Feature/Scenario/SchoolTermScenarioTest.php tests/Feature/Scenario/RequisitionScenarioTest.php tests/Feature/Scenario/SelectionScenarioTest.php`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §5.1 e §6.1–§6.8: descrever `DeletionGuard`, os `destroy()` reais e o modal de confirmação por botão (sem digitar `EXCLUIR`).
+- `docs/TECHNICAL_DOCUMENTATION.md` §7.1/§7.3: refletir bloqueio por histórico e exclusão de cadastro vazio auditada.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §2, §3, §5 e §8: ajustar `CEN-SCHOOLTERM-016`, `CEN-SCHOOLCLASS-007`, `CEN-REQUISITION-017` e `CEN-SELECTION-012`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4: atualizar a rastreabilidade dos cenários alterados.
+- `e2e/coverage.yaml`: atualizar os nodeids dos cenários de exclusão.
 
 **Definition of Done:** nenhum histórico é apagado por `DELETE`; cadastros vazios só saem com confirmação explícita e log; a UI informa o motivo do bloqueio.
 
@@ -364,7 +423,7 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 4. `update()` valida transições permitidas (`Em Preparação→Em Andamento→Encerrado`; reabertura somente Admin com auditoria e justificativa) e impede dois no mesmo slot.
 5. `StoreSchoolTermRequest`/`UpdateSchoolTermRequest`: `status` passa a `in:Em Preparação,Em Andamento,Encerrado`; `public_notice` opcional no update; validação de datas coerente por estado.
 6. Views: seletor de 3 estados, aviso de estado, exibição do semestre ativo no cabeçalho, filtro por `periodoId`.
-7. Atualizar `SchoolTermSeeder`, `FictitiousMonitorSeeder`, `E2eSeed`, `ScenarioTestCase::createOpenTerm/createClosedTerm` e todos os testes que usam `Aberto/Fechado`.
+7. Atualizar `SchoolTermSeeder`, `FictitiousMonitorSeeder`, `E2eSeed`, `ScenarioTestCase::createOpenTerm/createClosedTerm` e todos os testes que usam `Aberto/Fechado`; a atualização de `tests/Feature/Scenario/ScenarioTestCase.php` entra **neste mesmo commit**, com um helper de mapeamento legado→novo (`Aberto`→`Em Andamento`, `Fechado`→`Encerrado`, `Aberto`/`Em Andamento` aceitos na leitura) e sem deixar fixtures em estado híbrido que quebrem commits intermediários.
 
 **Testes do commit:**
 - Reescrever `SchoolTermScenarioTest::test_cen_schoolterm_004` para “duplicado é rejeitado, não atualizado”.
@@ -372,6 +431,12 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/Scenario/SchoolTermStateMachineTest.php`: 1 preparação + 1 andamento simultâneos; segundo preparação bloqueado; segundo andamento bloqueado; encerrado livre; reabertura auditada.
 - Novo `tests/Feature/Security/SchoolTermOverwriteTest.php`: payload duplicado não altera o registro original.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/SchoolTermScenarioTest.php tests/Feature/Scenario/SchoolTermStateMachineTest.php tests/Feature/Security/SchoolTermOverwriteTest.php`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §3.1, §4.2, §6.1 e §7.1: converter as notas de alvo de Fase 2 (`DEC-07B`) em 3 estados, slots e proibição de sobrescrita.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §2: atualizar `CEN-SCHOOLTERM-004/009/010/011` e registrar o mapeamento de `ScenarioTestCase`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4: atualizar a rastreabilidade dos cenários de período.
+- `e2e/coverage.yaml`: atualizar os nodeids de `CEN-SCHOOLTERM-*` afetados.
 
 **Definition of Done:** `(year, period)` nunca é sobrescrito; os 3 estados existem; no máximo 1 preparação e 1 andamento; formulários/seeders/testes alinhados.
 
@@ -406,6 +471,12 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/Scenario/CalendarBoundaryTest.php`: avaliação/solicitação/inscrição abertas às 23:59:59 de `America/Sao_Paulo` e fechadas às 00:00:00 do dia seguinte.
 - Novo `tests/Feature/Scenario/SchoolClassTermScopeTest.php`: mesma `codtur` em dois semestres não colide.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/CalendarBoundaryTest.php tests/Feature/Scenario/SchoolClassTermScopeTest.php tests/Feature/Scenario/SchoolTermScenarioTest.php tests/Feature/Scenario/SchoolClassScenarioTest.php`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §3.1, §7 e §8: converter as notas de alvo de Fase 2 (`DEC-07/DEC-07B`) em janelas inclusivas até 23:59:59 e `SchoolTermLocator`.
+- `docs/TECHNICAL_DOCUMENTATION.md` §6.2: documentar o escopo de toda busca de `SchoolClass` por `school_term_id`.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §2, §3 e §8: atualizar `CEN-SCHOOLTERM-020/021/022`, `CEN-SCHOOLCLASS-013` e `CEN-SELECTION-001`.
+- `e2e/coverage.yaml`: atualizar os nodeids dos cenários de fronteira/escopo.
 
 **Definition of Done:** o último dia é inclusivo até 23:59:59; toda busca de turma é escopada ao período; nenhum fluxo novo usa o singleton; testes de fronteira verdes.
 
@@ -444,6 +515,12 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `SelectionScenarioTest::test_cen_selection_008`, `AuthorizationMatrixTest` e `RequisitionScenarioTest` para refletir a ordem.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Security/WriteOrderTest.php tests/Feature/Scenario/SelectionScenarioTest.php tests/Feature/Security/AuthorizationMatrixTest.php tests/Feature/Scenario/RequisitionScenarioTest.php`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §5.1, §6.4, §6.6, §6.8, §6.10 e §7.2–§7.4: descrever a ordem canônica autorizar→validar→transação→escrever.
+- `docs/TECHNICAL_DOCUMENTATION.md` §15: registrar a comparação por `department_id`/`DepartmentScope`.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §5, §7, §8 e §23: atualizar cenários afetados e mapear `WriteOrderTest`.
+- `e2e/coverage.yaml`: atualizar nodeids dos fluxos cuja ordem de escrita mudou.
+
 **Definition of Done:** nenhum endpoint escreve antes de autorizar/validar; operações multi-tabela são atômicas; departamentos comparados por id; testes provam ausência de efeitos colaterais em 403/erro.
 
 ---
@@ -477,6 +554,13 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/Security/StoreValidationParityTest.php`: `store` rejeita exatamente o que `create` rejeita.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/EnrollmentEligibilityTest.php tests/Feature/Security/StoreValidationParityTest.php tests/Feature/Scenario/EnrollmentScenarioTest.php tests/Feature/Scenario/RequisitionScenarioTest.php`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §6.4, §6.6, §7.6 e §14: converter a nota de alvo de Fase 2 (`TEC-03`) em paridade `create()`→`store()`.
+- `docs/TECHNICAL_DOCUMENTATION.md` §15: documentar a dispensa de histórico restrita à Secretaria com auditoria.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §5 e §7: atualizar os cenários de solicitação/inscrição.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.3: refletir os limites de disciplina/histórico nas jornadas.
+- `e2e/coverage.yaml`: atualizar nodeids de inscrição/solicitação.
+
 **Definition of Done:** não é possível burlar `create()` chamando `store()`; limite/histórico/janela/vínculo são validados no servidor; dispensa é excepcional, auditada e restrita.
 
 ---
@@ -501,13 +585,23 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 6. Novo mailable `NotifyStudentAboutSelectionConfirmation` (`ShouldQueue`, `afterCommit`), template `NotifyStudentAboutSelectionConfirmation`, view `selections/confirm.blade.php`, item em `emails/index.blade.php`.
 7. `main.blade.php`: bloco “Vagas aguardando sua confirmação” para o aluno autenticado; `selections/enrollments.blade.php` e `selections/index.blade.php` exibem o novo status.
 8. `Frequency::createFromSelection` só é chamado na confirmação/secretaria.
+9. Resolver a solicitação docente correta: `SchoolClass` hoje usa `hasOne('requisition')`, o que não representa turmas com mais de uma solicitação docente. Antes de gravar a seleção, resolver explicitamente a `requisition_id` da turma para o docente/departamento/prioridade vigentes (`DEC-04`), sem tratar o `hasOne` como “a única solicitação”; cobrir com turma de 2+ docentes no teste.
+10. Atualizar **simultaneamente** `tests/Feature/Scenario/ScenarioTestCase.php` para o novo vocabulário (`Aguardando Confirmação` ao eleger, zero frequências, `Concluído` em vez de `Concluido`), mantendo leitura compatível de `Ativo`/`Desligado` legados e sem quebrar os testes ainda não migrados de `P0-C11`/`P0-C12`.
 
 **Testes do commit:**
 - Atualizar `SelectionScenarioTest` (004/005/009/010/015): eleição cria `Aguardando Confirmação` e **zero** frequências; confirmação cria frequências.
 - Novo `tests/Feature/Scenario/SelectionConfirmationScenarioTest.php`: disparo em lote grava `confirm_sent_at`; aluno dono confirma → `Ativo`+frequências; aluno errado → 403; recusa → `Recusado` e aluno liberado; link inválido → 403; pendente não aparece em atestado/avaliação.
 - Atualizar `CertificateScenarioTest::envWithSelections()` para usar alunos/períodos distintos ou estados válidos (não criar 3 seleções do mesmo aluno/turma).
 - Atualizar `E2eSeed`/manifesto e E2E de seleção (`test_selections.py`) para o novo status e confirmação.
+- Novo caso de regressão: turma com duas solicitações docentes grava a `requisition_id` correta ao eleger/confirmar (`DEC-04`).
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/SelectionConfirmationScenarioTest.php tests/Feature/Scenario/SelectionScenarioTest.php tests/Feature/Scenario/CertificateScenarioTest.php && bash scripts/run_e2e.sh tests/test_selections.py`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.14, §6.8/§6.8.1, §7.2/§7.3 e §11.1/§11.2: converter as notas de alvo de Fase 2 (`DEC-03/DEC-04`) no ciclo de 5 estados, colunas de confirmação e serviços/rotas.
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.8 e §6.8: documentar a resolução da solicitação docente correta quando a turma tem mais de uma (`hasOne('requisition')` não é suficiente).
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §8 e §11: atualizar `CEN-SELECTION-004/005/009/010/015` e o mapeamento de `ScenarioTestCase`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11 e §12.1: incluir confirmação/recusa do aluno.
+- `e2e/coverage.yaml`: atualizar nodeids de seleção e o total, se novos cenários forem adicionados.
 
 **Definition of Done:** eleição nasce pendente e sem frequência; confirmação/recusa são atômicas, autenticadas e auditadas; aluno vê e opera a própria vaga; banco impede duas monitorias vigentes.
 
@@ -537,14 +631,22 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 5. Ajustar guards de aluno para ignorar `Recusado` (`Student`, `Enrollment`, `SelectionController`).
 6. Views: “Preterir” apenas em `Aguardando`; “Desligar” em `Ativo` (link para `tutors.revoke`); “Eleger” em `Recusado`/sem seleção; modal de confirmação; exibir status e alerta.
 7. Unique do `P0-C11` garante a regra no banco; tratar `QueryException` de unique com mensagem amigável (concorrência).
+8. Não depender de `SchoolClass::requisition` (`hasOne`) em turmas com mais de uma solicitação docente: ao preterir/desligar/reeleger, resolver e preservar a `requisition_id` correta da monitoria (docente/departamento/prioridade vigentes, `DEC-04`) e exibir o docente vinculado na tela sem assumir uma única requisição.
 
 **Testes do commit:**
 - Reescrever `SelectionScenarioTest::test_cen_selection_004` para “não apaga seleção ativa; bloqueia re-seleção”.
 - Atualizar `test_cen_selection_011/012/013` para Preterir só Aguardando e Desligar para Ativo.
 - Atualizar `TutorScenarioTest::test_cen_tutor_007` para apagar somente meses futuros não registrados (mês corrente preservado).
-- Novo `tests/Feature/Scenario/SelectionLifecycleTest.php`: Preterir Aguardando; bloquear Preterir Ativo; Desligar preserva histórico; reeleição pós-desligamento cria novo registro; unique no banco; alerta de `requested_number`; alerta de inscrições abertas; não inscrito grava flag/autor/motivo e aparece na frequência.
+- Novo `tests/Feature/Scenario/SelectionLifecycleTest.php`: Preterir Aguardando; bloquear Preterir Ativo; Desligar preserva histórico; reeleição pós-desligamento cria novo registro; unique no banco; alerta de `requested_number`; alerta de inscrições abertas; não inscrito grava flag/autor/motivo e aparece na frequência; turma com 2+ solicitações docentes mantém a `requisition_id` correta em preterição/desligamento/reeleição (`DEC-04`).
 - Atualizar E2E `test_selections.py` e `test_tutors.py`; regravar manifesto.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/SelectionLifecycleTest.php tests/Feature/Scenario/SelectionScenarioTest.php tests/Feature/Scenario/TutorScenarioTest.php && bash scripts/run_e2e.sh tests/test_selections.py tests/test_tutors.py`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §6.8.1, §7.3 e §7.7: converter as notas de alvo de Fase 2 (`DEC-03/DEC-04`) em Preterir×Desligar, reeleição não destrutiva e unicidade.
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.8/§4.14: documentar reeleição com múltiplas solicitações docentes e preservação da `requisition_id`.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §8 e §10: atualizar `CEN-SELECTION-004/011/012/013` e `CEN-TUTOR-007`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4: atualizar as jornadas de seleção/desligamento.
+- `e2e/coverage.yaml`: atualizar nodeids de `test_selections.py`/`test_tutors.py`.
 
 **Definition of Done:** não existe exclusão destrutiva de monitoria; estados definem a ação permitida; unicidade é garantida no banco; não inscrito é exceção formal e visível; alertas informativos funcionam.
 
@@ -580,6 +682,12 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/Scenario/FrequencyRetroactiveTest.php`: retroativo permitido em `Em Andamento`, bloqueado em `Encerrado`; audit log com antes/depois; PATCH repetido não alterna.
 - Atualizar E2E `test_frequencies.py` para o payload explícito e confirmação.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/FrequencyScenarioTest.php tests/Feature/Scenario/FrequencyRetroactiveTest.php && bash scripts/run_e2e.sh tests/test_frequencies.py`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.15, §6.9, §7.5 e §15: converter as notas de alvo de Fase 2 (`DEC-07/TEC-02`) em frequência com `school_term_id` e `PATCH` idempotente.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §9: atualizar `CEN-FREQUENCY-006/007/008/009/010/012`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4 e §12.3: atualizar o fluxo de frequência e links assinados.
+- `e2e/coverage.yaml`: atualizar nodeids de `test_frequencies.py`.
 
 **Definition of Done:** frequência é idempotente, vinculada ao semestre/turma corretos, editável só em `Em Andamento`/`Ativo`, retificação registrada na auditoria; Secretaria e docentes atuais funcionam.
 
@@ -618,6 +726,16 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar E2E `test_certificates.py` para “Solicitar Atestado”/protocolo.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/CertificateScenarioTest.php tests/Feature/Scenario/CertificateProtocolTest.php tests/Feature/Security/LatexInjectionTest.php && bash scripts/run_e2e.sh tests/test_certificates.py`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §6.11, §7.1, §11.1 e §12: converter as notas de alvo de Fase 2 (`DEC-02/TEC-04/TEC-05/TEC-10`) em Atestado, protocolo, `POST` e escape LaTeX.
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.23: registrar `certificate_requests` e auditoria.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §11: atualizar `CEN-CERTIFICATE-*`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §12.2: atualizar a geração/validação de PDF do atestado.
+- `docs/deploy/README.md` §3.3: documentar `CERTIFICATE_SECRETARIA_EMAIL`, coordenação e `-no-shell-escape`.
+- `docs/SEGREDOS_ROTACAO.md`: revisar o segredo de e-mail do atestado.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §7.1: marcar SEC-01/SEC-04 (LaTeX/injection) como mitigados.
+- `e2e/coverage.yaml`: atualizar nodeids de `test_certificates.py`.
+
 **Definition of Done:** só existe “Atestado de Monitoria”; elegibilidade e protocolo são reais; e-mail vazio falha explicitamente; LaTeX é escapado; coordenação é configurável; nenhum `GET` mutante.
 
 ---
@@ -641,15 +759,25 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 2. `ScheduledTasks::register`: `->withoutOverlapping(10)->onOneServer()->name(...)`; lock via cache (`Cache::lock('scheduler:close-terms', 300)`).
 3. `docker-compose.yml`: novo serviço `scheduler` (mesma imagem `runtime`, `CONTAINER_ROLE=scheduler`, sem rede `web`, volume storage, `stop_grace_period`), com `php artisan schedule:work`.
 4. `docker/entrypoint.sh`: aceitar `scheduler`; executar `wait_for_web_ready`, `php artisan schedule:work`; não migrar.
-5. `RUN_MIGRATIONS=false` como default documentado para produção; `.env.example` separar dev/homolog/prod; `README` e `docs/deploy/README.md` atualizados (a sincronização final fica no `P2-C03`).
-6. Adicionar healthcheck do scheduler via arquivo heartbeat (`storage/framework/scheduler.last-run`) e comando `monitoria:health`.
-7. `Makefile`: alvo `scheduler-logs`/`scheduler-status` se útil.
+5. `RUN_MIGRATIONS=false` como default documentado para produção; `.env.example` separar dev/homolog/prod; `README` e `docs/deploy/README.md` atualizados **neste commit** (o `P2-C03` apenas confere a consistência final).
+6. Atualizar **neste mesmo commit** `scripts/check-deploy-contract.sh` para exigir o serviço `scheduler`, `CONTAINER_ROLE=scheduler`, `RUN_MIGRATIONS=false` em produção e `stop_grace_period` coerente; validar com `bash scripts/check-deploy-contract.sh`.
+7. Adicionar healthcheck do scheduler via arquivo heartbeat (`storage/framework/scheduler.last-run`) e comando `monitoria:health`.
+8. `Makefile`: alvo `scheduler-logs`/`scheduler-status` se útil.
 
 **Testes do commit:**
 - Atualizar `KernelScenarioTest`: substituir `runCloseTermCallback()` manual por chamada real a `ScheduledTasks::closeFinishedTerms()`/`SchoolTermClosureService`.
 - Novo `tests/Feature/Scenario/SchedulerCatchUpTest.php`: termo vencido há dias é encerrado no próximo run; termo já encerrado não é reprocessado; lock impede execução duplicada; seleções `Desligado` intactas; auditoria gerada.
-- Novo `tests/Feature/Deploy/ComposeSchedulerTest.php` (ou shell): `docker compose config` contém serviço `scheduler`; entrypoint aceita role; `RUN_MIGRATIONS` default false em prod.
-- Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/KernelScenarioTest.php tests/Feature/Scenario/SchedulerCatchUpTest.php && docker compose --env-file .env.example -f docker-compose.yml config -q`
+- Novo `tests/Feature/Deploy/ComposeSchedulerTest.php` (ou shell): `docker compose config` contém serviço `scheduler`; entrypoint aceita role; `RUN_MIGRATIONS` default false em prod; `scripts/check-deploy-contract.sh` falha quando `scheduler`/`CONTAINER_ROLE=scheduler` é removido e passa com a configuração nova.
+- Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/KernelScenarioTest.php tests/Feature/Scenario/SchedulerCatchUpTest.php tests/Feature/Deploy/ComposeSchedulerTest.php && docker compose --env-file .env.example -f docker-compose.yml config -q && bash scripts/check-deploy-contract.sh`
+
+**Documentação a atualizar neste commit:**
+- `README.md` — "Deploy" e "Comandos Artisan": remover “scheduler entra na Fase 2”, documentar o serviço `scheduler`, catch-up e `RUN_MIGRATIONS=false`.
+- `docs/TECHNICAL_DOCUMENTATION.md` §8, §9 e §16.16: converter as notas de alvo de Fase 2 (`DEC-07/DEC-20`) em scheduler/catch-up reais.
+- `docs/deploy/README.md` §1, §3.3, §7 e §12: documentar `scheduler`, heartbeat, healthcheck e `RUN_MIGRATIONS=false`.
+- `docs/SEGURANCA_DEPLOY.md` — "Migrações" e "Monitoramento e resposta": atualizar política de migração e scheduler.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §9.11: atualizar os containers finais.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §4.2/§5.2: converter as notas de alvo de Fase 2 (`DEC-21`) sobre `worker`/`scheduler`.
+- `e2e/coverage.yaml`: atualizar nodeids de `CEN-KERNEL-005/006`.
 
 **Definition of Done:** semestre vencido é fechado mesmo após indisponibilidade; nenhuma execução duplicada; scheduler existe no compose/entrypoint; produção não migra no boot.
 
@@ -679,6 +807,13 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `scripts/tests/test_backup_full.sh` (se o projeto adotar shell tests) ou teste PHPUnit de composição de comando.
 - Atualizar `scripts/check-deploy-contract.sh` para exigir `BACKUP_DIR`/`BACKUP_RETENTION_DAYS` e documentação.
 - Comando: `bash scripts/tests/test_backup_full.sh && docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Deploy/BackupScriptTest.php`
+
+**Documentação a atualizar neste commit:**
+- `README.md` — "Deploy": documentar `backup-full`/`restore-full`, retenção e RTO/RPO.
+- `docs/deploy/README.md` §8 e §12: converter a nota de alvo de Fase 2 (`DEC-10`) em backup completo e teste de restauração.
+- `docs/SEGURANCA_DEPLOY.md` — "Backup e continuidade": documentar banco + `storage/app` + `.env`, checksums e cópia externa.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §9.11/§9.12: atualizar backup/restauração.
+- `e2e/coverage.yaml`: sem alteração de cenários E2E.
 
 **Definition of Done:** um único comando produz backup verificável de banco+arquivos+`.env`; restore valida checksums e abre PDF; o teste semestral é documentado; RTO/RPO explícitos.
 
@@ -726,6 +861,13 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `AuthorizationMatrixTest`, `SelectionScenarioTest::test_cen_selection_002/003/008/013`, `FrequencyScenarioTest::test_cen_frequency_002`, `SchoolClassScenarioTest`, `UserScenarioTest` (LOG_AS_ADMINISTRATOR revogação), `EmailControllerScenarioTest`/`MailTemplateScenarioTest` (validação de ids/e-mail).
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Security/PermissionMatrixTest.php tests/Feature/Security/InternalEndpointsSecurityTest.php tests/Feature/Security/AuthorizationMatrixTest.php tests/Feature/Scenario/UserScenarioTest.php tests/Feature/Scenario/SelectionScenarioTest.php tests/Feature/Scenario/FrequencyScenarioTest.php`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §2.1–§2.3, §6.19 e §15: converter as notas de alvo de Fase 2 (`DEC-11`) em matriz única de permissões e remoção do papel `Monitor`.
+- `docs/TECHNICAL_DOCUMENTATION.md` §6.3/§6.16: documentar Gate antes de JSON e DTO mínimo.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §8, §9, §10 e §16: atualizar `CEN-USER-009` e cenários de autorização.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4: atualizar jornadas de permissão.
+- `e2e/coverage.yaml`: atualizar nodeids e descrição dos cenários de permissão.
+
 **Definition of Done:** menu, seeder, policies e controllers obedecem à mesma matriz; `Monitor` não existe; endpoints internos exigem Gate e retornam DTO mínimo; Docente não altera instrutores/cria turma fora do departamento; Secretaria frequenta com auditoria.
 
 ---
@@ -761,6 +903,12 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `FrequencyScenarioTest::test_cen_frequency_001/004` para docente novo após troca de instrutor.
 - Novo `tests/Feature/Scenario/SecretaryRequisitionManagementTest.php`: transferência, edição, exclusão vazia, auditoria e preservação de histórico.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/SecretaryRequisitionManagementTest.php tests/Feature/Scenario/RequisitionScenarioTest.php tests/Feature/Scenario/FrequencyScenarioTest.php`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §6.4, §6.9, §7.3 e §15: converter as notas de alvo de Fase 2 (`DEC-12B/DEC-05`) em autonomia da Secretaria e sincronização com docentes atuais.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §5 e §9: atualizar `CEN-REQUISITION-*` e `CEN-FREQUENCY-001/004`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4: atualizar a jornada de gestão de solicitações.
+- `e2e/coverage.yaml`: atualizar nodeids de solicitação/frequência.
 
 **Definition of Done:** Secretaria/Admin resolvem troca de docente pela interface, com auditoria; exclusão de solicitação com histórico é bloqueada; frequência funciona para todos os docentes atuais da turma, sem erro “Você não ministra esta disciplina”.
 
@@ -803,6 +951,13 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/Scenario/UniqueCodpesTest.php`: criar pessoa com mesmo codpes e nome novo atualiza o registro, não duplica; unique no banco.
 - Atualizar `UserScenarioTest`, `StudentSchoolRecordScenarioTest`, `InstructorScenarioTest`, `MainController` (login cria/atualiza).
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/ReplicadoResilienceTest.php tests/Feature/Scenario/UniqueCodpesTest.php tests/Feature/Scenario/ReplicadoScenarioTest.php tests/Feature/Scenario/UserScenarioTest.php`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §13, §2.3, §4.1/§4.5/§4.10: converter as notas de alvo de Fase 2 (`DEC-12/TEC-09/TEC-12`) no adaptador do Replicado, vínculo recente, nome social e `codpes` único.
+- `docs/deploy/README.md` §3.3: documentar `REPLICADO_TIMEOUT`/cache e tolerância a quedas.
+- `docs/SEGURANCA_DEPLOY.md` — "Monitoramento e resposta": documentar fallback do Replicado sem revogar papéis.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §22: atualizar os cenários de Replicado.
+- `e2e/coverage.yaml`: atualizar descrição dos cenários que dependem do Replicado fake.
 
 **Definition of Done:** uma única porta de acesso ao Replicado; indisponibilidade não revoga papéis; vínculo recente e nome social corretos; `codpes` único em users/students/instructors; nenhuma duplicação por mudança de nome.
 
@@ -847,6 +1002,14 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar E2E `test_emails.py`/`test_mailtemplates.py` para `PATCH` e outbox.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/MailOutboxScenarioTest.php tests/Feature/Scenario/MailRecipientsTest.php tests/Feature/Scenario/EmailControllerScenarioTest.php tests/Feature/Scenario/MailTemplateScenarioTest.php && bash scripts/run_e2e.sh tests/test_emails.py tests/test_mailtemplates.py`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §11, §6.12, §6.15 e §8: converter as notas de alvo de Fase 2 (`DEC-13`) em outbox, fila em lote e envio a todos os docentes.
+- `docs/TECHNICAL_DOCUMENTATION.md` §14: registrar validação de placeholders/unique de modelos.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §14 e §15: atualizar `CEN-MAILTEMPLATE-*`/`CEN-EMAIL-*`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §12.1: atualizar o fluxo de e-mail/outbox.
+- `docs/deploy/README.md` §3.3: documentar fila/outbox e limites de envio.
+- `e2e/coverage.yaml`: atualizar nodeids de `test_emails.py`/`test_mailtemplates.py`.
+
 **Definition of Done:** todos os mailables são enfileirados; todo envio tem histórico e reenvio seletivo; todos os docentes atuais recebem; modelos inválidos/duplicados são rejeitados; `activate/deactivate` são mutações `PATCH`; agendamento de dia 31 é seguro.
 
 ---
@@ -888,6 +1051,13 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar E2E `test_evaluations.py`/`test_frequencies.py` para os links temporários.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Security/PublicLinkSecurityTest.php tests/Feature/Scenario/SelfEvaluationScenarioTest.php tests/Feature/Scenario/InstructorEvaluationScenarioTest.php tests/Feature/Scenario/FrequencyScenarioTest.php`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §11.3, §6.13, §6.14 e §15: converter as notas de alvo de Fase 2 (`DEC-14/TEC-05`) em links temporários, uso único, `throttle` e redirect interno.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §9, §12 e §13: atualizar os cenários de avaliação/frequência.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §12.3: atualizar links assinados.
+- `docs/SEGURANCA_DEPLOY.md` — "Modelo": documentar expiração/uso único/`throttle`.
+- `e2e/coverage.yaml`: atualizar nodeids de `test_evaluations.py`/`test_frequencies.py`.
+
 **Definition of Done:** links expiram, são revalidados no `store`, não podem ser reutilizados após submissão e têm `throttle`; login não redireciona para fora do sistema.
 
 ---
@@ -927,6 +1097,14 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Unit/CreateGraphsTest.php`/shell: `courses` vazio não quebra; arquivos isolados.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/ReportServiceTest.php tests/Feature/Scenario/ReportCacheTest.php tests/Feature/Security/ReportGenerationTest.php tests/Feature/Scenario/ReportScenarioTest.php && bash scripts/run_e2e.sh tests/test_reports.py`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §12, §6.18, §5.2 e §14: converter as notas de alvo de Fase 2 (`DEC-15/DEC-23`) em `ReportService`, cache/lock e contrato Bearer.
+- `docs/deploy/README.md` §3.3: documentar `REPORT_EXTERNAL_BEARER_ONLY` e `periodoId`.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §17: atualizar `CEN-REPORT-*`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4: atualizar a jornada de relatórios.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §7: registrar a mitigação do token na URL.
+- `e2e/coverage.yaml`: atualizar nodeids de `test_reports.py`.
+
 **Definition of Done:** views LaTeX sem queries; PDF cacheado com lock e invalidação; Python isolado e tolerante a `courses` vazio; `/reports/external` estrito e migrando para Bearer.
 
 ---
@@ -958,13 +1136,21 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 8. Criar `resources/views/privacy.blade.php` e rota `GET /privacidade`; rodapé/inscrição com link; texto cobre finalidade, acesso, cookies essenciais, retenção (`DEC-05`), retificação via Júpiter/Secretaria e canal `monitoria@ime.usp.br`.
 9. `CspReportController`: não montar `user:pass@`; manter apenas scheme/host/port/path.
 10. `SecurityHeaders`: `Permissions-Policy: camera=(), microphone=(), geolocation=()`; `Cache-Control: no-store` em respostas autenticadas com dados pessoais e em `/certificates`, `/enrollments`, `/users`, `/reports`.
-11. `bootstrap/app.php`: default `TRUSTED_PROXIES` restrito ao loopback; produção deve definir IP/CIDR do NPM; documentar no `P2-C03`.
+11. `bootstrap/app.php`: default `TRUSTED_PROXIES` restrito ao loopback; produção deve definir IP/CIDR do NPM; documentar **neste commit** em `docs/deploy/README.md`/`docs/SEGURANCA_DEPLOY.md` (o `P2-C03` apenas confere).
 
 **Testes do commit:**
 - Atualizar `CspReportTest` (sem userinfo) e `SecurityHeadersTest` (`Permissions-Policy`, `no-store`).
 - Novo `tests/Feature/Security/PrivacyMinimizationTest.php`: Membro vê apenas próprio departamento; telefone/e-mail não aparecem; aviso presente; `getSexo`/`sexpes` não é chamado (mock).
 - Atualizar `EnrollmentScenarioTest::test_cen_enrollment_015/016`.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Security/PrivacyMinimizationTest.php tests/Feature/Security/SecurityHeadersTest.php tests/Feature/Security/CspReportTest.php tests/Feature/Scenario/EnrollmentScenarioTest.php`
+
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §5.2, §6.6, §6.11, §6.16, §11 e §15: converter as notas de alvo de Fase 2 (`DEC-11/DEC-16`) em minimização, remoção de telefone/sexo/e-mail, coordenação configurável e aviso LGPD.
+- `docs/deploy/README.md` §5 e `docs/SEGURANCA_DEPLOY.md` — "Proxy reverso"/"Variáveis mínimas": documentar `TRUSTED_PROXIES` restrito ao NPM e cabeçalhos.
+- `docs/SEGREDOS_ROTACAO.md`: revisar dados pessoais em logs/URLs.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §7: marcar SEC-03 (exposição de dados) como mitigado.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §4, §7 e §11: atualizar cenários de privacidade.
+- `e2e/coverage.yaml`: atualizar nodeids de privacidade.
 
 **Definition of Done:** Membro só vê o próprio departamento; telefone/sexo/e-mails removidos onde exigido; aviso LGPD publicado; coordenação configurável; cabeçalhos e proxy endurecidos.
 
@@ -1018,6 +1204,14 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/Scenario/ImportAdditiveTest.php`: docente manual preservado; turma vazia não divide por zero; erro visível.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Scenario/QueryBudgetTest.php tests/Feature/Scenario/PaginationSearchTest.php tests/Feature/Scenario/ImportAdditiveTest.php tests/Feature/Scenario/SchoolClassScenarioTest.php tests/Feature/Scenario/JobScenarioTest.php`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §5.2, §9.1 e §16.2/§16.5: converter as notas de alvo de Fase 2 (`DEC-18`) em paginação, índices e importação aditiva.
+- `README.md` — "Importação de turmas pela tela": converter a nota de alvo de Fase 2 (`DEC-18/TEC-09`) em importação sempre em fila.
+- `docs/deploy/README.md` §1 e §3.3: documentar dimensionamento do PHP-FPM e índices.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §3 e §19: atualizar `CEN-SCHOOLCLASS-008/009` e `CEN-JOB-001/002`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §5.2: converter a nota `IS_SUPERVISOR_CONFIG`.
+- `e2e/coverage.yaml`: atualizar nodeids de importação/turmas.
+
 **Definition of Done:** listagens grandes paginadas com busca/filtro no servidor; N+1 eliminado; índices presentes; PHP-FPM versionado; importação sempre em fila, única, aditiva e com erro explícito.
 
 ---
@@ -1063,6 +1257,15 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `SecurityHeadersTest` se `X-Request-Id` for exposto.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Deploy/HealthCheckTest.php tests/Feature/Security/LoggingPrivacyTest.php`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §8, §9 e §10: documentar `monitoria:health`, alertas, timeouts/backoff e heartbeat.
+- `docs/TECHNICAL_DOCUMENTATION.md` §5.2: documentar `correlation_id`, logs `daily` e Sentry sem SQL/PII.
+- `docs/deploy/README.md` §12: guia rápido de diagnóstico.
+- `docs/SEGURANCA_DEPLOY.md` — "Monitoramento e resposta"/"Rotação de segredos": atualizar alertas e Sentry.
+- `docs/SEGREDOS_ROTACAO.md`: revisar DSN do Sentry e e-mail de alerta.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §7: registrar a remoção de breadcrumbs SQL/PII.
+- `e2e/coverage.yaml`: sem alteração de cenários E2E.
+
 **Definition of Done:** falhas 500/`failed_jobs`/scheduler geram alerta; timeouts/backoff/grace alinhados; health real; logs rotacionados com correlação e sem PII.
 
 ---
@@ -1107,6 +1310,14 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `e2e/tests/test_ui_legacy.py` e adicionar `e2e/tests/test_accessibility.py` (Playwright + axe se disponível, ou asserts de roles/labels).
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/UI/LocaleTest.php tests/Feature/UI/AccessibilityStaticTest.php tests/Feature/UI/FormFeedbackTest.php && bash scripts/run_e2e.sh tests/test_ui_legacy.py tests/test_accessibility.py`
 
+**Documentação a atualizar neste commit:**
+- `README.md` — requisitos/uso: indicar interface `pt_BR` e acessibilidade WCAG AA.
+- `docs/TECHNICAL_DOCUMENTATION.md` §5.2 e §14: converter as notas de alvo de Fase 2 (`DEC-22/TEC-11`) em locale, formulários e limites.
+- `docs/deploy/README.md` §3.3: documentar `APP_LOCALE=pt_BR`.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §1.1 e §16: atualizar convenções e cenários de UI.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §10: documentar seletores/labels acessíveis.
+- `e2e/coverage.yaml`: adicionar/atualizar nodeids de acessibilidade.
+
 **Definition of Done:** sistema monolíngue `pt_BR`; formulários sem IDs duplicados e com feedback real; limites visíveis; confirmação/trava; WCAG AA nos fluxos principais; erros em português.
 
 ---
@@ -1146,6 +1357,14 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Novo `tests/Feature/UI/AccessibilityTest.php` (Playwright) e ajuste no CI.
 - Comando: `make test && vendor/bin/phpstan analyse --memory-limit=1G && bash scripts/run_e2e.sh && bash scripts/validate_e2e_coverage.sh`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §16.17 e §5.2: documentar PHPStan/Larastan, factories e testes reais de fila/agendador.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §1.2, §1.3 e §23: atualizar factories, relógio congelado e rastreabilidade.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4 e §12: incluir teste de acessibilidade e fila/agendador reais.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §4, §8 e §9: atualizar baseline de testes e análise estática.
+- `README.md` — "Testes E2E": documentar a validação de CI/PHPStan.
+- `e2e/coverage.yaml`: atualizar nodeids de acessibilidade/novos testes.
+
 **Definition of Done:** factories reais; relógio congelado e dezembro coberto; Kernel testa o serviço real; seeder protegido; namespace direto; PHPStan com baseline no CI; fila/agendador reais nos testes P0; acessibilidade automatizada.
 
 ---
@@ -1184,6 +1403,13 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar E2E `test_schoolterms.py`/`test_ui_legacy.py`/`coverage.yaml`.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Security/DeadCodeRemovedTest.php tests/Feature/Scenario/PublicNoticeLinkTest.php tests/Feature/Scenario/SchoolTermScenarioTest.php && bash scripts/run_e2e.sh tests/test_schoolterms.py`
 
+**Documentação a atualizar neste commit:**
+- `docs/TECHNICAL_DOCUMENTATION.md` §5 (mapa de rotas), §6.18, §6.19, §6.20 e §16.14: converter as notas de alvo de Fase 2 (`DEC-23/TEC-14`) na faxina de stubs e Edital `GET`.
+- `README.md`: atualizar referências ao edital e remover qualquer menção a `/api/user`/broadcast/stubs.
+- `docs/SCENARIO_TESTS_DOCUMENTATION.md` §4, §5, §16, §18 e §19: atualizar cenários de stubs e edital.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §11.4: atualizar a rastreabilidade.
+- `e2e/coverage.yaml`: remover cenários de stubs e atualizar nodeids do edital.
+
 **Definition of Done:** sem controllers/rotas/requests/policies/testes de stubs; `/api/user` e broadcast removidos; Edital é `GET` direto, estável e compartilhável por semestre.
 
 ---
@@ -1203,7 +1429,7 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - `Dockerfile`/`composer.json` não distinguem pacote de teste de runtime além de `vendor-dev`.
 
 **Mudanças técnicas:**
-1. Espelhar/transferir o fork para `https://github.com/ime-usp-br/laravel-usp-theme.git`; atualizar `composer.json` e `composer.lock` para commit/tag travados na organização institucional; documentar no `README` e `docs/deploy`.
+1. **Antes de editar o `composer.json`**, verificar que `https://github.com/ime-usp-br/laravel-usp-theme.git` já existe, está acessível e tem a tag/commit que será travado (`git ls-remote`/`composer show`). O suporte E2E deste commit é isolado e **não depende** do sucesso dessa migração: se o repositório institucional ainda não estiver disponível, executar o isolamento E2E integralmente e manter a URL atual do tema, registrando o bloqueio no próprio commit (não usar URL pessoal como fallback novo). Quando acessível, espelhar/transferir o fork e atualizar `composer.json`/`composer.lock` para commit/tag travados na organização institucional; documentar no `README` e `docs/deploy`.
 2. Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para `tests/Support/E2e/` (ou `app/Support/E2e` com autoload excluído do runtime), garantindo que:
    - `composer.json` `autoload-dev` cobre `Tests\` e os arquivos E2E;
    - `E2eServiceProvider` só é registrado em `bootstrap/app.php`/provider quando `app()->environment('testing')` **e** `E2E_MODE=true`;
@@ -1219,7 +1445,15 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - Atualizar `e2e/conftest.py`/`support/`/`docker-compose.e2e.yml` e rodar a suíte completa.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Deploy/E2eIsolationTest.php && bash scripts/run_e2e.sh && bash scripts/validate_e2e_coverage.sh`
 
-**Definition of Done:** tema aponta para `ime-usp-br` com versão travada; nenhum simulador E2E é carregado em produção; suíte E2E continua verde em Chromium.
+**Documentação a atualizar neste commit:**
+- `README.md` — stack/dependências: documentar o repositório institucional do tema (quando acessível) e o suporte E2E isolado.
+- `docs/deploy/README.md` §3.3 e §10: atualizar origem/versão do `laravel-usp-theme`.
+- `docs/E2E_TESTS_DOCUMENTATION.md` §4, §5 e §9: documentar o isolamento do suporte E2E e os caminhos movidos.
+- `docs/TECHNICAL_DOCUMENTATION.md` §5.2 e §16: registrar que `E2eSeed`/`FakeReplicadoDb`/`FreezeE2eClock` não são carregados em produção.
+- `docs/PLANO_SEGURANCA_E_UPGRADE.md` §3.3/§9.11: atualizar dependência do tema.
+- `e2e/coverage.yaml`: atualizar caminhos/nodeids apenas se a movimentação alterar o identificador.
+
+**Definition of Done:** com o repositório institucional acessível e verificado, o tema aponta para `ime-usp-br` com versão travada (se ainda não existir, o bloqueio fica registrado e o isolamento E2E é concluído independentemente); nenhum simulador E2E é carregado em produção; suíte E2E continua verde em Chromium.
 
 ---
 
@@ -1231,9 +1465,9 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 - `password_resets` existe em `database/migrations/2014_10_12_100000_create_password_resets_table.php` e é referenciada em `config/auth.php:92`, sem uso no Laravel 13.
 - `.env.example` e `docker-compose.yml` mantêm `MEMCACHED_HOST`, `AWS_*`, `PUSHER_*`, `MIX_PUSHER_*` sem uso real (seção 2.1 e greps).
 - `config/services.php` mantém `mailgun/postmark/ses`; `config/filesystems.php` pode manter S3; `config/broadcasting.php` mantém Pusher.
-- `e2e/coverage.yaml` ainda lista cenários removidos/alterados nos commits anteriores; `README.md`, `docs/*.md`, `docs/deploy/README.md`, `docs/SEGURANCA_DEPLOY.md`, `docs/SEGREDOS_ROTACAO.md` precisam refletir o código final.
-- `TECHNICAL_DOCUMENTATION` já contém notas “Alvo Fase 2” que devem ser convertidas em descrição do comportamento implementado.
-- `README.md` aponta `make up # scheduler entra na Fase 2`, `RUN_MIGRATIONS` e `DEC-10` como alvo; após os commits P0, isso está implementado.
+- `e2e/coverage.yaml` já foi ajustado em cada commit que mudou cenário/rota/tela; neste commit final apenas se confere o total e a executabilidade de todos os nodeids.
+- As notas de alvo de Fase 2 devem ter sido convertidas em descrição do comportamento implementado **nos commits que as implementaram**; este commit verifica programaticamente que nenhuma restou em arquivo `.md`.
+- `README.md` não pode mais conter promessas de Fase 2 (`scheduler`, `RUN_MIGRATIONS`, `DEC-10`, importação); qualquer resíduo reprova o `DocsConsistencyTest`.
 
 **Mudanças técnicas:**
 1. Migration `drop_unused_password_resets_table` (`Schema::dropIfExists('password_resets')`); remover/ajustar `config/auth.php` para `password_reset_tokens` se o broker for mantido, ou remover o bloco `passwords` se não houver fluxo (documentar).
@@ -1244,42 +1478,51 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 3. Remover `config/broadcasting.php`/Pusher config se o broadcast foi removido no `P2-C01`; remover `mailgun/postmark/ses` de `config/services.php` se não usados; remover `s3` de `config/filesystems.php` se não usado (`DEC-17`: dados só na infraestrutura USP).
 4. Manter `schoolterm_id` e `/schoolRecords` (nomes legados funcionais) e documentar explicitamente (`DEC-25`).
 5. Manter E2E somente Chromium; remover qualquer configuração Firefox/WebKit.
-6. Varredura final:
-   - atualizar `README.md` (propósito `DEC-01`, stack com `scheduler`, backup completo, importação removida, estado 3+5, permissões);
-   - atualizar `docs/TECHNICAL_DOCUMENTATION.md` (remover “Alvo Fase 2”, refletir Enums, endpoints, outbox, cache, privacidade, E2E);
-   - atualizar `docs/SCENARIO_TESTS_DOCUMENTATION.md`/`docs/E2E_TESTS_DOCUMENTATION.md` e `e2e/coverage.yaml` com os novos cenários/status;
-   - atualizar `docs/deploy/README.md`, `docs/SEGURANCA_DEPLOY.md`, `docs/SEGREDOS_ROTACAO.md` (scheduler, `RUN_MIGRATIONS=false`, backup, proxy, Sentry);
+6. Varredura **final de verificação** (sem acumular atualização documental): conferir que cada commit já deixou sua documentação em dia e corrigir apenas resíduos pontuais encontrados pelo grep:
+   - `README.md`: propósito `DEC-01`, stack com `scheduler`, backup completo, importação removida, estado 3+5, permissões;
+   - `docs/TECHNICAL_DOCUMENTATION.md`: Enums, endpoints, outbox, cache, privacidade e E2E já descritos como implementados;
+   - `docs/SCENARIO_TESTS_DOCUMENTATION.md`/`docs/E2E_TESTS_DOCUMENTATION.md` e `e2e/coverage.yaml`: novos cenários/status e totais finais;
+   - `docs/deploy/README.md`, `docs/SEGURANCA_DEPLOY.md`, `docs/SEGREDOS_ROTACAO.md`, `docs/PLANO_SEGURANCA_E_UPGRADE.md`: scheduler, `RUN_MIGRATIONS=false`, backup, proxy, Sentry e rotação;
    - garantir que não há referência a `/students/test` (rota inexistente), `/api/user`, `/olddb`, importação web, `Monitor` role, `Aberto/Fechado`, `Certificado`.
 7. Adicionar `tests/Feature/Docs/DecisionCoverageTest.php` que lê `docs/CONSOLIDADO_DECISOES.md` e `docs/PLANO_IMPLEMENTACAO.md`/`e2e/coverage.yaml` e falha se algum `DEC-*`/`TEC-*` aplicável não estiver mapeado (exceto `DEC-06`).
-8. Atualizar `scripts/check-deploy-contract.sh` para rejeitar variáveis residuais e exigir `scheduler`/`RUN_MIGRATIONS` default.
+8. Implementar `tests/Feature/Docs/DocsConsistencyTest.php` para verificar **programaticamente** que não restou nenhuma ocorrência do marcador formado por `[Alvo`, um espaço e `Fase 2` em **nenhum arquivo `.md` do repositório** (varredura recursiva a partir da raiz, ignorando `vendor/` e `node_modules/`), além de rejeitar os termos proibidos do item 6.
+9. Atualizar `scripts/check-deploy-contract.sh` para rejeitar variáveis residuais e exigir `scheduler`/`RUN_MIGRATIONS` default.
 
 **Testes do commit:**
-- Novo `tests/Feature/Docs/DecisionCoverageTest.php` e `tests/Feature/Docs/DocsConsistencyTest.php` (grep de termos proibidos).
+- Novo `tests/Feature/Docs/DecisionCoverageTest.php` e `tests/Feature/Docs/DocsConsistencyTest.php`; este último falha se encontrar o marcador formado por `[Alvo`, um espaço e `Fase 2` em qualquer `.md` do repositório e valida os termos proibidos.
 - Atualizar `scripts/validate_e2e_coverage.sh` para o novo total e garantir todos os nodeids executáveis.
 - Atualizar `CspReportTest`/`AuthRoutesTest`/`LegacyImportRemovedTest` se algo mudar.
 - Comando: `docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpunit tests/Feature/Docs/DecisionCoverageTest.php tests/Feature/Docs/DocsConsistencyTest.php && bash scripts/validate_e2e_coverage.sh && docker compose --env-file .env.example -f docker-compose.yml config -q && bash scripts/check-deploy-contract.sh`
 
-**Definition of Done:** resíduos removidos; legados funcionais documentados; toda a documentação e `e2e/coverage.yaml` refletem o código implementado; o teste de cobertura de decisões passa; contrato de deploy válido.
+**Documentação a atualizar neste commit:**
+- `README.md`, `docs/TECHNICAL_DOCUMENTATION.md`, `docs/SCENARIO_TESTS_DOCUMENTATION.md`, `docs/E2E_TESTS_DOCUMENTATION.md`, `docs/deploy/README.md`, `docs/SEGURANCA_DEPLOY.md`, `docs/SEGREDOS_ROTACAO.md`, `docs/PLANO_SEGURANCA_E_UPGRADE.md` e `e2e/coverage.yaml`: **verificação final** de consistência (não acumular atualização); corrigir apenas resíduos apontados pelo grep, pois cada commit já documentou seu comportamento.
+- `docs/TECHNICAL_DOCUMENTATION.md` §4.22 e §16: confirmar que `password_resets` e variáveis residuais não aparecem.
+- `docs/deploy/README.md` §3.3 e `docs/SEGREDOS_ROTACAO.md`: confirmar que `AWS_*`, `PUSHER_*` e `MEMCACHED_*` não aparecem.
+- `e2e/coverage.yaml`: confirmar o total final e a ausência de cenários removidos.
+
+**Definition of Done:** resíduos removidos; legados funcionais documentados; documentação e `e2e/coverage.yaml` já sincronizados commit a commit e conferidos aqui; `DocsConsistencyTest` confirma que não há o marcador formado por `[Alvo`, um espaço e `Fase 2` em nenhum `.md`; o teste de cobertura de decisões passa; contrato de deploy válido.
 
 ---
 
 # 7. Matriz de Cobertura Total
 
 > `DEC-06` é a única decisão do Grupo 1 **descartada**; aparece na matriz como “não aplicável”, sem commit funcional, conforme o próprio consolidado. As demais 26 decisões aplicáveis (`DEC-01` a `DEC-25`, incluindo `DEC-07B` e `DEC-12B`, exceto `DEC-06`) e as 14 decisões técnicas (`TEC-01` a `TEC-14`) estão alocadas.
+>
+> **Documentação:** cada commit atualiza os arquivos/seções exigidos no subitem `Documentação a atualizar neste commit:` (§3.4). As menções a `P2-C03` nesta matriz referem-se apenas à **verificação final**, não ao acúmulo de atualizações documentais.
 
 ## 7.1 Grupo 1 — `DEC-*`
 
 | ID | Tema | Commit(s) que implementam |
 |---|---|---|
-| `DEC-01` | Propósito acadêmico (não financeiro) e terminologia | `P0-C14` (Atestado de Monitoria, declaração de bolsa), `P2-C03` (README/docs) |
-| `DEC-02` | Atestado, elegibilidade e protocolo/USP ASSINA | `P0-C14`, `P1-C04` (outbox), `P2-C03` (docs) |
+| `DEC-01` | Propósito acadêmico (não financeiro) e terminologia | `P0-C14` (Atestado de Monitoria, declaração de bolsa), docs em cada commit (§3.4), `P2-C03` (verificação) |
+| `DEC-02` | Atestado, elegibilidade e protocolo/USP ASSINA | `P0-C14`, `P1-C04` (outbox), docs em cada commit (§3.4), `P2-C03` (verificação) |
 | `DEC-03` | Ciclo de 5 estados, confirmação, Preterir vs. Desligar, reeleição | `P0-C03`, `P0-C11`, `P0-C12` |
 | `DEC-04` | Unicidade, janela, cotas/prioridade, limite por disciplina, histórico, eleição sem inscrição | `P0-C09`, `P0-C10`, `P0-C12` |
 | `DEC-05` | Preservação histórica, sem cascata, auditoria, retenção | `P0-C04`, `P0-C05`, `P0-C06`, `P0-C12` |
 | `DEC-06` | Artefatos locais de desenvolvimento | **Descartada / não aplicável** (higiene correlata em `P0-C01` via `TEC-01`) |
 | `DEC-07` | Calendário até 23:59:59, frequência com ano/semestre, scheduler/catch-up | `P0-C07`, `P0-C08`, `P0-C13`, `P0-C15` |
 | `DEC-07B` | 3 estados do Período Letivo e semestres sobrepostos | `P0-C03`, `P0-C07`, `P0-C08` |
-| `DEC-08` | Reconciliação e migrations explícitas (`RUN_MIGRATIONS=false`) | `P0-C15`, `P2-C03` |
+| `DEC-08` | Reconciliação e migrations explícitas (`RUN_MIGRATIONS=false`) | `P0-C15`, docs em cada commit (§3.4), `P2-C03` (verificação) |
 | `DEC-09` | Descontinuar importação legada web | `P0-C02` |
 | `DEC-10` | Backup completo, restauração testada, RTO/RPO | `P0-C16` |
 | `DEC-11` | Matriz de papéis/permissões e segregação | `P1-C01`, `P1-C02`, `P1-C07` |
@@ -1289,8 +1532,8 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 | `DEC-14` | Links assinados temporários, uso único, `throttle` | `P1-C05` |
 | `DEC-15` | Relatórios, cache de PDF, contrato externo | `P1-C06` |
 | `DEC-16` | Privacidade/minimização, coordenação configurável | `P0-C14`, `P1-C07` |
-| `DEC-17` | Transparência LGPD, canal, infraestrutura USP | `P1-C07`, `P2-C03` |
-| `DEC-18` | Performance, paginação com busca, importação em fila/aditiva, MariaDB | `P1-C08`, `P2-C03` |
+| `DEC-17` | Transparência LGPD, canal, infraestrutura USP | `P1-C07`, docs em cada commit (§3.4), `P2-C03` (verificação) |
+| `DEC-18` | Performance, paginação com busca, importação em fila/aditiva, MariaDB | `P1-C08`, docs em cada commit (§3.4), `P2-C03` (verificação) |
 | `DEC-19` | Serviços nos 5 fluxos e estados padronizados | `P0-C03`, `P0-C04`, `P0-C11`, `P0-C13`, `P1-C03`, `P1-C06` |
 | `DEC-20` | Alertas, fila/timeouts, saúde, rotação de logs | `P0-C15`, `P1-C09` |
 | `DEC-21` | Testes, fila/agendador reais, Larastan, acessibilidade | `P1-C11` |
@@ -1308,7 +1551,7 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 | `TEC-03` | Paridade `create()`/`store()` | `P0-C10` |
 | `TEC-04` | Escape LaTeX, allowlist, `-no-shell-escape` | `P0-C14` |
 | `TEC-05` | Fim de mutações `GET`, redirect interno | `P0-C14` (certificados), `P1-C04` (templates), `P1-C05` (redirect/links) |
-| `TEC-06` | Proxy, banco, cabeçalhos HTTP, digest Node | `P1-C07` (headers/proxy), `P1-C11` (Node digest no CI), `P2-C03` (docs) |
+| `TEC-06` | Proxy, banco, cabeçalhos HTTP, digest Node | `P1-C07` (headers/proxy), `P1-C11` (Node digest no CI), docs em cada commit (§3.4), `P2-C03` (verificação) |
 | `TEC-07` | Fim do desvio de e-mail para conta pessoal | `P0-C01` |
 | `TEC-08` | Proteção de endpoints JSON/internos e monitor de fila | `P1-C01`, `P2-C01` (DTO mínimo) |
 | `TEC-09` | `env()` só em `config/`, validação no boot | `P0-C01` |
@@ -1316,7 +1559,7 @@ Esta seção resume achados que serão citados nos commits. Ela foi produzida le
 | `TEC-11` | HTML, locale `pt_BR`, acessibilidade AA | `P1-C10` |
 | `TEC-12` | Índices e fim de N+1 | `P1-C06` (relatórios), `P1-C08` (índices/with/withCount/memoização) |
 | `TEC-13` | Higiene de testes/seeders, dezembro, Kernel real, namespace direto | `P1-C11`, `P2-C02` (isolamento E2E) |
-| `TEC-14` | Correções factuais na documentação | `P0-C02` (parcial), `P2-C01` (parcial), `P2-C03` (final) |
+| `TEC-14` | Correções factuais na documentação | `P0-C02` (parcial), `P2-C01` (parcial), `P2-C03` (verificação final) |
 
 ## 7.3 Cobertura dos blocos obrigatórios
 
@@ -1367,7 +1610,8 @@ Um commit só é considerado concluído quando:
 3. `bash scripts/validate_e2e_coverage.sh` passa quando o commit altera status/rotas/telas cobertas por E2E.
 4. `docker compose --env-file .env.example -f docker-compose.yml config -q` passa quando o commit altera compose/env.
 5. `vendor/bin/phpstan analyse --memory-limit=1G` passa a partir do `P1-C11`.
-6. Nenhum teste novo usa `skip`/`markTestSkipped` em fluxo P0; exceções devem ser justificadas no próprio teste e aprovadas no commit.
+6. O subitem **`Documentação a atualizar neste commit:`** foi cumprido integralmente: cada arquivo/seção listado foi alterado no mesmo commit, com as notas de alvo de Fase 2 correspondentes convertidas em comportamento implementado e `e2e/coverage.yaml` atualizado quando aplicável.
+7. Nenhum teste novo usa `skip`/`markTestSkipped` em fluxo P0; exceções devem ser justificadas no próprio teste e aprovadas no commit.
 
 ## 8.3 Gate final (após `P2-C03`)
 
@@ -1401,9 +1645,9 @@ Além disso:
 | Unicidade de `codpes` pode exigir mesclar pessoas duplicadas | `P1-C03` deduplica por codpes com migração de FKs e relatório de decisões; ensaio em homologação obrigatório. |
 | Cache de PDF pode servir relatório desatualizado | `P1-C06` invalida por hash de `updated_at` de seleções/cursos/turmas e expõe botão “forçar regeneração” para Admin. |
 | Filas longas (`import`, relatórios) podem ser mortas no deploy | `P0-C15`/`P1-C09` alinham `timeout`, `tries`, `backoff` e `stop_grace_period`; importação é `ShouldBeUnique` e idempotente. |
-| Migração para `ime-usp-br` pode quebrar `composer install` se o repositório ainda não existir | `P2-C02` exige que o espelhamento e a tag sejam criados **antes** do merge; caso contrário, o commit fica bloqueado (não usar URL pessoal como fallback). |
+| Migração para `ime-usp-br` pode quebrar `composer install` se o repositório ainda não existir | `P2-C02` verifica a acessibilidade **antes** de editar o `composer.json`; se indisponível, não troca a URL e conclui apenas o isolamento E2E, registrando o bloqueio (não usar URL pessoal como fallback novo). |
 | E2E depende de Replicado fake/ASE e Mailpit | `P2-C02` mantém o fake isolado em testing; o CI usa o mesmo `docker-compose.e2e.yml`; nenhuma credencial real. |
-| Documentação divergente após 30 commits | `P2-C03` inclui `DecisionCoverageTest`/`DocsConsistencyTest` e varredura de termos proibidos; CI valida `coverage.yaml`. |
+| Documentação divergente após 30 commits | A regra §3.4 exige o subitem `Documentação a atualizar neste commit:` em todos os commits; o `P2-C03` apenas confere com `DecisionCoverageTest`/`DocsConsistencyTest` (incluindo ausência do marcador formado por `[Alvo`, um espaço e `Fase 2` em `.md`) e valida o `coverage.yaml`. |
 | `DEC-06` descartada | Nenhum código de “incidente” é criado; apenas higiene `TEC-01` (`P0-C01`). A matriz registra a dispensa. |
 
 ## 9.1 Janela de deploy recomendada
@@ -1425,5 +1669,6 @@ O plano é considerado executado quando:
 4. O ciclo completo aluno→seleção→confirmação→frequência→atestado funciona com auditoria e sem exclusão destrutiva.
 5. A suíte PHPUnit, o PHPStan, a suíte E2E Chromium e a validação de cobertura E2E passam no CI.
 6. O backup completo e o restore de ensaio são executáveis e documentados.
-7. `README.md`, `docs/TECHNICAL_DOCUMENTATION.md`, `docs/SCENARIO_TESTS_DOCUMENTATION.md`, `docs/E2E_TESTS_DOCUMENTATION.md`, `docs/deploy/README.md`, `docs/SEGURANCA_DEPLOY.md`, `docs/SEGREDOS_ROTACAO.md` e `e2e/coverage.yaml` estão sincronizados com o código e com `docs/CONSOLIDADO_DECISOES.md`.
+7. `README.md`, `docs/TECHNICAL_DOCUMENTATION.md`, `docs/SCENARIO_TESTS_DOCUMENTATION.md`, `docs/E2E_TESTS_DOCUMENTATION.md`, `docs/deploy/README.md`, `docs/SEGURANCA_DEPLOY.md`, `docs/SEGREDOS_ROTACAO.md`, `docs/PLANO_SEGURANCA_E_UPGRADE.md` e `e2e/coverage.yaml` estão sincronizados com o código e com `docs/CONSOLIDADO_DECISOES.md`, tendo sido atualizados **dentro de cada commit** conforme §3.4.
+8. `DocsConsistencyTest` comprova que não existe nenhuma ocorrência do marcador formado por `[Alvo`, um espaço e `Fase 2` em arquivo `.md` do repositório.
 
