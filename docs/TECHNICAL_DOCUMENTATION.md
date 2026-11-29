@@ -144,7 +144,7 @@ As janelas de datas continuam controlando o acesso:
 
 Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `created_at`/`updated_at`, salvo indicação.
 
-> **Nota (`DEC-05`):** as FKs marcadas como `cascade` descrevem o schema atual/legado. Para registros com histórico (monitorias, frequências, avaliações e atestados), a exclusão em cascata é **proibida**; a integridade passa a bloquear a exclusão do cadastro pai, conforme as notas das seções 4.14, 4.21 e 4.23.
+> **Nota (`DEC-05`, implementada no `P0-C05`):** todas as FKs de histórico acadêmico usam `ON DELETE RESTRICT`; excluir período, turma, aluno, docente ou solicitação com vínculos é bloqueado no banco. As únicas cascatas remanescentes pertencem a tabelas de apoio/framework e ao catálogo de bolsas (`model_has_scholarships`). Diagnóstico prévio em `database/diagnostics/orphans.sql` e rollback de desenvolvimento documentado em `docs/deploy/README.md`.
 
 ### 4.1 `users`
 `id` PK; `name`; `email` (única); `email_verified_at` nullable; `password` (nullable após migração senhaunica); `remember_token`; `codpes` (inteiro, adicionado depois); timestamps.
@@ -160,10 +160,10 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `codset` (única); `nomabvset`; `nomset`; `sglund`; `nomund`.
 
 ### 4.4 `school_classes`
-`id` PK; `school_term_id` FK→school_terms (cascade); `department_id` FK→departments (cascade); `codtur`; `tiptur` nullable; `nomdis` nullable; `coddis`; `dtainitur` nullable; `dtafimtur` nullable. **Única: `(codtur, coddis)`.**
+`id` PK; `school_term_id` FK→school_terms (`restrict`); `department_id` FK→departments (`restrict`); `codtur`; `tiptur` nullable; `nomdis` nullable; `coddis`; `dtainitur` nullable; `dtafimtur` nullable. **Única: `(codtur, coddis)`.**
 
 ### 4.5 `instructors`
-`id` PK; `department_id` FK→departments (cascade); `codpes`; `nompes`; `codema`. **Única: `(codpes, nompes)`.**
+`id` PK; `department_id` FK→departments (`restrict`); `codpes`; `nompes`; `codema`. **Única: `(codpes, nompes)`.**
 
 ### 4.6 `class_schedules`
 `id` PK; `diasmnocp`; `horent`; `horsai`. **Única: `(diasmnocp, horent, horsai)`.**
@@ -174,7 +174,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 - `activity_requisition` — `activity_id`, `requisition_id`
 
 ### 4.8 `requisitions`
-`id` PK; `instructor_id` FK→instructors (cascade); `school_class_id` FK→school_classes (cascade); `requested_number` (int); `priority` (string); `comments` (texto, adicionado depois). **Única: `(instructor_id, school_class_id)`.**
+`id` PK; `instructor_id` FK→instructors (`restrict`); `school_class_id` FK→school_classes (`restrict`); `requested_number` (int); `priority` (string); `comments` (texto, adicionado depois). **Única: `(instructor_id, school_class_id)`.**
 
 ### 4.9 `activities`
 `id` PK; `description` (única). Atividades padrão semeadas: `Atendimento a alunos`, `Correção de listas de exercícios`, `Fiscalização de provas`.
@@ -183,16 +183,16 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `codpes`; `nompes`; `codema`. **Única: `(codpes, nompes)`.**
 
 ### 4.11 `enrollments`
-`id` PK; `school_class_id` FK→school_classes (cascade); `student_id` FK→students (cascade); `voluntario` (bool, default 0); `disponibilidade_diurno` (bool, default 0); `disponibilidade_noturno` (bool, default 0); `preferencia_horario`; `observacoes` (texto nullable, era string, alterada). **Única: `(school_class_id, student_id)`.**
+`id` PK; `school_class_id` FK→school_classes (`restrict`); `student_id` FK→students (`restrict`); `voluntario` (bool, default 0); `disponibilidade_diurno` (bool, default 0); `disponibilidade_noturno` (bool, default 0); `preferencia_horario`; `observacoes` (texto nullable, era string, alterada). **Única: `(school_class_id, student_id)`.**
 
 ### 4.12 `school_records`
-`id` PK; `student_id` FK→students (cascade); `schoolterm_id` FK→school_terms (cascade); `file_path`. **Única: `(student_id, schoolterm_id)`.**
+`id` PK; `student_id` FK→students (`restrict`); `schoolterm_id` FK→school_terms (`restrict`); `file_path`. **Única: `(student_id, schoolterm_id)`.**
 
 ### 4.13 `recommendations`
 `id` PK; `student_id` FK→students (cascade); `requisition_id` FK→requisitions (cascade). **Única: `(student_id, requisition_id)`.**
 
 ### 4.14 `selections`
-`id` PK; `student_id` FK→students (cascade); `school_class_id` FK→school_classes (cascade); `enrollment_id` FK→enrollments (cascade); `requisition_id` FK→requisitions (cascade); `selecionado_sem_inscricao` (bool default 0); `codpescad` (int — codpes de quem cadastrou); `dtafimvin` (string nullable); `sitatl` (string nullable); `motdes` (string(512) nullable — motivo do desligamento).
+`id` PK; `student_id` FK→students (`restrict`); `school_class_id` FK→school_classes (`restrict`); `enrollment_id` FK→enrollments (`restrict`); `requisition_id` FK→requisitions (`restrict`); `selecionado_sem_inscricao` (bool default 0); `codpescad` (int — codpes de quem cadastrou); `dtafimvin` (string nullable); `sitatl` (string nullable); `motdes` (string(512) nullable — motivo do desligamento).
 
 Estados oficiais (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído` e `Desligado`. `Selection::status_enum` e `SelectionStatus::fromLegacy()` aceitam `Selecionado`→`Aguardando Confirmação` e `Concluido`→`Concluído`; a migration `normalize_legacy_statuses` já converteu `Concluido` para `Concluído`. `SelectionStatusMachine` define as transições e as regras de Preterir/Desligar/Reeleger.
 
@@ -205,7 +205,7 @@ Estados oficiais (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `A
 > proibido `DELETE CASCADE` em registros com histórico (`DEC-05`).
 
 ### 4.15 `frequencies`
-`id` PK; `school_class_id` FK→school_classes (cascade); `student_id` FK→students (cascade); `month` (int); `registered` (bool default false). **Única: `(student_id, school_class_id, month)`.**
+`id` PK; `school_class_id` FK→school_classes (`restrict`); `student_id` FK→students (`restrict`); `month` (int); `registered` (bool default false). **Única: `(student_id, school_class_id, month)`.**
 
 > **[Alvo Fase 2 — DEC-07]:** a frequência passa a validar **ano e período
 > letivo** da monitoria (além do mês): março a junho no 1º semestre; agosto a
@@ -221,23 +221,28 @@ Estados oficiais (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `A
 `scholarship_id` FK→scholarships (cascade); `model_type`; `model_id`. PK `(scholarship_id, model_id, model_type)`.
 
 ### 4.18 `courses`
-`id` PK; `student_id`; `schoolterm_id` (sem FK); `nomcur`; `nomund`; `sglund`. Armazena o curso (graduação/pós-graduação) de cada aluno por período (oriundo do Replicado).
+`id` PK; `student_id` FK→students (`restrict`); `schoolterm_id` FK→school_terms (`restrict`); `nomcur`; `nomund`; `sglund`. **Única: `(student_id, schoolterm_id)`.** Armazena o curso (graduação/pós-graduação) de cada aluno por período (oriundo do Replicado), sem duplicatas.
 
 ### 4.19 `mail_templates`
 `id` PK; `name`; `mail_class`; `description` (varchar 256); `sending_frequency`; `sending_date` (string nullable); `sending_hour` (string nullable); `active` (bool default false); `subject` (varchar 256); `body` (varchar 8192).
 
 ### 4.20 `self_evaluations`
-`id` PK; `selection_id` (sem FK); `student_amount` (uint); `homework_amount` (uint); `secondary_activity` (texto nullable); `workload` (uint); `workload_reason` (texto nullable); `comments` (texto nullable).
+`id` PK; `selection_id` FK→selections (`restrict`, única); `student_amount` (uint); `homework_amount` (uint); `secondary_activity` (texto nullable); `workload` (uint); `workload_reason` (texto nullable); `comments` (texto nullable).
 
 ### 4.21 `instructor_evaluations`
-`id` PK; `selection_id` (sem FK); `ease_of_contact`; `efficiency`; `reliability`; `overall` (todos uintTinyInt); `comments` (texto nullable).
+`id` PK; `selection_id` FK→selections (`restrict`, única); `ease_of_contact`; `efficiency`; `reliability`; `overall` (todos uintTinyInt); `comments` (texto nullable).
 
-> **[Alvo Fase 2 — DEC-05]:** avaliações e registros de curso passam a ter
-> vínculo formal de integridade com a monitoria (`selection_id` com FK),
-> eliminando registros órfãos e impedindo exclusões em cascata destrutivas.
+Avaliações e registros de curso têm vínculo formal de integridade
+(`selection_id` e `(student_id, schoolterm_id)` com FK `restrict` e índice
+único), eliminando órfãos e impedindo duplicatas ou cascatas destrutivas
+(`DEC-05`).
 
 ### 4.22 Tabelas de apoio (framework)
 `password_resets`, `failed_jobs`, `jobs`, `personal_access_tokens`, `queue_monitor` (romanzipp) e as tabelas de permissão do Spatie (`permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`).
+
+> **Exceção de cascata (`DEC-05`):** `model_has_scholarships.scholarship_id` mantém
+> `ON DELETE CASCADE` apenas em relação ao catálogo de bolsas; não é histórico
+> acadêmico e a remoção do vínculo acompanha a extinção da bolsa.
 
 > **[Alvo Fase 2 — DEC-25]:** remover a tabela sem uso `password_resets`.
 

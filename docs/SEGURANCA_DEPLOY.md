@@ -74,6 +74,12 @@ verificado → ensaio em homologação → execução explícita com trava de ex
 única. O worker nunca migra nem semeia. Faça backup e teste o rollback antes de
 aplicar. Não use `migrate --force || true`.
 
+**Integridade referencial (`P0-C05`):** as migrations que endurecem FKs
+(`harden_referential_integrity`) executam o diagnóstico
+`database/diagnostics/orphans.sql` e falham com relatório quando há órfãos ou
+duplicatas. O `down()` recria os cascades originais apenas para rollback de
+desenvolvimento; em produção, a reversão segura é restaurar o backup verificado.
+
 ## Backup e continuidade
 
 A operação é em **servidor único** (`DEC-10`), com RTO de **4 a 8 horas** e RPO

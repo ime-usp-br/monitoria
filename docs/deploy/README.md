@@ -243,6 +243,13 @@ Migrations (`DEC-08`):
   # ou
   docker compose exec -T app php artisan migrate --force
   ```
+- **Integridade referencial (`DEC-05`):** antes de aplicar migrations que
+  convertem FKs para `ON DELETE RESTRICT` (a partir de `P0-C05`), execute o
+  diagnóstico `database/diagnostics/orphans.sql` no banco alvo. A migration
+  `harden_referential_integrity` para com relatório se encontrar órfãos ou
+  duplicatas de avaliações/cursos. O `down()` recria os cascades originais e é
+  destinado **apenas a rollback de desenvolvimento**; em produção, prefira
+  restaurar o backup verificado.
 - Seeders: `make seed` (bloqueado quando `DEPLOY_ENV=prod`).
 - **Falha rápida de configuração:** em `APP_ENV=production`, o boot valida
   `APP_DEBUG=false`, `APP_KEY`, `CERTIFICATE_SECRETARIA_EMAIL` e

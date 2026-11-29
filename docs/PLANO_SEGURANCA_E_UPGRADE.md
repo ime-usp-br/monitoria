@@ -559,6 +559,11 @@ Sem esses itens, o risco de regressão silenciosa é alto, especialmente em aute
 
 **Total:** 9 fases, ~12 PRs, **21–35 dias ideais** (4–6 semanas com um desenvolvedor; 2–3 semanas com dois). Adicionar buffer para imprevistos de Replicado/LaTeX e para janelas de banco.
 
+**Integridade referencial (`P0-C05`):** a fase de hardening inclui a conversão
+das FKs de histórico acadêmico para `ON DELETE RESTRICT`, o diagnóstico prévio
+de órfãos/duplicatas (`database/diagnostics/orphans.sql`) e índices únicos de
+avaliações e cursos, eliminando o efeito dominó sem apagar histórico.
+
 ### 9.3 Ordem de atualização das bibliotecas
 
 #### P0 — Fazer já, compatível com Laravel 8 / PHP 7.4
@@ -782,6 +787,7 @@ Laravel 12 é o mínimo suportado hoje (EOL 2027-02-24). Se o tempo apertar, est
 3. Aplicar as mitigações da seção 10: porta 3306 não exposta, usuário de aplicação com privilégios mínimos, backups com restore testado, monitoramento e segmentação de rede.
 4. Registrar a exceção no inventário de riscos e revisar periodicamente.
 5. O E2E continua usando MariaDB 10.5 por compatibilidade com o dump; isso é aceitável apenas como ambiente de teste.
+6. **Integridade referencial aplicada (`P0-C05`):** FKs de histórico acadêmico em `ON DELETE RESTRICT`, `UNIQUE` de `self_evaluations.selection_id`, `instructor_evaluations.selection_id` e `courses(student_id, schoolterm_id)`; cascata mantida apenas no catálogo de bolsas. Diagnóstico prévio em `database/diagnostics/orphans.sql` e `down()` restrito a rollback de desenvolvimento.
 
 #### Frontend/build
 
