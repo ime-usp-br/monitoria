@@ -110,20 +110,22 @@ class Student extends Model
 
     public function hasEnrollmentInEnrollmentPeriod()
     {
-        return $this->enrollments()->wherehas('schoolclass', function ($q) {
-                    return $q->whereHas('schoolterm', function($q){ 
-                        return $q->where('start_date_enrollments', '<=', now())->where('end_date_enrollments', '>=', now());
-                    });
-                })->first() ? 1 : 0;
+        return $this->getEnrollmentsInEnrollmentPeriod()->isNotEmpty() ? 1 : 0;
     }
 
     public function getEnrollmentsInEnrollmentPeriod()
     {
-        return $this->enrollments()->wherehas('schoolclass', function ($q) {
-                    return $q->whereHas('schoolterm', function($q){ 
-                        return $q->where('start_date_enrollments', '<=', now())->where('end_date_enrollments', '>=', now());
-                    });
-                })->get();
+        $term = app(SchoolTermLocator::class)->activeWindowFor('inscricao');
+
+        if (! $term) {
+            return $this->enrollments()->getRelated()->newCollection();
+        }
+
+        return $this->enrollments()
+            ->whereHas('schoolclass', function ($query) use ($term) {
+                return $query->whereBelongsTo($term);
+            })
+            ->get();
     }
     
     public static function getFromReplicadoByCodpes($codpes)

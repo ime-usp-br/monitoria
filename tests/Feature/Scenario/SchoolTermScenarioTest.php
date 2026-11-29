@@ -384,6 +384,34 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         Carbon::setTestNow();
     }
 
+    public function test_cen_schoolterm_023_status_encerrado_com_janela_aberta_nao_abre_periodo()
+    {
+        $this->createClosedTerm([
+            'start_date_enrollments' => '01/03/2026',
+            'end_date_enrollments' => '31/03/2026',
+        ]);
+
+        Carbon::setTestNow('2026-03-15 12:00:00');
+        $this->assertSame(0, SchoolTerm::isEnrollmentPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEnrollmentPeriod());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_cen_schoolterm_024_status_em_andamento_com_janela_expirada_nao_abre_periodo()
+    {
+        $this->createOpenTerm([
+            'start_date_evaluations' => '01/07/2026',
+            'end_date_evaluations' => '31/07/2026',
+        ]);
+
+        Carbon::setTestNow('2026-08-01 00:00:00');
+        $this->assertSame(0, SchoolTerm::isEvaluationPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEvaluationPeriod());
+
+        Carbon::setTestNow();
+    }
+
     // ------------------------------------------------------------------
 
     protected function payload(array $overrides = []): array

@@ -49,7 +49,8 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         $this->from('/')->actingAs($aluno)->get('/enrollments')->assertRedirect('/');
         $this->assertSessionHasWarningContaining('fechado');
 
-        // período aberto diverge do período em inscrições
+        // período em andamento com janela de inscrição já encerrada: a janela
+        // aberta de um período Encerrado não pode tornar a inscrição vigente.
         $nextYear = (int) now()->format('Y') + 1;
         SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => $nextYear,
@@ -69,7 +70,50 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         ]));
 
         $this->from('/')->actingAs($aluno)->get('/enrollments')->assertRedirect('/');
-        $this->assertSessionHasWarningContaining('secretaria');
+        $this->assertSessionHasWarningContaining('encerrado');
+    }
+
+    public function test_cen_enrollment_017_formulario_usa_somente_o_periodo_resolvido_pelo_locator()
+    {
+        $env = $this->seedEnvironment(['enrollment' => false]);
+        $term = $env['term'];
+
+        // inscrição no período vigente
+        $this->createEnrollment([
+            'student_id' => $env['student']->id,
+            'school_class_id' => $env['class']->id,
+            'voluntario' => 1,
+            'preferencia_horario' => 'Diurno',
+        ]);
+
+        // período Encerrado com janela de inscrição aberta e inscrição distinta:
+        // não pode influenciar a leitura de vigência do formulário
+        $closed = SchoolTerm::create(array_merge($this->openTermAttributes(), [
+            'year' => (int) now()->format('Y') + 1,
+            'period' => '2° Semestre',
+            'status' => 'Encerrado',
+        ]));
+        $closedClass = $this->createSchoolClass(['school_term_id' => $closed->id]);
+        $this->createEnrollment([
+            'student_id' => $env['student']->id,
+            'school_class_id' => $closedClass->id,
+            'voluntario' => 0,
+            'preferencia_horario' => 'Noturno',
+        ]);
+
+        $target = $this->createSchoolClass(['school_term_id' => $term->id, 'coddis' => 'MAC0202']);
+
+        $student = Student::where('codpes', $env['aluno']->codpes)->first();
+        $resolved = $student->getEnrollmentsInEnrollmentPeriod();
+
+        $this->assertCount(1, $resolved);
+        $this->assertSame($term->id, $resolved->first()->schoolclass->school_term_id);
+        $this->assertSame(1, $student->hasEnrollmentInEnrollmentPeriod());
+
+        $resp = $this->actingAs($env['aluno'])->get('/enrollments/create?school_class_id='.$target->id);
+        $resp->assertOk();
+        $resp->assertSee('value="Diurno" selected', false);
+        $resp->assertDontSee('value="Noturno" selected', false);
     }
 
     public function test_cen_enrollment_004_index_redireciona_para_envio_do_historico_quando_nao_enviado()

@@ -30,21 +30,20 @@ class EnrollmentController extends Controller
      */
     public function index()
     {
+        $locator = app(SchoolTermLocator::class);
+        $schoolterm = $locator->activeWindowFor('inscricao');
+
         if(!Auth::user()){
             Session::flash('alert-warning', 'Antes de se inscrever você precisa fazer login');
             return redirect('/');
         }elseif(!Auth::user()->hasRole('Aluno')){
             abort(403);
-        }elseif(!SchoolTerm::isEnrollmentPeriod()){
-            Session::flash('alert-warning', 'Período de inscrições encerrado');
+        }elseif(!$schoolterm){
+            Session::flash('alert-warning', $locator->forStage('inscricao')
+                ? 'Período de inscrições encerrado'
+                : 'Período letivo fechado');
             return redirect('/');
-        }elseif(!app(SchoolTermLocator::class)->forStage('inscricao')){
-            Session::flash('alert-warning', 'Período letivo fechado');
-            return redirect('/');
-        }elseif(app(SchoolTermLocator::class)->forStage('inscricao')->id != SchoolTerm::getSchoolTermInEnrollmentPeriod()->id){
-            Session::flash('alert-warning', 'Período letivo aberto é diferente do periodo letivo com inscrições abertas, favor informar a secretaria de monitoria.');
-            return redirect('/');
-        }                                 
+        }
 
         $estudante = Student::where(['codpes'=>Auth::user()->codpes])->first();
 
@@ -52,10 +51,10 @@ class EnrollmentController extends Controller
             return redirect(route('schoolRecords.create'));
         }
         
-        $turmas = SchoolClass::whereInEnrollmentPeriod()->whereHas('enrollments', function($query) use ($estudante){
+        $turmas = SchoolClass::whereBelongsTo($schoolterm)->whereHas('enrollments', function($query) use ($estudante){
                     return $query->where(['student_id'=>$estudante->id]);
                 })->get();
-        $turmas = $turmas->merge(SchoolClass::whereInEnrollmentPeriod()->whereDoesntHave('enrollments', function($query) use ($estudante){
+        $turmas = $turmas->merge(SchoolClass::whereBelongsTo($schoolterm)->whereDoesntHave('enrollments', function($query) use ($estudante){
                     return $query->where(['student_id'=>$estudante->id]);
                 })->orderBy("coddis")->get());
 
@@ -69,12 +68,14 @@ class EnrollmentController extends Controller
      */
     public function create(CreateEnrollmentRequest $request)
     {
+        $schoolterm = app(SchoolTermLocator::class)->activeWindowFor('inscricao');
+
         if(!Auth::user()){
             Session::flash('alert-warning', 'Antes de se inscrever você precisa fazer login');
             return redirect('/');
         }elseif(!Auth::user()->hasRole('Aluno')){
             abort(403);
-        }elseif(!SchoolTerm::isEnrollmentPeriod()){
+        }elseif(!$schoolterm){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
         } 
@@ -82,8 +83,6 @@ class EnrollmentController extends Controller
         $validated = $request->validated();
         
         $estudante = Student::where(['codpes'=>Auth::user()->codpes])->first();
-
-        $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
 
         if(SchoolClass::whereBelongsTo($schoolterm)->whereHas("enrollments", 
                     function($query)use($estudante){$query->whereBelongsTo($estudante);})
@@ -105,12 +104,14 @@ class EnrollmentController extends Controller
      */
     public function store(StoreEnrollmentRequest $request)
     {
+        $schoolterm = app(SchoolTermLocator::class)->activeWindowFor('inscricao');
+
         if(!Auth::user()){
             Session::flash('alert-warning', 'Antes de se inscrever você precisa fazer login');
             return redirect('/');
         }elseif(!Auth::user()->hasRole('Aluno')){
             abort(403);
-        }elseif(!SchoolTerm::isEnrollmentPeriod()){
+        }elseif(!$schoolterm){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
         } 
@@ -122,8 +123,6 @@ class EnrollmentController extends Controller
 
         $scholarships = array_key_exists('scholarships', $validated) ? $validated['scholarships'] : [];
         unset($validated['scholarships']);
-
-        $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
 
         if((int) $turma->school_term_id !== (int) $schoolterm->id){
             throw ValidationException::withMessages([
@@ -216,7 +215,7 @@ class EnrollmentController extends Controller
             abort(403);
         }
 
-        if(!$isManager && !SchoolTerm::isEnrollmentPeriod()){
+        if(!$isManager && !app(SchoolTermLocator::class)->activeWindowFor('inscricao')){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
         }
@@ -252,7 +251,7 @@ class EnrollmentController extends Controller
         $scholarships = array_key_exists('scholarships', $validated) ? $validated['scholarships'] : [];
         unset($validated['scholarships']);
 
-        $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
+        $schoolterm = app(SchoolTermLocator::class)->activeWindowFor('inscricao');
 
         app(EnrollmentEligibility::class)->assertHasSchoolRecord(
             Student::where(['codpes'=>Auth::user()->codpes])->firstOrFail(),
@@ -295,7 +294,7 @@ class EnrollmentController extends Controller
             return redirect('/');
         }elseif(!Auth::user()->hasRole('Aluno')){
             abort(403);
-        }elseif(!SchoolTerm::isEnrollmentPeriod()){
+        }elseif(!app(SchoolTermLocator::class)->activeWindowFor('inscricao')){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
         } 

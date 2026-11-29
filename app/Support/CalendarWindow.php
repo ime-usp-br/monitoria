@@ -41,16 +41,22 @@ class CalendarWindow
 
     public static function isOpen(?string $start, ?string $end, ?Carbon $moment = null): bool
     {
-        $startAt = self::startOfDayInclusive($start);
-        $endAt = self::endOfDayInclusive($end);
+        return self::isOpenBetween(
+            self::startOfDayInclusive($start),
+            self::endOfDayInclusive($end),
+            $moment
+        );
+    }
 
-        if ($startAt === null || $endAt === null) {
+    public static function isOpenBetween(?Carbon $start, ?Carbon $end, ?Carbon $moment = null): bool
+    {
+        if ($start === null || $end === null) {
             return false;
         }
 
         $moment ??= self::now();
 
-        return $startAt->lessThanOrEqualTo($moment) && $endAt->greaterThanOrEqualTo($moment);
+        return $start->lessThanOrEqualTo($moment) && $end->greaterThanOrEqualTo($moment);
     }
 
     private static function parse(string $value): Carbon

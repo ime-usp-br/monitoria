@@ -4,6 +4,7 @@
 
 @section('content')
 @parent
+@php($requisitionTerm = app(\App\Services\SchoolTermLocator::class)->activeWindowFor('solicitacao'))
 <div id="layout_conteudo">
     <div class="justify-content-center">
         <div class="col-md-12">
@@ -27,7 +28,7 @@
                         Preencher um formulário para cada turma
                     </p>
                 @else
-                    @if(App\Models\SchoolTerm::isRequisitionPeriod())
+                    @if($requisitionTerm)
                         <p class="alert alert-warning rounded-0 text-center">
                             Você não ministra turmas esse semestre
                         </p>
@@ -37,7 +38,7 @@
                         </p>
                     @endif
                 @endif
-                @if(App\Models\SchoolTerm::isRequisitionPeriod())
+                @if($requisitionTerm)
                     <p class="text-right">
                         <a class="btn btn-outline-primary"
                             data-toggle="modal"

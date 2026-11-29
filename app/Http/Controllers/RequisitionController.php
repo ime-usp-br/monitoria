@@ -45,26 +45,25 @@ class RequisitionController extends Controller
             abort(403);
         }
 
+        $locator = app(SchoolTermLocator::class);
+        $activeWindow = $locator->activeWindowFor('solicitacao');
+
         // Docente mantém as janelas do fluxo de solicitação; Secretaria/Admin
         // consultam qualquer período selecionado para dar autonomia (DEC-12B).
         if(!$manager && $isDocente && !$isMembro){
-            if(!app(SchoolTermLocator::class)->forStage('solicitacao')){
+            if(!$locator->forStage('solicitacao')){
                 Session::flash('alert-warning', 'Período letivo fechado');
                 return redirect('/');
             }
-            if(!SchoolTerm::isRequisitionPeriod()){
+            if(!$activeWindow){
                 Session::flash('alert-warning', 'Período de solicitação de monitores encerrado');
-                return redirect('/');
-            }
-            if(app(SchoolTermLocator::class)->forStage('solicitacao')->id != SchoolTerm::getSchoolTermInRequisitionPeriod()->id){
-                Session::flash('alert-warning', 'Período letivo aberto é diferente do periodo letivo com solicitação de monitores abertas, favor informar a secretaria de monitoria.');
                 return redirect('/');
             }
         }
 
         $schoolterm = $request->filled('periodoId')
             ? SchoolTerm::findOrFail($request->integer('periodoId'))
-            : (app(SchoolTermLocator::class)->forStage('solicitacao') ?? SchoolTerm::getLatest());
+            : ($activeWindow ?? $locator->forStage('solicitacao') ?? SchoolTerm::getLatest());
 
         if(!$schoolterm){
             Session::flash('alert-warning', 'Não foi encontrado um periodo letivo.');

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Enums\SchoolTermStatus;
 use App\Models\SchoolTerm;
+use App\Support\CalendarWindow;
+use Carbon\Carbon;
 
 class SchoolTermLocator
 {
@@ -26,6 +28,17 @@ class SchoolTermLocator
         'encerrado' => [SchoolTermStatus::Encerrado],
         'atestado' => [SchoolTermStatus::Encerrado],
         'relatorio' => [SchoolTermStatus::Encerrado],
+    ];
+
+    /**
+     * Janela civil correspondente a cada etapa que possui prazo próprio.
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const WINDOWS = [
+        'solicitacao' => ['start_date_requisitions', 'end_date_requisitions'],
+        'inscricao' => ['start_date_enrollments', 'end_date_enrollments'],
+        'avaliacao' => ['start_date_evaluations', 'end_date_evaluations'],
     ];
 
     /** @var array<string, SchoolTerm|null> */
@@ -58,6 +71,54 @@ class SchoolTermLocator
         }
 
         return $this->memo[$key];
+    }
+
+    /**
+     * Resolve o período cuja etapa está vigente reconciliando o status
+     * canônico com a janela civil correspondente. A janela é inclusiva até
+     * 23:59:59 do último dia.
+     */
+    public function activeWindowFor(string $stage, ?Carbon $moment = null): ?SchoolTerm
+    {
+        $window = self::WINDOWS[$stage] ?? null;
+        $statuses = self::STAGES[$stage] ?? null;
+
+        if ($window === null || $statuses === null) {
+            return null;
+        }
+
+        $moment ??= CalendarWindow::now();
+
+        $key = 'window:'.$stage.':'.$moment->format('Y-m-d H:i:s');
+
+        if (array_key_exists($key, $this->memo)) {
+            return $this->memo[$key];
+        }
+
+        $statusValues = array_map(
+            static fn (SchoolTermStatus $status): string => $status->value,
+            $statuses
+        );
+
+        $term = SchoolTerm::query()
+            ->whereIn('status', $statusValues)
+            ->whereDate($window[0], '<=', $moment->toDateString())
+            ->whereDate($window[1], '>=', $moment->toDateString())
+            ->orderByDesc('year')
+            ->orderByDesc('period')
+            ->get()
+            ->first(static fn (SchoolTerm $candidate): bool => CalendarWindow::isOpen(
+                $candidate->{$window[0]},
+                $candidate->{$window[1]},
+                $moment
+            ));
+
+        return $this->memo[$key] = $term;
+    }
+
+    public function isWindowOpen(string $stage, ?Carbon $moment = null): bool
+    {
+        return $this->activeWindowFor($stage, $moment) !== null;
     }
 
     /**

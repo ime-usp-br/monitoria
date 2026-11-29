@@ -59,7 +59,7 @@ class RequisitionScenarioTest extends ScenarioTestCase
             'start_date_evaluations' => now()->subDays(30)->format('d/m/Y'),
             'end_date_evaluations' => now()->subDays(20)->format('d/m/Y'),
         ]);
-        // Closed term with the ACTIVE requisition window
+        // Janela ativa em período Encerrado não pode decidir vigência.
         SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => (int) now()->format('Y') + 1,
             'period' => '2° Semestre',
@@ -67,7 +67,7 @@ class RequisitionScenarioTest extends ScenarioTestCase
         ]));
 
         $this->from('/')->actingAs($docente)->get('/requisitions')->assertRedirect('/');
-        $this->assertSessionHasWarningContaining('secretaria');
+        $this->assertSessionHasWarningContaining('solicitação');
     }
 
     public function test_cen_requisition_005_index_lista_as_turmas_do_docente_no_periodo_de_solicitacao()

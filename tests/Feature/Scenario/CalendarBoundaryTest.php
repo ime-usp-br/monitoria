@@ -60,6 +60,58 @@ class CalendarBoundaryTest extends ScenarioTestCase
         Carbon::setTestNow();
     }
 
+    public function test_status_encerrado_com_datas_abertas_nao_decide_vigencia(): void
+    {
+        $this->createClosedTerm([
+            'start_date_requisitions' => '01/02/2026',
+            'end_date_requisitions' => '28/02/2026',
+            'start_date_enrollments' => '01/03/2026',
+            'end_date_enrollments' => '31/03/2026',
+            'start_date_evaluations' => '01/07/2026',
+            'end_date_evaluations' => '31/07/2026',
+        ]);
+
+        Carbon::setTestNow(Carbon::parse('2026-02-15 12:00:00', 'America/Sao_Paulo'));
+        $this->assertSame(0, SchoolTerm::isRequisitionPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInRequisitionPeriod());
+
+        Carbon::setTestNow(Carbon::parse('2026-03-15 12:00:00', 'America/Sao_Paulo'));
+        $this->assertSame(0, SchoolTerm::isEnrollmentPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEnrollmentPeriod());
+
+        Carbon::setTestNow(Carbon::parse('2026-07-15 12:00:00', 'America/Sao_Paulo'));
+        $this->assertSame(0, SchoolTerm::isEvaluationPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEvaluationPeriod());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_status_em_andamento_com_datas_expiradas_nao_decide_vigencia(): void
+    {
+        $this->createOpenTerm([
+            'start_date_requisitions' => '01/02/2026',
+            'end_date_requisitions' => '28/02/2026',
+            'start_date_enrollments' => '01/03/2026',
+            'end_date_enrollments' => '31/03/2026',
+            'start_date_evaluations' => '01/07/2026',
+            'end_date_evaluations' => '31/07/2026',
+        ]);
+
+        Carbon::setTestNow(Carbon::parse('2026-03-01 00:00:00', 'America/Sao_Paulo'));
+        $this->assertSame(0, SchoolTerm::isRequisitionPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInRequisitionPeriod());
+
+        Carbon::setTestNow(Carbon::parse('2026-04-01 00:00:00', 'America/Sao_Paulo'));
+        $this->assertSame(0, SchoolTerm::isEnrollmentPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEnrollmentPeriod());
+
+        Carbon::setTestNow(Carbon::parse('2026-08-01 00:00:00', 'America/Sao_Paulo'));
+        $this->assertSame(0, SchoolTerm::isEvaluationPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEvaluationPeriod());
+
+        Carbon::setTestNow();
+    }
+
     public function test_calendar_window_usa_fuso_de_sao_paulo_e_fim_do_dia(): void
     {
         $this->assertSame('America/Sao_Paulo', CalendarWindow::timezone());

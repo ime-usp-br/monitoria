@@ -4,6 +4,7 @@
 
 @section('content')
 @parent
+@php($evaluationTerm = app(\App\Services\SchoolTermLocator::class)->activeWindowFor('avaliacao'))
 <div id="layout_conteudo">
     <div class="justify-content-center">
         <div class="col-md-12">
@@ -33,8 +34,8 @@
                                 @if($selection->instructorevaluation)
                                     <a href="{{ route('instructorevaluations.show', $selection->instructorevaluation) }}" class="btn btn-outline-dark btn-sm">Visualizar</a>
                                 @endif
-                                @if(App\Models\SchoolTerm::isEvaluationPeriod())
-                                    @if($selection->schoolclass->schoolterm->id == App\Models\SchoolTerm::getSchoolTermInEvaluationPeriod()->id)
+                                @if($evaluationTerm)
+                                    @if($selection->schoolclass->schoolterm->id == $evaluationTerm->id)
                                         @if($selection->instructorevaluation)
                                             <a href="{{ route('instructorevaluations.edit', $selection->instructorevaluation) }}" class="btn btn-outline-dark btn-sm">Editar</a>
                                         @else

@@ -88,22 +88,6 @@ class SchoolClass extends Model
         return $this->hasMany(Selection::class);
     }
 
-    public static function whereInEnrollmentPeriod()
-    {
-        return SchoolClass::whereHas('schoolterm', function($query){
-            $query->where('start_date_enrollments', '<=', now())
-            ->where('end_date_enrollments', '>=', now()->startOfDay());
-        });
-    }
-
-    public static function whereInRequisitionPeriod()
-    {
-        return SchoolClass::whereHas('schoolterm', function($query){
-            $query->where('start_date_requisitions', '<=', now())
-            ->where('end_date_requisitions', '>=', now()->startOfDay());
-        });
-    }
-
     public static function whereInOpenSchoolTerm()
     {
         return SchoolClass::whereHas('schoolterm', function($query){

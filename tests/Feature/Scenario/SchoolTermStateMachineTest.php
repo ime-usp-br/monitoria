@@ -141,6 +141,27 @@ class SchoolTermStateMachineTest extends ScenarioTestCase
         $this->assertDatabaseHas('school_terms', ['id' => $term->id, 'status' => 'Encerrado']);
     }
 
+    public function test_vigencia_reconcilia_status_canonico_com_datas(): void
+    {
+        $term = $this->createClosedTerm([
+            'start_date_enrollments' => '01/03/2026',
+            'end_date_enrollments' => '31/03/2026',
+        ]);
+
+        Carbon::setTestNow('2026-03-15 12:00:00');
+        $this->assertSame(0, SchoolTerm::isEnrollmentPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEnrollmentPeriod());
+
+        Carbon::setTestNow('2026-04-15 12:00:00');
+        $term->status = 'Em Andamento';
+        $term->save();
+
+        $this->assertSame(0, SchoolTerm::isEnrollmentPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEnrollmentPeriod());
+
+        Carbon::setTestNow();
+    }
+
     private function payload(array $overrides = []): array
     {
         return array_merge([

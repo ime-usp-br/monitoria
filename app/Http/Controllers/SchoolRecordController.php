@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use App\Models\SchoolRecord;
-use App\Models\SchoolTerm;
 use App\Models\Student;
 use App\Models\Enrollment;
 use App\Services\DepartmentScope;
+use App\Services\SchoolTermLocator;
 use Session;
 use Auth;
 
@@ -37,7 +37,7 @@ class SchoolRecordController extends Controller
     {
         if(!Auth::user()->hasRole('Aluno')){
             abort(403);
-        }elseif(!SchoolTerm::isEnrollmentPeriod()){
+        }elseif(!app(SchoolTermLocator::class)->activeWindowFor('inscricao')){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
         }
@@ -53,16 +53,16 @@ class SchoolRecordController extends Controller
      */
     public function store(StoreSchoolRecordRequest $request)
     {
+        $schoolterm = app(SchoolTermLocator::class)->activeWindowFor('inscricao');
+
         if(!Auth::user()->hasRole('Aluno')){
             abort(403);
-        }elseif(!SchoolTerm::isEnrollmentPeriod()){
+        }elseif(!$schoolterm){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
         }
 
         $validated = $request->validated();
-
-        $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
 
         DB::transaction(function () use ($validated, $schoolterm) {
             $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
@@ -111,9 +111,11 @@ class SchoolRecordController extends Controller
      */
     public function update(UpdateSchoolRecordRequest $request, SchoolRecord $schoolRecord)
     {
+        $schoolterm = app(SchoolTermLocator::class)->activeWindowFor('inscricao');
+
         if(!Auth::user()->hasRole('Aluno')){
             abort(403);
-        }elseif(!SchoolTerm::isEnrollmentPeriod()){
+        }elseif(!$schoolterm){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
         }
@@ -121,8 +123,6 @@ class SchoolRecordController extends Controller
         $this->authorize("update", $schoolRecord);
 
         $validated = $request->validated();
-
-        $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
 
         DB::transaction(function () use ($validated, $schoolterm, $schoolRecord) {
             $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
