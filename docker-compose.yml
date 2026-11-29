@@ -28,6 +28,11 @@ x-app-environment: &app-environment
   LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
   LOG_DEPRECATIONS_CHANNEL: ${LOG_DEPRECATIONS_CHANNEL:-null}
   LOG_LEVEL: ${LOG_LEVEL:-debug}
+  LOG_DAILY_DAYS: ${LOG_DAILY_DAYS:-60}
+  QUEUE_RETRY_AFTER: ${QUEUE_RETRY_AFTER:-3900}
+  TECH_ALERT_EMAIL: ${TECH_ALERT_EMAIL:-}
+  HEALTH_SCHEDULER_MAX_AGE: ${HEALTH_SCHEDULER_MAX_AGE:-300}
+  ALERTS_SCHEDULER_MAX_AGE: ${ALERTS_SCHEDULER_MAX_AGE:-93600}
 
   DB_CONNECTION: ${DB_CONNECTION:?DB_CONNECTION é obrigatório}
   DB_HOST: ${DB_HOST:?DB_HOST é obrigatório (domínio do banco externo)}
@@ -114,6 +119,9 @@ x-app-environment: &app-environment
   SENTRY_LARAVEL_DSN: ${SENTRY_LARAVEL_DSN:-}
   SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
   SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-}
+  SENTRY_SEND_DEFAULT_PII: "false"
+  SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED: "false"
+  SENTRY_BREADCRUMBS_SQL_BINDINGS_ENABLED: "false"
 
 services:
   app:
@@ -159,7 +167,7 @@ services:
       - default
     security_opt:
       - no-new-privileges:true
-    stop_grace_period: 60s
+    stop_grace_period: 90s
     logging:
       driver: json-file
       options:
@@ -183,7 +191,7 @@ services:
       - default
     security_opt:
       - no-new-privileges:true
-    stop_grace_period: 60s
+    stop_grace_period: 90s
     healthcheck:
       test: ["CMD-SHELL", "php artisan monitoria:health --scheduler-only"]
       interval: 30s

@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Services;
+
+use App\Mail\NotifyTechnicalAlert;
+use App\Support\CorrelationId;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Alertas técnicos automáticos (DEC-20).
+ *
+ * Toda notificação passa por aqui: registra no canal `alerts` (sem PII),
+ * envia e-mail para TECH_ALERT_EMAIL quando configurado e aplica deduplicação
+ * para não inundar a caixa em caso de erro repetido.
+ */
+class TechnicalAlertService
+{
+    /**
+     * @param  array<string, scalar|null>  $details
+     */
+    public function notify(string $title, array $details = [], ?string $dedupeKey = null): void
+    {
+        if ($dedupeKey !== null && ! $this->shouldSend($dedupeKey)) {
+            return;
+        }
+
+        $context = [
+            'title' => $title,
+            'correlation_id' => CorrelationId::get(),
+            'details' => $details,
+        ];
+
+        try {
+            Log::channel('alerts')->error($title, $context);
+        } catch (Throwable) {
+            // O canal de log não pode derrubar o fluxo que gerou o alerta.
+        }
+
+        $email = trim((string) config('monitoria.alerts.email'));
+
+        if ($email === '') {
+            return;
+        }
+
+        try {
+            Mail::to($email)->send(new NotifyTechnicalAlert($title, $details, CorrelationId::current()));
+        } catch (Throwable $exception) {
+            try {
+                Log::channel('alerts')->error('Falha ao enviar e-mail de alerta técnico.', [
+                    'error' => $exception->getMessage(),
+                    'correlation_id' => CorrelationId::get(),
+                ]);
+            } catch (Throwable) {
+                // Silencioso por definição.
+            }
+        }
+    }
+
+    public function reportException(Throwable $exception): void
+    {
+        $request = app()->runningInConsole() ? null : request();
+
+        $details = [
+            'exception' => $exception::class,
+            'message' => Str::limit($exception->getMessage(), 1000),
+            'method' => $request?->method(),
+            'path' => $request === null ? 'console' : '/'.$request->path(),
+            'route' => $request?->route()?->getName(),
+        ];
+
+        $this->notify(
+            'Erro 500 na aplicação',
+            $details,
+            'exception:'.sha1($exception::class.'|'.$exception->getFile().'|'.$exception->getLine())
+        );
+    }
+
+    public function reportFailedJob(string $jobName, ?string $connection, ?string $queue, Throwable $exception): void
+    {
+        $this->notify(
+            'Job falhou definitivamente na fila',
+            [
+                'job' => $jobName,
+                'connection' => $connection,
+                'queue' => $queue,
+                'exception' => $exception::class,
+                'message' => Str::limit($exception->getMessage(), 1000),
+            ],
+            'job:'.sha1($jobName.'|'.$exception::class)
+        );
+    }
+
+    public function reportSchedulerMissing(?int $ageSeconds): void
+    {
+        $this->notify(
+            'Agendador sem heartbeat',
+            ['age_seconds' => $ageSeconds ?? 'ausente'],
+            'scheduler-heartbeat'
+        );
+    }
+
+    private function shouldSend(string $dedupeKey): bool
+    {
+        $minutes = max(1, (int) config('monitoria.alerts.dedupe_minutes', 15));
+
+        try {
+            return Cache::add('tech-alert:'.sha1($dedupeKey), true, now()->addMinutes($minutes));
+        } catch (Throwable) {
+            return true;
+        }
+    }
+}

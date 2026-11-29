@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Middleware\CorrelationIdMiddleware;
 use App\Http\Middleware\FreezeE2eClock;
 use App\Http\Middleware\RateLimitLogin;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\SanitizeLoginRedirect;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustHosts;
+use App\Services\TechnicalAlertService;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -38,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $middleware->prepend(TrustHosts::class);
+        $middleware->prepend(CorrelationIdMiddleware::class);
 
         $webAppend = [SanitizeLoginRedirect::class];
 
@@ -57,5 +60,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Alerta automático de erro 500 (DEC-20). O callback só roda para
+        // exceções reportáveis; 404/403/422 e validação já são excluídos pelo
+        // handler do framework. Nunca envia payload, cookies ou SQL.
+        $exceptions->report(function (\Throwable $exception) {
+            try {
+                app(TechnicalAlertService::class)->reportException($exception);
+            } catch (\Throwable) {
+                // Observabilidade nunca pode mascarar a exceção original.
+            }
+        });
     })->create();

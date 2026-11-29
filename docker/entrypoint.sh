@@ -188,7 +188,12 @@ case "$ROLE" in
     worker)
         wait_for_web_ready
         echo "[entrypoint] iniciando worker de fila"
-        exec php artisan queue:work --tries=3 --timeout=120 --max-time=3600 --sleep=3
+        # Timeout do worker alinhado ao job mais longo (importação de turmas,
+        # 3600s). `retry_after` do database (QUEUE_RETRY_AFTER, padrão 3900s)
+        # é estritamente maior para o job nunca ser reenfileirado em execução.
+        # Jobs longos declaram $tries=1 e $timeout próprios; os demais usam o
+        # backoff progressivo das classes.
+        exec php artisan queue:work --tries=3 --timeout=3600 --max-time=7200 --sleep=3
         ;;
     scheduler)
         wait_for_web_ready

@@ -98,15 +98,21 @@ semestral de restauração** em homologação. Detalhes em `docs/deploy/README.m
 ## Monitoramento e resposta
 
 Alertas automáticos leves (`DEC-20`) para erros 500, `failed_jobs` e ausência de
-execução do agendador, via Sentry/GlitchTip com `send_default_pii = false` (sem
-PII e sem valores de SQL) ou e-mail técnico. O serviço `scheduler` tem
-healthcheck próprio via `php artisan monitoria:health --scheduler-only`, que
-falha quando o heartbeat `storage/framework/scheduler.last-run` fica mais de
-300s sem atualização. `/up` permanece como probe de container, acompanhado de
-`monitoria:health --deep` (banco, fila e armazenamento); logs têm rotação de 30 a
-90 dias, identificador de correlação por requisição e não gravam dados pessoais
-sensíveis. O guia rápido de diagnóstico e resposta a incidentes está em
-`docs/deploy/README.md` (seção 12.1).
+execução do agendador. O e-mail técnico (`TECH_ALERT_EMAIL`) recebe
+`NotifyTechnicalAlert` de forma síncrona e o canal `alerts` registra a mesma
+ocorrência; erros repetidos são deduplicados. Sentry/GlitchTip opera com
+`send_default_pii = false`, sem breadcrumbs SQL/bindings e com
+`App\Support\SentryScrubber` removendo request, usuário, extra e SQL antes do
+envio. O serviço `scheduler` tem healthcheck próprio via
+`php artisan monitoria:health --scheduler-only`, que falha quando o heartbeat
+`storage/framework/scheduler.last-run` fica mais de 300s sem atualização. `/up`
+permanece como probe de container, acompanhado de `monitoria:health` (banco,
+fila, storage, scheduler e `failed_jobs` recentes). O worker usa
+`--timeout=3600` e `QUEUE_RETRY_AFTER=3900` (maior que o timeout),
+`stop_grace_period: 90s` e backoff progressivo. Logs têm rotação de 60 dias
+(configurável entre 30 e 90), identificador de correlação por requisição/job
+(`X-Request-Id`) e não gravam PII/SQL. O guia rápido de diagnóstico e resposta a
+incidentes está em `docs/deploy/README.md` (seção 12.1).
 
 **Replicado (`P1-C03`, `DEC-12`):** todo acesso passa por
 `ReplicadoService`, com `REPLICADO_TIMEOUT`/`REPLICADO_RETRY`, cache curto apenas

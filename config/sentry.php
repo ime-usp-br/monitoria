@@ -27,7 +27,13 @@ return [
     'profiles_sample_rate' => env('SENTRY_PROFILES_SAMPLE_RATE') === null ? null : (float)env('SENTRY_PROFILES_SAMPLE_RATE'),
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#send-default-pii
-    'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
+    // DEC-20/DEC-17: monitoramento sem dados pessoais.
+    'send_default_pii' => false,
+
+    // Remove requisição, cookies, cabeçalhos de autorização e contexto extra
+    // antes do envio. Array callable (e não Closure) para sobreviver ao
+    // `config:cache`. Ver App\Support\SentryScrubber.
+    'before_send' => [\App\Support\SentryScrubber::class, 'beforeSend'],
 
     // Breadcrumb specific configuration
     'breadcrumbs' => [
@@ -40,8 +46,8 @@ return [
         // Capture Livewire components like routes as breadcrumbs
         'livewire' => env('SENTRY_BREADCRUMBS_LIVEWIRE_ENABLED', true),
 
-        // Capture SQL queries as breadcrumbs
-        'sql_queries' => env('SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED', true),
+        // Capture SQL queries as breadcrumbs (desativado: pode conter PII).
+        'sql_queries' => env('SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED', false),
 
         // Capture SQL query bindings (parameters) in SQL query breadcrumbs
         'sql_bindings' => env('SENTRY_BREADCRUMBS_SQL_BINDINGS_ENABLED', false),
@@ -64,8 +70,8 @@ return [
         // Capture queue jobs as spans when executed on the sync driver
         'queue_jobs' => env('SENTRY_TRACE_QUEUE_JOBS_ENABLED', true),
 
-        // Capture SQL queries as spans
-        'sql_queries' => env('SENTRY_TRACE_SQL_QUERIES_ENABLED', true),
+        // Capture SQL queries as spans (desativado: pode conter PII)
+        'sql_queries' => env('SENTRY_TRACE_SQL_QUERIES_ENABLED', false),
 
         // Capture where the SQL query originated from on the SQL query spans
         'sql_origin' => env('SENTRY_TRACE_SQL_ORIGIN_ENABLED', true),

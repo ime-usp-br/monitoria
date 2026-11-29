@@ -20,8 +20,11 @@ class ComposeSchedulerTest extends TestCase
 
         $scheduler = $compose['services']['scheduler'];
         $this->assertSame('scheduler', $scheduler['environment']['CONTAINER_ROLE']);
-        $this->assertSame('60s', $scheduler['stop_grace_period']);
+        $this->assertSame('90s', $scheduler['stop_grace_period']);
         $this->assertArrayHasKey('healthcheck', $scheduler);
+
+        $worker = $compose['services']['worker'];
+        $this->assertSame('90s', $worker['stop_grace_period']);
     }
 
     public function test_entrypoint_aceita_role_scheduler_e_env_example_nao_migra()

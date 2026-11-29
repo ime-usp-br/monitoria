@@ -63,7 +63,7 @@ class ReplicadoService
         try {
             return Pessoa::obterNome($codpes);
         } catch (Throwable $exception) {
-            Log::warning('Replicado indisponível ao obter nome.', ['codpes' => $codpes, 'error' => $exception->getMessage()]);
+            Log::warning('Replicado indisponível ao obter nome.', ['error' => $exception->getMessage()]);
 
             return null;
         }
@@ -81,7 +81,7 @@ class ReplicadoService
         try {
             return (array) Pessoa::vinculos($codpes);
         } catch (Throwable $exception) {
-            Log::warning('Replicado indisponível ao obter vínculos.', ['codpes' => $codpes, 'error' => $exception->getMessage()]);
+            Log::warning('Replicado indisponível ao obter vínculos.', ['error' => $exception->getMessage()]);
 
             return [];
         }

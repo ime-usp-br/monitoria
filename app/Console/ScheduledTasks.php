@@ -26,6 +26,19 @@ class ScheduledTasks
 
     public function register(Schedule $schedule): void
     {
+        // Heartbeat dedicado (DEC-20): independente do fechamento de períodos,
+        // permite que `monitoria:health --scheduler-only` detecte o scheduler
+        // parado em minutos.
+        $schedule->call(fn () => $this->touchHeartbeat())
+            ->name('monitoria:scheduler-heartbeat')
+            ->everyMinute()
+            ->withoutOverlapping(5);
+
+        $schedule->command('monitoria:alerts')
+            ->name('monitoria:alerts')
+            ->hourly()
+            ->withoutOverlapping(30);
+
         $schedule->call(fn () => $this->runScheduledEmails())
             ->name('monitoria:scheduled-emails')
             ->everyMinute()

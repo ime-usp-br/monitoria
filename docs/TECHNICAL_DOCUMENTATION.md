@@ -376,7 +376,13 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 - **Privacidade (`DEC-16`, `DEC-17`):** minimização de dados; remoção de telefone pessoal das listagens e da consulta de sexo; aviso preventivo nos campos livres (*"Evite inserir dados médicos ou informações pessoais sensíveis"*); no relatório interno em PDF mantêm-se nomes e cursos, **removendo a exposição de e-mails na listagem impressa**; **Aviso de Privacidade** curto no rodapé e na inscrição, informando finalidade, quem acessa, cookies essenciais e retenção, e esclarecendo que dados cadastrais oficiais vêm do Júpiter/Replicado e devem ser retificados junto à Secretaria de Graduação. Atendimento a titulares pelo canal `monitoria@ime.usp.br`; dados e arquivos restritos à infraestrutura institucional USP, **sem armazenamento externo (ex.: Amazon S3)**; Sentry/GlitchTip com `send_default_pii = false` e sem valores de SQL.
 - **Idioma e acessibilidade (`DEC-22`, `TEC-11`):** sistema oficialmente **monolíngue em `pt-BR`**, sem infraestrutura de tradução; conformidade prática **WCAG 2.1/2.2 Nível AA** nos fluxos principais (teclado, rótulos, contraste e zoom), mantendo o tema institucional USP/Bootstrap. Inclui `<html lang="pt-BR">`, `locale = 'pt_BR'` e traduções do Laravel em português, IDs únicos, `<label for>` associados, `<main>`/`<nav>`/`<thead scope>`, `role="dialog"`, `role="alert"`/`aria-live`, nomes acessíveis em botões de ícone, trava contra duplo clique e páginas 403/404/500 em português. Limites de formulário visíveis, feedback de sucesso/erro por campo e alerta ao sair de formulário longo sem salvar.
 - **Correções técnicas pontuais (`TEC-10`):** classe de e-mail correta no teste de avaliação do docente; leitura apenas de atributos existentes em `MailTemplateContext`; `periodoId` incluído no modal de busca de turmas; falha explícita no atestado sem `CERTIFICATE_SECRETARIA_EMAIL`; nomes de gráficos sem colisão e `create_graphs.py` robusto a `courses` vazio; `ShouldBeUnique` real e proteção contra divisão por zero em jobs; `CspReportController` sem `user:pass@`; `school_term_id` obrigatório nas buscas de turma em `store`/importação.
-- **Configuração de runtime (`TEC-09`):** `config/monitoria.php` é a fonte única de `unidade`, `is_supervisor`, `force_https`, `trusted_proxies`, `log_as_administrator`, `e2e.*`, `replicado.pathlog`, `report.python_cmd` e `backup.*`. Nenhum arquivo de `app/`, `routes/`, `resources/` ou `bootstrap/` chama `env()`; o `bootstrap/app.php` carrega a mesma fonte diretamente porque o repositório de configuração ainda não está vinculado naquele ponto. Em `APP_ENV=production`, o `AppServiceProvider@boot` valida `APP_DEBUG=false`, `APP_KEY` não vazia, `CERTIFICATE_SECRETARIA_EMAIL` e `EXTERNAL_REPORT_TOKEN`, falhando com mensagem clara. Não há redirecionamento global de e-mail: `Mailpit` é usado apenas em desenvolvimento/teste.
+- **Configuração de runtime (`TEC-09`):** `config/monitoria.php` é a fonte única de `unidade`, `is_supervisor`, `force_https`, `trusted_proxies`, `log_as_administrator`, `e2e.*`, `replicado.pathlog`, `report.python_cmd`, `backup.*`, `alerts.*` (`TECH_ALERT_EMAIL`, deduplicação e janela de `failed_jobs`) e `health.*`. Nenhum arquivo de `app/`, `routes/`, `resources/` ou `bootstrap/` chama `env()`; o `bootstrap/app.php` carrega a mesma fonte diretamente porque o repositório de configuração ainda não está vinculado naquele ponto. Em `APP_ENV=production`, o `AppServiceProvider@boot` valida `APP_DEBUG=false`, `APP_KEY` não vazia, `CERTIFICATE_SECRETARIA_EMAIL` e `EXTERNAL_REPORT_TOKEN`, falhando com mensagem clara. Não há redirecionamento global de e-mail: `Mailpit` é usado apenas em desenvolvimento/teste.
+> **Implementado (`P1-C09`, `DEC-20`):** logs `daily` (60 dias) e canal `alerts`;
+> `X-Request-Id`/`correlation_id` em requisições e jobs; Sentry sem PII e sem SQL
+> (`before_send` + `SentryScrubber`); `monitoria:health` completo (banco, fila,
+> storage, scheduler e `failed_jobs`); `monitoria:alerts` para falhas e agendador
+> inativo; worker com `--timeout=3600`, `retry_after=3900`, `backoff` progressivo
+> e `stop_grace_period: 90s`.
 - **Segurança de rotas (`TEC-05`, `TEC-06`):** mutações de estado usam `POST`/`PATCH` com CSRF (nunca `GET`); o parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos; `TRUSTED_PROXIES` restrito ao proxy real (default apenas loopback), com `Permissions-Policy` e `Cache-Control: no-store` em telas autenticadas com dados pessoais.
 
 > **Implementado (`P1-C07`, `DEC-16`/`DEC-17`/`TEC-06`/`TEC-10`):** escopo departamental para Membro de Comissão em inscritos/históricos (visão global preservada para Presidente/Vice/Secretaria/Admin), remoção de telefone e de `getSexo`/`sexpes`, aviso nos 5 campos livres, `/privacidade`, `userinfo` removido do CSP, `Permissions-Policy`/`Cache-Control: no-store` e `TRUSTED_PROXIES` padrão loopback.
@@ -792,16 +798,20 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
 **Operação (`DEC-07`, `DEC-20`):**
 
 - O agendador roda em **serviço `scheduler` dedicado no Docker**, com trava contra execução duplicada e **recuperação automática de atrasos**: se o servidor estava reiniciando no horário final, ao voltar ele detecta o período vencido e conclui as monitorias pendentes, gravando a data de encerramento.
-- O worker de fila tem timeout alinhado à duração real dos jobs, `backoff` progressivo e `stop_grace_period` ampliado para não matar relatórios/importações no meio.
-- O agendador expõe sinal de saúde; a ausência de execução diária gera alerta ao desenvolvedor. Além do probe `/up`, há verificação interna de saúde de **banco, fila e armazenamento** (`DEC-20`).
-- Logs têm **rotação temporal automática (30 a 90 dias)**, identificador de correlação por requisição e não gravam dados pessoais sensíveis (`DEC-20`).
+- O worker de fila tem timeout alinhado à duração real dos jobs (`--timeout=3600`), `backoff` progressivo e `stop_grace_period: 90s` para não matar relatórios/importações no meio; `QUEUE_RETRY_AFTER=3900` é estritamente maior que o timeout do worker.
+- O agendador grava heartbeat a cada minuto; `monitoria:health --scheduler-only` falha acima de 300s e `monitoria:alerts` alerta quando o heartbeat passa de 26h. Além do probe `/up`, há verificação interna de saúde de **banco, fila, armazenamento, heartbeat e `failed_jobs` recentes** (`DEC-20`).
+- Logs têm **rotação temporal automática (60 dias, configurável entre 30 e 90)**, canal `alerts`,
+  identificador de correlação por requisição/job (`X-Request-Id` / `correlation_id`) e não gravam dados pessoais sensíveis (`DEC-20`).
 
-**Implementado no `P0-C15`:** o compose declara `scheduler` com a mesma imagem,
-`CONTAINER_ROLE=scheduler`, `stop_grace_period: 60s` e healthcheck
+**Implementado no `P0-C15`/`P1-C09`:** o compose declara `scheduler` com a mesma imagem,
+`CONTAINER_ROLE=scheduler`, `stop_grace_period: 90s` e healthcheck
 `monitoria:health --scheduler-only`; o entrypoint executa `schedule:work`. Os
 eventos usam `name(...)->withoutOverlapping(10)->onOneServer()` e o fechamento
 tem `Cache::lock('scheduler:close-terms', 300)`. O heartbeat
-`storage/framework/scheduler.last-run` é atualizado a cada execução.
+`storage/framework/scheduler.last-run` é atualizado a cada minuto por tarefa
+dedicada, independente do fechamento de períodos. O worker roda com
+`--tries=3 --timeout=3600 --max-time=7200`; jobs longos mantêm `$tries=1` e
+`$timeout=3600`.
 
 ---
 
@@ -810,21 +820,22 @@ tem `Cache::lock('scheduler:close-terms', 300)`. O heartbeat
 ### 9.1 `ProcessGetSchoolClassesFromReplicado`
 - Despachado por `SchoolClassController@import` **sempre** para a fila (`DEC-18`).
 - Monitorado via `romanzipp` (progresso 0→100).
-- `implements ShouldBeUnique` (`uniqueId` por `school_term_id`), `$tries=1`, `$timeout=3600`.
-- Para cada turma de `SchoolClass::getFromReplicadoBySchoolTerm(periodo)`: find-or-create por `(codtur,coddis)`, adiciona instrutores/horários com `syncWithoutDetaching` (preserva vínculos manuais), salvar. Lista vazia conclui em 100% sem divisão por zero; `failed()` registra erro explícito.
+- `implements ShouldBeUnique` (`uniqueId` por `school_term_id`), `$tries=1`, `$timeout=3600`, `$backoff=[300]`.
+- Para cada turma de `SchoolClass::getFromReplicadoBySchoolTerm(periodo)`: find-or-create por `(codtur,coddis)`, adiciona instrutores/horários com `syncWithoutDetaching` (preserva vínculos manuais), salvar. Lista vazia conclui em 100% sem divisão por zero; `failed()` registra erro explícito e dispara alerta técnico (sem PII).
 
-> **[Alvo Fase 2 — DEC-18]:** a reanexação destrutiva de instrutores será
-> trocada por **política aditiva**: docentes do Replicado são adicionados sem
-> remover vínculos manuais da Secretaria. Falhas passam a ser exibidas de forma
-> explícita na tela.
-
-### 9.2 Serviço `scheduler` (`P0-C15`)
+### 9.2 Serviço `scheduler` (`P0-C15`/`P1-C09`)
 - Container próprio (`CONTAINER_ROLE=scheduler`) executa `php artisan schedule:work`; não migra, não semeia e não usa a rede `web`.
-- `ScheduledTasks::register()` agenda e-mails e fechamento com `name`, `withoutOverlapping(10)` e `onOneServer()`.
+- `ScheduledTasks::register()` agenda heartbeat (a cada minuto), `monitoria:alerts` (horário), e-mails e fechamento com `name`, `withoutOverlapping` e `onOneServer()`.
 - `ScheduledTasks::closeFinishedTerms()` adquire `Cache::lock('scheduler:close-terms', 300)` e delega ao `SchoolTermClosureService`; grava o heartbeat `storage/framework/scheduler.last-run`.
-- `php artisan monitoria:health --scheduler-only` falha se o heartbeat tiver mais de 300s; `--deep` valida banco, fila e storage.
+- `php artisan monitoria:health --scheduler-only` falha se o heartbeat tiver mais de 300s; sem a opção, executa o conjunto completo (banco, fila, storage, scheduler e `failed_jobs`). `monitoria:alerts` usa a janela de 26h para o agendador.
 
-### 9.3 `ProcessImportOldDB` (removido — `DEC-09`)
+### 9.3 Alertas automáticos e privacidade (`P1-C09`, `DEC-20`)
+- `App\Services\TechnicalAlertService` centraliza alertas de erro 500 (handler global), `JobFailed` (`NotifyTechnicalAlertOfJobFailure`) e agendador inativo (`monitoria:alerts`).
+- O canal de log `alerts` sempre registra; quando `TECH_ALERT_EMAIL` está definido, envia `NotifyTechnicalAlert` de forma síncrona (a fila pode ser o componente com problema). Alertas repetidos são deduplicados por `TECH_ALERT_DEDUPE_MINUTES`.
+- O alerta contém somente classe/mensagem limitada, rota, conexão/fila e correlação. Nunca inclui payload, cookies, `Authorization`, SQL ou `codpes`.
+- Sentry/GlitchTip: `send_default_pii=false`, `breadcrumbs.sql_queries=false`, `breadcrumbs.sql_bindings=false` e `App\Support\SentryScrubber` remove request/user/extra e breadcrumbs SQL antes do envio.
+
+### 9.4 `ProcessImportOldDB` (removido — `DEC-09`)
 - O job web de importação do banco antigo foi removido junto com
   `OldDBController`, `ImportOldDBRequest`, rotas, view e item de menu. Não há
   despacho por HTTP nem consulta de progresso desse job.
@@ -845,6 +856,17 @@ Compara turmas e professores entre o banco local e o Replicado para um período.
 Sincronização aditiva de professores do Replicado nas turmas locais.
 - **Opções:** `--schoolterm=ID`, `--dry-run`, `--class=ID`.
 - Fluxo: validar ambiente; coletar dados locais + Replicado; encontrar professores presentes no Replicado mas ausentes localmente por chave de turma correspondente; em `--dry-run` retorna JSON de pré-visualização (`{status:"preview", summary, changes}`); senão aplica dentro de transação no banco (get-or-create de cada professor, anexa relação apenas se ausente) e retorna `{status:"completed", summary, results}`. Nunca remove professores.
+
+### 10.3 `monitoria:health`
+- **Opções:** `--scheduler-only` (usado pelo healthcheck do container `scheduler`), `--deep` (compatibilidade; o modo padrão já é completo).
+- Verifica `SELECT 1` no banco, fila pendente e idade do job mais antigo, escrita/leitura real em `storage/framework`, heartbeat do scheduler (300s) e `failed_jobs` na janela configurada.
+- Imprime `OK`/`ERRO` por item e retorna código 1 se qualquer checagem falhar. `/up` continua sendo o probe leve do container.
+- Ajuste por ambiente: `HEALTH_SCHEDULER_MAX_AGE`, `HEALTH_QUEUE_MAX_AGE`, `HEALTH_FAILED_JOBS_WINDOW` e `HEALTH_PROBE_PATH`.
+
+### 10.4 `monitoria:alerts`
+- **Opções:** `--dry-run`.
+- Executado de hora em hora pelo scheduler; alerta `failed_jobs` na janela (padrão 24h) e ausência de heartbeat do scheduler acima de `ALERTS_SCHEDULER_MAX_AGE` (padrão 93600s = 26h).
+- Deduplica por `TECH_ALERT_DEDUPE_MINUTES` e retorna código 1 quando encontra problemas, sem interromper o agendamento.
 
 ---
 

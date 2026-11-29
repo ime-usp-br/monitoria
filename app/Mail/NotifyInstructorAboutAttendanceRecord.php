@@ -52,7 +52,9 @@ class NotifyInstructorAboutAttendanceRecord extends Mailable implements ShouldQu
                             ->first();
     
         if (!$selection || $selection->sitatl !== 'Ativo') {
-            Log::info("Email de frequência cancelado para monitor desligado: {$this->student->codpes} na turma {$this->schoolclass->codtur}");
+            Log::info('Email de frequência cancelado para monitor desligado.', [
+                'school_class_id' => $this->schoolclass->id,
+            ]);
             return null;
         }
 

@@ -129,12 +129,14 @@ responsabilidade da infraestrutura de cada ambiente.
 
 | Variável | Obrigatória | Observações |
 |---|---|---|
-| `LOG_CHANNEL` | sim | `stderr` para logs em stdout/stderr. |
+| `LOG_CHANNEL` | sim | `stderr` para logs em stdout/stderr; `daily` para gravação em disco com rotação. |
 | `LOG_LEVEL` | não | `debug` em dev; `info`/`warning` em homolog/prod. |
+| `LOG_DAILY_DAYS` | não | Dias de retenção do canal `daily`/`alerts` (padrão `60`; faixa recomendada 30–90). |
 | `CACHE_DRIVER` | não | `file` (padrão do projeto). |
 | `SESSION_DRIVER` | não | `file`. |
 | `SESSION_ENCRYPT` | não | `true`. Cookie seguro é automático com `APP_ENV=production`. |
 | `QUEUE_CONNECTION` | não | `database`; o worker usa a mesma conexão. |
+| `QUEUE_RETRY_AFTER` | não | `3900`; deve ser **estritamente maior** que o `--timeout=3600` do worker. |
 | `BROADCAST_DRIVER` | não | `log`. |
 | `FILESYSTEM_DRIVER` | não | `local`; mídia em `storage/app`. |
 | `REDIS_URL` / `REDIS_HOST` / `REDIS_PORT` | não | Só se houver Redis externo. A stack não sobe Redis. |
@@ -153,6 +155,12 @@ responsabilidade da infraestrutura de cada ambiente.
 | `EXTERNAL_REPORT_TOKEN` | sim para relatório externo | **Segredo**. |
 | `REPORT_EXTERNAL_BEARER_ONLY` | não | `true` desativa o token por query string e exige `Authorization: Bearer` em `/reports/external` (transição `DEC-15`). O `periodoId` do relatório interno é validado por `exists:school_terms,id`. |
 | `SENTRY_LARAVEL_DSN` / `SENTRY_ENVIRONMENT` | não | Observabilidade; DSN é segredo. |
+| `SENTRY_SEND_DEFAULT_PII` | não | Fixo em `false`: nenhum dado pessoal é enviado (`DEC-17`, `DEC-20`). |
+| `SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED` / `..._SQL_BINDINGS_ENABLED` | não | Fixos em `false`: nenhum SQL/binding é enviado. |
+| `TECH_ALERT_EMAIL` | não | Destino dos alertas automáticos (500, `failed_jobs`, scheduler inativo). Vazio = apenas log `alerts`. Não é segredo. |
+| `TECH_ALERT_DEDUPE_MINUTES` / `TECH_ALERT_FAILED_JOBS_WINDOW` | não | Deduplicação (15 min) e janela de falhas (1440 min). |
+| `HEALTH_SCHEDULER_MAX_AGE` | não | Heartbeat tolerado pelo `monitoria:health` (padrão `300`s). |
+| `ALERTS_SCHEDULER_MAX_AGE` | não | Limite do alerta de agendador inativo (padrão `93600`s = 26h). |
 | `BACKUP_DIR` | não | `storage/backups` no container. |
 | `BACKUP_RETENTION_DAYS` | não | `14`. |
 
@@ -179,6 +187,14 @@ falha ao iniciar se `APP_DEBUG=true`, se `APP_KEY` estiver vazia ou se faltarem
 campos ausentes sem expor valores. Todas as variáveis de runtime são lidas via
 `config/*.php`; nenhum código de `app/`, `routes/`, `resources/` ou `bootstrap/`
 chama `env()`.
+
+**Fila e agendador (`P1-C09`):** o worker roda com `--tries=3 --timeout=3600
+--max-time=7200` e `stop_grace_period: 90s`; a conexão `database` usa
+`retry_after=3900`, sempre maior que o timeout. Mailables usam `backoff`
+progressivo de 60/300/900s. O `scheduler` também tem `stop_grace_period: 90s` e
+grava heartbeat a cada minuto. Reprocesse falhas definitivas com
+`docker compose exec -T worker php artisan queue:retry all` (ou
+`php artisan queue:retry <uuid>`) depois de corrigir a causa.
 
 ## 4. Checklist do Portainer
 
@@ -395,6 +411,12 @@ procedimento operacional (seção 13).
 chave antiga; fazer em janela de manutenção. Consulte
 `docs/SEGREDOS_ROTACAO.md`.
 
+**Sentry/GlitchTip e alertas:** ao trocar o DSN, reinicie `app`, `worker` e
+`scheduler` e valide um evento de teste. `TECH_ALERT_EMAIL` não é segredo, mas
+deve apontar para caixa institucional monitorada; confirme
+`SENTRY_SEND_DEFAULT_PII=false` e os breadcrumbs SQL desativados após qualquer
+mudança. Nunca registre o DSN ou tokens no repositório.
+
 ## 10. Branches
 
 - A branch atual é a branch alvo: `homolog/laravel-13-hardening`.
@@ -435,8 +457,9 @@ Não trate a produção temporária como produção canônica.
 | NPM retorna 502 | alias/porta errados ou rede `web` ausente | Conferir alias `monitoria-<env>-web` e `docker network inspect web`. |
 | Permissão em `storage` | volume com dono incorreto | Conferir o volume `app-storage`; o container roda como `www-data`. |
 | Configuração antiga após trocar variável | cache de config do Laravel | Reiniciar `app`, `worker` e `scheduler` (com `WARM_CACHE=true` o cache é regerado). |
-| Worker não processa | fila/DB ou worker parado | `docker compose logs worker`; validar `QUEUE_CONNECTION`. |
-| Agendador não executou | `scheduler` parado, heartbeat velho ou sem trava | `docker compose ps scheduler`; `php artisan monitoria:health --scheduler-only`; conferir `storage/framework/scheduler.last-run` e logs do `scheduler` (`DEC-20`). |
+| Worker não processa | fila/DB ou worker parado | `docker compose logs worker`; validar `QUEUE_CONNECTION`; `php artisan monitoria:health`. |
+| `failed_jobs` crescendo | job com erro definitivo ou timeout | `php artisan queue:failed`; corrigir a causa; `php artisan queue:retry all`; conferir `TECH_ALERT_EMAIL` e o canal `alerts`. |
+| Agendador não executou | `scheduler` parado, heartbeat velho ou sem trava | `docker compose ps scheduler`; `php artisan monitoria:health --scheduler-only`; `php artisan monitoria:alerts --dry-run`; conferir `storage/framework/scheduler.last-run` e logs do `scheduler` (`DEC-20`). |
 | Backup completo falhou | banco inacessível, `BACKUP_DIR` sem permissão, `python3`/`tar` ausente | `make backup-full`; conferir `BACKUP_DIR`, `scripts/backup-db.sh` e logs; nunca usar `set -x` com credenciais. |
 | Restore recusou o pacote | SHA-256/tamanho divergente ou manifest ausente | Rodar `scripts/restore-full.sh --dry-run <dir>` e comparar o `manifest.json` com os arquivos. |
 
@@ -462,7 +485,11 @@ Não trate a produção temporária como produção canônica.
 
 1. `docker compose logs worker`; verificar `QUEUE_CONNECTION`.
 2. Reprocessar falhas com `php artisan queue:retry all` após corrigir a causa.
-3. Confirmar que o `stop_grace_period` não está matando jobs longos (`DEC-20`).
+3. Confirmar que `QUEUE_RETRY_AFTER` (3900s) é maior que o `--timeout` do
+   worker (3600s) e que o `stop_grace_period` de 90s não está matando jobs
+   longos (`DEC-20`).
+4. Conferir `php artisan monitoria:health` (fila, `failed_jobs`) e o canal
+   `alerts`/`TECH_ALERT_EMAIL`.
 
 **4. SMTP/e-mail com falha:**
 
@@ -484,6 +511,27 @@ Não trate a produção temporária como produção canônica.
 2. Executar `php artisan schedule:run` manualmente e confirmar o fechamento.
 3. Verificar o catch-up: períodos vencidos devem ser concluídos na próxima
    execução (`DEC-07`).
+
+**7. Erro 500 recorrente / alerta técnico:**
+
+1. O handler global envia `NotifyTechnicalAlert` para `TECH_ALERT_EMAIL` e grava
+   no canal `alerts`; a mensagem traz `correlation_id`, rota e classe da exceção
+   (sem payload, cookies, SQL ou `codpes`).
+2. Localizar a requisição pelo `X-Request-Id` nos logs (`storage/logs` ou
+   stdout) e no Sentry/GlitchTip.
+3. Confirmar que `SENTRY_SEND_DEFAULT_PII=false` e os breadcrumbs SQL estão
+   desativados; o `SentryScrubber` remove request/user/extra mesmo se o DSN
+   estiver configurado.
+4. Alertas repetidos são deduplicados por 15 min; ajuste
+   `TECH_ALERT_DEDUPE_MINUTES` apenas se necessário.
+
+**8. Logs crescendo / disco:**
+
+1. `df -h` e `du -sh storage/logs`.
+2. Garantir `LOG_DAILY_DAYS` entre 30 e 90 (padrão 60) e que o container usa
+   `LOG_CHANNEL=stderr` ou `daily`.
+3. Remover logs antigos do volume apenas após backup/rotação; nunca apagar
+   `storage/app` ou PDFs sem conferir a política de retenção (`DEC-05`).
 
 ## 13. O que é manual
 

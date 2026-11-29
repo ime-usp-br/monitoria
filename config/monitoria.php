@@ -55,4 +55,28 @@ return [
         'dir' => env('BACKUP_DIR', 'storage/backups'),
         'retention_days' => (int) env('BACKUP_RETENTION_DAYS', 14),
     ],
+
+    /*
+    |----------------------------------------------------------------------
+    | Observabilidade (DEC-20)
+    |----------------------------------------------------------------------
+    |
+    | TECH_ALERT_EMAIL recebe os alertas operacionais. Uma instalação sem
+    | e-mail técnico continua registrando tudo no canal `alerts`, mas não
+    | envia mensagens. Nenhum `env()` é lido fora de config/.
+    |
+    */
+    'alerts' => [
+        'email' => env('TECH_ALERT_EMAIL', ''),
+        'dedupe_minutes' => (int) env('TECH_ALERT_DEDUPE_MINUTES', 15),
+        'failed_jobs_window_minutes' => (int) env('TECH_ALERT_FAILED_JOBS_WINDOW', 1440),
+    ],
+
+    'health' => [
+        'scheduler_max_age_seconds' => (int) env('HEALTH_SCHEDULER_MAX_AGE', 300),
+        'alerts_scheduler_max_age_seconds' => (int) env('ALERTS_SCHEDULER_MAX_AGE', 93600),
+        'queue_max_age_seconds' => (int) env('HEALTH_QUEUE_MAX_AGE', 3600),
+        'failed_jobs_window_minutes' => (int) env('HEALTH_FAILED_JOBS_WINDOW', 1440),
+        'probe_path' => env('HEALTH_PROBE_PATH', 'storage/framework/health-probe.txt'),
+    ],
 ];

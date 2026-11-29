@@ -38,7 +38,10 @@ return [
             'driver' => 'database',
             'table' => 'jobs',
             'queue' => 'default',
-            'retry_after' => 1000,
+            // Deve ser estritamente maior que o --timeout do worker
+            // (docker/entrypoint.sh). Worker em 3600s, retry_after em 3900s
+            // evita que um job longo seja reenfileirado enquanto ainda roda.
+            'retry_after' => (int) env('QUEUE_RETRY_AFTER', 3900),
             'after_commit' => false,
         ],
 

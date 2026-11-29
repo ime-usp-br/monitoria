@@ -138,7 +138,6 @@ class User extends Authenticatable
         if ($result->isUnavailable()) {
             // Queda do Replicado é ambígua: preserva os papéis existentes.
             \Illuminate\Support\Facades\Log::warning('Replicado indisponível; papéis de vínculo preservados.', [
-                'codpes' => $this->codpes,
                 'error' => $result->error,
             ]);
 

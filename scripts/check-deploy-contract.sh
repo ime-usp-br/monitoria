@@ -124,10 +124,35 @@ else
     fail "scheduler sem CONTAINER_ROLE=scheduler"
 fi
 
-if printf '%s\n' "$scheduler_block" | grep -nE '^[[:space:]]+stop_grace_period:[[:space:]]*60s' >/dev/null; then
-    pass "scheduler com stop_grace_period: 60s"
+if printf '%s\n' "$scheduler_block" | grep -nE '^[[:space:]]+stop_grace_period:[[:space:]]*90s' >/dev/null; then
+    pass "scheduler com stop_grace_period: 90s"
 else
-    fail "scheduler sem stop_grace_period: 60s"
+    fail "scheduler sem stop_grace_period: 90s"
+fi
+
+worker_block="$(
+    awk '
+        /^  [a-zA-Z0-9_-]+:[[:space:]]*$/ { in_service = ($0 ~ /^  worker:[[:space:]]*$/) }
+        in_service { print }
+    ' "$COMPOSE_FILE"
+)"
+
+if printf '%s\n' "$worker_block" | grep -nE '^[[:space:]]+stop_grace_period:[[:space:]]*90s' >/dev/null; then
+    pass "worker com stop_grace_period: 90s"
+else
+    fail "worker sem stop_grace_period: 90s"
+fi
+
+if grep -qE 'queue:work .*--timeout=3600' docker/entrypoint.sh; then
+    pass "worker com timeout de 3600s"
+else
+    fail "worker deve usar --timeout=3600"
+fi
+
+if grep -qE "QUEUE_RETRY_AFTER', 3900" config/queue.php; then
+    pass "retry_after (3900s) maior que o timeout do worker (3600s)"
+else
+    fail "config/queue.php deve definir retry_after 3900s para a conexão database"
 fi
 
 if grep -qE '^[[:space:]]*scheduler\)' docker/entrypoint.sh; then

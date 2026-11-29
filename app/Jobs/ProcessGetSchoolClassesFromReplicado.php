@@ -26,6 +26,9 @@ class ProcessGetSchoolClassesFromReplicado implements ShouldQueue, ShouldBeUniqu
 
     public $tries = 1;
 
+    /** Importação longa não deve ser reenfileirada em caso de falha. */
+    public $backoff = [300];
+
     public $uniqueFor = 3600;
 
     public function __construct(SchoolTerm $schoolterm)

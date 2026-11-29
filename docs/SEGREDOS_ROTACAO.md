@@ -12,8 +12,9 @@
 | `REDIS_PASSWORD` | Portainer (variável da stack) | Exige atualizar Redis e reiniciar app/worker |
 | `SENHAUNICA_KEY` / `SENHAUNICA_SECRET` | Portainer (variável da stack) | Exige atualizar o cadastro da aplicação no SenhaÚnica |
 | `EXTERNAL_REPORT_TOKEN` | Portainer (variável da stack) | Consumidores do relatório externo precisam do novo token |
-| `SENTRY_DSN` | Portainer (variável da stack) | Troca simples; não afeta dados da aplicação |
+| `SENTRY_DSN` | Portainer (variável da stack) | Troca simples; não afeta dados da aplicação. Após trocar, reinicie `app`/`worker`/`scheduler` e confirme `SENTRY_SEND_DEFAULT_PII=false` e breadcrumbs SQL desativados (`DEC-20`). |
 | `MAIL_PASSWORD` | Portainer (variável da stack) | Troca simples; validar envio real após a mudança |
+| `TECH_ALERT_EMAIL` | Portainer | Não é segredo; caixa institucional que recebe alertas de 500, `failed_jobs` e scheduler inativo. Vazio = alertas apenas no canal `alerts`. |
 | `CERTIFICATE_SECRETARIA_EMAIL` | Portainer | Não é segredo, mas deve ser conferido no deploy; se estiver vazio, a solicitação de Atestado de Monitoria falha explicitamente, sem falso sucesso (`DEC-02`, `TEC-10`) |
 
 ## Ordem recomendada
@@ -75,4 +76,5 @@ docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.21.2 \
 - gitleaks não encontrou segredos no histórico completo.
 - Nenhum segredo real foi rotacionado automaticamente por este repositório; a execução exige acesso aos ambientes e janela de manutenção.
 - O token do relatório externo aceita `Authorization: Bearer` e, transitoriamente, query string (`DEC-15`). Após o consumidor migrar e a query string ser removida, rotacionar `EXTERNAL_REPORT_TOKEN` e atualizar o consumidor.
-- Toda rotação de token/senha deve ser seguida de `config:clear` + `config:cache` nos containers `app` e `worker` (`DIV-CTR-008`, `TEC-09`).
+- Toda rotação de token/senha deve ser seguida de `config:clear` + `config:cache` nos containers `app`, `worker` e `scheduler` (`DIV-CTR-008`, `TEC-09`).
+- Após rotacionar `SENTRY_DSN`, valide um evento de teste e confirme que nenhum evento contém SQL, cookies ou dados pessoais (`DEC-20`). O `TECH_ALERT_EMAIL` pode ser alterado sem rotação de segredo.

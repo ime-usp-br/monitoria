@@ -50,7 +50,7 @@ return [
     'channels' => [
         'stack' => [
             'driver' => 'stack',
-            'channels' => ['single', 'sentry'],
+            'channels' => ['daily', 'sentry'],
             'ignore_exceptions' => false,
         ],
 
@@ -65,11 +65,22 @@ return [
             'level' => env('SENTRY_LOG_LEVEL', 'error'),
         ],
 
+        // Rotação temporal de 30 a 90 dias (DEC-20). O deploy usa `stderr`
+        // (capturado pelo Docker); `daily` é o padrão da aplicação em disco.
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
-            'days' => 14,
+            'days' => (int) env('LOG_DAILY_DAYS', 60),
+        ],
+
+        // Alertas operacionais (nunca dados pessoais). Alimenta o e-mail
+        // técnico e serve de trilha quando o SMTP também está indisponível.
+        'alerts' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/alerts.log'),
+            'level' => 'warning',
+            'days' => (int) env('LOG_DAILY_DAYS', 60),
         ],
 
         'slack' => [
