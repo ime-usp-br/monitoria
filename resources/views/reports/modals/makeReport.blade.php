@@ -1,6 +1,8 @@
 @component('partials.modal', ['modalId' => 'makeReportModal', 'title' => 'Gerar Relatório'])
     <form id="makeReportForm" action="{{ route('reports.make') }}" method="POST"
         enctype="multipart/form-data"
+        data-async-generation="report"
+        data-generation-target="#report-generation-status"
     >
         @csrf
         <div class="modal-body">

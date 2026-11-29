@@ -11,6 +11,7 @@
 
             <div id="progressbar-div">
             </div>
+            <div id="report-generation-status" class="mt-3" role="status" aria-live="polite"></div>
             <br>
             @include('reports.modals.makeReport')
             <p class="text-right">

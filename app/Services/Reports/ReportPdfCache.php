@@ -31,6 +31,18 @@ class ReportPdfCache
     public const MAX_REGENERATION_ATTEMPTS = 3;
 
     /**
+     * A trava de geração precisa expirar antes do `request_terminate_timeout`
+     * do PHP-FPM (60s). Se o worker for encerrado de forma anômala, o lock
+     * expira sozinho e não permanece preso além desse limite (DTC-002).
+     */
+    public const LOCK_TTL_SECONDS = 50;
+
+    /**
+     * Espera máxima pela trava, também abaixo do timeout do FPM.
+     */
+    public const LOCK_WAIT_SECONDS = 50;
+
+    /**
      * Artefatos cujo conteúdo altera o PDF gerado. Qualquer mudança aqui
      * invalida a chave de cache vigente.
      */
@@ -82,9 +94,13 @@ class ReportPdfCache
             return $cached;
         }
 
-        $lock = Cache::lock('report:pdf:'.$termId.':'.$type, 120);
+        $lock = Cache::lock('report:pdf:'.$termId.':'.$type, self::LOCK_TTL_SECONDS);
 
-        return $lock->block(120, function () use ($termId, $type, $callback) {
+        // O lock é adquirido e liberado explicitamente no finally para que
+        // uma exceção no callback não deixe a trava presa até o TTL.
+        $lock->block(self::LOCK_WAIT_SECONDS);
+
+        try {
             $cached = $this->read($termId, $type);
             if ($cached !== null) {
                 return $cached;
@@ -105,7 +121,9 @@ class ReportPdfCache
             }
 
             return $content;
-        });
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -139,6 +157,19 @@ class ReportPdfCache
     public function cacheKey(int $termId, string $type = 'internal', ?string $hash = null): string
     {
         return 'report:'.$type.':'.$termId.':'.($hash ?? $this->hashFor($termId));
+    }
+
+    /**
+     * Caminho determinístico do artefato de uma geração assíncrona.
+     *
+     * O nome incorpora o fingerprint vigente (dados + templates + script +
+     * configuração). Um retry do job reescreve exatamente o mesmo caminho
+     * enquanto o estado não mudar; um estado novo produz outro caminho, de
+     * modo que o arquivo antigo nunca é servido como atual (DTC-002/INV-008).
+     */
+    public function generationPath(int $termId, string $type = 'internal'): string
+    {
+        return 'reports/generations/'.$type.'-'.$termId.'-'.$this->hashFor($termId).'.pdf';
     }
 
     public function hashFor(int $termId): string

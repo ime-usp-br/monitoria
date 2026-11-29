@@ -3,8 +3,15 @@
 namespace Tests\Feature\Quality;
 
 use App\Enums\SchoolTermStatus;
+use App\Models\MailTemplate;
+use App\Models\ReportGeneration;
+use App\Services\Reports\ReportData;
+use App\Services\Reports\ReportGraphService;
+use App\Services\Reports\ReportPdfRenderer;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
+use Mockery;
 use Tests\Feature\Scenario\ScenarioTestCase;
 use Tests\Support\QueueProbeJob;
 
@@ -23,6 +30,95 @@ class QueueSchedulerIntegrationTest extends ScenarioTestCase
             ->assertExitCode(0);
 
         $this->assertSame(1, QueueProbeJob::$executions);
+        $this->assertDatabaseCount('jobs', 0);
+        $this->assertDatabaseCount('failed_jobs', 0);
+    }
+
+    public function test_fila_database_executa_geracao_assincrona_de_relatorio(): void
+    {
+        config(['queue.default' => 'database']);
+
+        $this->app->instance(ReportGraphService::class, new class extends ReportGraphService {
+            public function generate(\App\Models\SchoolTerm $term): void
+            {
+            }
+        });
+
+        $this->app->instance(ReportPdfRenderer::class, new class extends ReportPdfRenderer {
+            public function render(string $view, ReportData $data): string
+            {
+                return '%PDF-1.4 relatorio-queue';
+            }
+        });
+
+        $env = $this->seedEnvironment();
+
+        $response = $this->actingAs($env['secretaria'])
+            ->post('/reports/make', ['periodoId' => $env['term']->id])
+            ->assertOk()
+            ->assertJson(['state' => ReportGeneration::STATUS_GENERATING]);
+
+        $this->assertDatabaseCount('jobs', 1);
+        $this->assertDatabaseHas('jobs', ['queue' => 'default']);
+        $this->assertDatabaseHas('report_generations', [
+            'id' => $response->json('generation'),
+            'status' => ReportGeneration::STATUS_GENERATING,
+        ]);
+
+        // Invocação idêntica ao worker de produção (docker/entrypoint.sh), que
+        // não passa `--queue` e consome apenas a fila `default` da conexão.
+        $this->artisan('queue:work', ['--once' => true, '--tries' => 1])
+            ->assertExitCode(0);
+
+        $generation = ReportGeneration::findOrFail($response->json('generation'));
+
+        $this->assertSame(ReportGeneration::STATUS_READY, $generation->status);
+        $this->assertTrue(File::exists($generation->absolutePath()));
+        $this->assertDatabaseCount('jobs', 0);
+        $this->assertDatabaseCount('failed_jobs', 0);
+    }
+
+    public function test_fila_database_executa_geracao_assincrona_de_atestado(): void
+    {
+        config(['queue.default' => 'database']);
+
+        $laratex = Mockery::mock('overload:Ismaelw\LaraTeX\LaraTeX');
+        $laratex->shouldReceive('with')->andReturnSelf();
+        $laratex->shouldReceive('savePdf')->andReturnUsing(function (string $path): bool {
+            file_put_contents($path, '%PDF-1.4 atestado-queue');
+
+            return true;
+        });
+
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id, 'sitatl' => 'Concluido']);
+        $this->createFrequency(['selection_id' => $selection->id, 'month' => 6, 'registered' => true]);
+        MailTemplate::create([
+            'name' => 'Template Atestado Queue',
+            'description' => 'desc',
+            'mail_class' => 'NotifyCertificateRequest',
+            'sending_frequency' => 'Manual',
+            'sending_date' => null,
+            'sending_hour' => null,
+            'active' => true,
+            'subject' => 'Solicitação',
+            'body' => '<p>Corpo</p>',
+        ]);
+
+        $response = $this->actingAs($env['secretaria'])
+            ->post('/certificates/'.$selection->id.'/generate')
+            ->assertOk();
+
+        $this->assertDatabaseHas('jobs', ['queue' => 'default']);
+
+        // Mesma invocação do entrypoint de produção, sem `--queue`.
+        $this->artisan('queue:work', ['--once' => true, '--tries' => 1])
+            ->assertExitCode(0);
+
+        $generation = ReportGeneration::findOrFail($response->json('generation'));
+
+        $this->assertSame(ReportGeneration::STATUS_READY, $generation->status);
+        $this->assertTrue(File::exists($generation->absolutePath()));
         $this->assertDatabaseCount('jobs', 0);
         $this->assertDatabaseCount('failed_jobs', 0);
     }

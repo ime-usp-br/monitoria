@@ -27,6 +27,7 @@ const load = async () => {
 
     await import('./app-legacy.js');
     await import('./page-utils.js');
+    await import('./generations.js');
 };
 
 load().catch((error) => {

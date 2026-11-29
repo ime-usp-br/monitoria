@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\MakeReportRequest;
+use App\Jobs\GenerateReportPdf;
+use App\Models\ReportGeneration;
 use App\Models\SchoolTerm;
 use App\Services\AuditLogger;
 use App\Services\Reports\ReportGraphService;
@@ -11,8 +13,11 @@ use App\Services\Reports\ReportPdfRenderer;
 use App\Services\Reports\ReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportController extends Controller
 {
@@ -44,27 +49,111 @@ class ReportController extends Controller
         $validated = $request->validated();
         $schoolterm = SchoolTerm::findOrFail($validated['periodoId']);
 
-        try {
-            $pdf = $this->cache->remember((int) $schoolterm->getKey(), 'internal', function () use ($schoolterm) {
-                $this->graphService->generate($schoolterm);
-                $data = $this->reportService->forTerm($schoolterm);
+        $generation = ReportGeneration::create([
+            'type' => ReportGeneration::TYPE_REPORT,
+            'status' => ReportGeneration::STATUS_GENERATING,
+            'school_term_id' => $schoolterm->getKey(),
+            'requested_by_user_id' => Auth::id(),
+            'disk' => 'local',
+            'file_name' => 'relatorio.pdf',
+        ]);
 
-                return $this->renderer->render('reports.latex', $data);
-            });
-        } catch (\Throwable $exception) {
-            Log::error('Falha ao gerar relatório.', [
-                'periodo' => $schoolterm->getKey(),
-                'exception' => $exception->getMessage(),
-            ]);
+        GenerateReportPdf::dispatch($generation->getKey());
 
-            abort(500, 'Não foi possível gerar o relatório.');
+        return $this->generationPayload($generation, ReportGeneration::STATUS_GENERATING);
+    }
+
+    public function generation(ReportGeneration $generation): JsonResponse
+    {
+        if (!Gate::allows('gerar relatorio')) {
+            abort(403);
         }
 
-        app(AuditLogger::class)->reportDownloaded($schoolterm);
+        $this->assertReportGeneration($generation);
 
-        return response($pdf, 200, [
+        return $this->generationPayload($generation->refresh());
+    }
+
+    public function download(ReportGeneration $generation): BinaryFileResponse|JsonResponse
+    {
+        if (!Gate::allows('gerar relatorio')) {
+            abort(403);
+        }
+
+        $this->assertReportGeneration($generation);
+
+        if ($generation->isFailed()) {
+            return response()->json([
+                'status' => false,
+                'state' => ReportGeneration::STATUS_ERROR,
+                'estado' => ReportGeneration::STATUS_ERROR,
+                'message' => $generation->error_message ?: 'Não foi possível gerar o relatório.',
+            ], 409);
+        }
+
+        $absolutePath = $generation->absolutePath();
+
+        if (! $generation->isReady() || $absolutePath === null || ! File::exists($absolutePath)) {
+            return response()->json([
+                'status' => true,
+                'state' => ReportGeneration::STATUS_GENERATING,
+                'estado' => ReportGeneration::STATUS_GENERATING,
+                'generation' => $generation->getKey(),
+                'id' => $generation->getKey(),
+                'status_url' => route('reports.generation', $generation),
+                'download_url' => route('reports.download', $generation),
+                'message' => 'O relatório ainda está sendo gerado.',
+            ], 409);
+        }
+
+        $schoolterm = SchoolTerm::find($generation->school_term_id);
+
+        if ($schoolterm) {
+            app(AuditLogger::class)->reportDownloaded($schoolterm);
+        }
+
+        return response()->file($absolutePath, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="relatorio.pdf"',
+            'Content-Disposition' => 'attachment; filename="'.($generation->file_name ?: 'relatorio.pdf').'"',
+        ]);
+    }
+
+    private function assertReportGeneration(ReportGeneration $generation): void
+    {
+        if ($generation->type !== ReportGeneration::TYPE_REPORT) {
+            abort(404);
+        }
+
+        $user = Auth::user();
+
+        if (! $user) {
+            abort(403);
+        }
+
+        $ownsGeneration = (int) $generation->requested_by_user_id === (int) $user->getKey();
+
+        if (! $ownsGeneration && ! $user->hasAnyRole(['Administrador', 'Secretaria'])) {
+            abort(403);
+        }
+    }
+
+    private function generationPayload(ReportGeneration $generation, ?string $state = null): JsonResponse
+    {
+        $state ??= $generation->status;
+
+        return response()->json([
+            'status' => $state !== ReportGeneration::STATUS_ERROR,
+            'state' => $state,
+            'estado' => $state,
+            'generation' => $generation->getKey(),
+            'id' => $generation->getKey(),
+            'status_url' => route('reports.generation', $generation),
+            'download_url' => route('reports.download', $generation),
+            'message' => match ($state) {
+                ReportGeneration::STATUS_READY => 'Relatório pronto para download.',
+                ReportGeneration::STATUS_ERROR => $generation->error_message ?: 'Não foi possível gerar o relatório.',
+                default => 'Relatório em geração.',
+            },
         ]);
     }
 

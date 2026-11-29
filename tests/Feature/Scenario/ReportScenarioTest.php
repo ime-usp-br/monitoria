@@ -110,8 +110,13 @@ class ReportScenarioTest extends ScenarioTestCase
             }
         });
 
-        $this->actingAs($env['secretaria'])
+        $first = $this->actingAs($env['secretaria'])
             ->post('/reports/make', ['periodoId' => $env['term']->id])
+            ->assertOk()
+            ->assertJson(['state' => 'gerando', 'estado' => 'gerando']);
+
+        $this->actingAs($env['secretaria'])
+            ->get('/reports/download/'.$first->json('generation'))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
 
@@ -122,8 +127,13 @@ class ReportScenarioTest extends ScenarioTestCase
             'school_class_id' => $env['class']->id,
         ]);
 
-        $this->actingAs($env['secretaria'])
+        $second = $this->actingAs($env['secretaria'])
             ->post('/reports/make', ['periodoId' => $env['term']->id])
+            ->assertOk()
+            ->assertJson(['state' => 'gerando', 'estado' => 'gerando']);
+
+        $this->actingAs($env['secretaria'])
+            ->get('/reports/download/'.$second->json('generation'))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
 

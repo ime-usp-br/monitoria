@@ -8,7 +8,9 @@
     <div class="justify-content-center">
         <div class="col-md-12">
             <h1 class='text-center mb-5'>Atestado de Monitoria</h1>
-            
+
+            <div id="certificate-generation-status" class="mt-3" role="status" aria-live="polite"></div>
+
             @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))
                 <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
 
@@ -90,7 +92,9 @@
                             </td>
                             <td class="text-center">
                                 @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))
-                                    <form method="POST" action="{{ route('certificates.generate', ['selection' => $selection->id]) }}">
+                                    <form method="POST" action="{{ route('certificates.generate', ['selection' => $selection->id]) }}"
+                                        data-async-generation="certificate"
+                                        data-generation-target="#certificate-generation-status">
                                         @csrf
                                         <button type="submit" class="btn btn-outline-dark btn-sm">Gerar Atestado</button>
                                     </form>

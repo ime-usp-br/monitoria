@@ -245,6 +245,11 @@ class CertificateScenarioTest extends ScenarioTestCase
     {
         $laratex = Mockery::mock('overload:Ismaelw\LaraTeX\LaraTeX');
         $laratex->shouldReceive('with')->andReturnSelf();
+        $laratex->shouldReceive('savePdf')->andReturnUsing(function (string $path): bool {
+            file_put_contents($path, '%PDF-1.4 atestado-fake');
+
+            return true;
+        });
         $laratex->shouldReceive('download')->andReturn(response('atestado-pdf-fake'));
     }
 }

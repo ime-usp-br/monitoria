@@ -4,14 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Enums\SelectionStatus;
 use App\Http\Requests\IndexCertificateRequest;
+use App\Jobs\GenerateCertificatePdf;
+use App\Models\ReportGeneration;
 use App\Models\Selection;
 use App\Models\Student;
 use App\Models\SchoolTerm;
 use App\Services\CertificateService;
 use App\Services\SchoolTermLocator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
-use Ismaelw\LaraTeX\LaraTeX;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Auth;
 use Session;
 
@@ -125,16 +129,106 @@ class CertificateController extends Controller
         $this->authorizeGenerate();
 
         try {
-            $template = $this->certificateService->templateFor($selection);
+            // Valida a elegibilidade antes de enfileirar, para que estados
+            // inelegíveis continuem retornando aviso imediato na interface.
+            $this->certificateService->templateFor($selection);
             $filename = $this->certificateService->filenameFor($selection);
         } catch (ValidationException $exception) {
             Session::flash('alert-warning', $exception->errors()['certificate'][0] ?? 'Não foi possível gerar o Atestado de Monitoria.');
             return back();
         }
 
-        return (new LaraTeX($template))->with([
-            'selection' => $selection,
-        ])->download($filename);
+        $generation = ReportGeneration::create([
+            'type' => ReportGeneration::TYPE_CERTIFICATE,
+            'status' => ReportGeneration::STATUS_GENERATING,
+            'selection_id' => $selection->getKey(),
+            'school_term_id' => $selection->school_term_id,
+            'requested_by_user_id' => Auth::id(),
+            'disk' => 'local',
+            'file_name' => $filename,
+        ]);
+
+        GenerateCertificatePdf::dispatch($generation->getKey());
+
+        return $this->generationPayload($generation, ReportGeneration::STATUS_GENERATING);
+    }
+
+    public function generation(ReportGeneration $generation): JsonResponse
+    {
+        $this->authorizeGenerate();
+        $this->assertCertificateGeneration($generation);
+
+        return $this->generationPayload($generation->refresh());
+    }
+
+    public function download(ReportGeneration $generation): BinaryFileResponse|JsonResponse
+    {
+        $this->authorizeGenerate();
+        $this->assertCertificateGeneration($generation);
+
+        if ($generation->isFailed()) {
+            return response()->json([
+                'status' => false,
+                'state' => ReportGeneration::STATUS_ERROR,
+                'estado' => ReportGeneration::STATUS_ERROR,
+                'message' => $generation->error_message ?: 'Não foi possível gerar o Atestado de Monitoria.',
+            ], 409);
+        }
+
+        $absolutePath = $generation->absolutePath();
+
+        if (! $generation->isReady() || $absolutePath === null || ! File::exists($absolutePath)) {
+            return response()->json([
+                'status' => true,
+                'state' => ReportGeneration::STATUS_GENERATING,
+                'estado' => ReportGeneration::STATUS_GENERATING,
+                'generation' => $generation->getKey(),
+                'id' => $generation->getKey(),
+                'status_url' => route('certificates.generation', $generation),
+                'download_url' => route('certificates.download', $generation),
+                'message' => 'O atestado ainda está sendo gerado.',
+            ], 409);
+        }
+
+        return response()->file($absolutePath, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.($generation->file_name ?: 'atestado.pdf').'"',
+        ]);
+    }
+
+    private function assertCertificateGeneration(ReportGeneration $generation): void
+    {
+        if ($generation->type !== ReportGeneration::TYPE_CERTIFICATE) {
+            abort(404);
+        }
+
+        $user = Auth::user();
+        $ownsGeneration = $user && (int) $generation->requested_by_user_id === (int) $user->getKey();
+        $isManager = $user && $user->hasRole(['Secretaria', 'Administrador']);
+
+        if (! $ownsGeneration && ! $isManager) {
+            abort(403);
+        }
+    }
+
+    private function generationPayload(ReportGeneration $generation, ?string $state = null): JsonResponse
+    {
+        $state ??= $generation->status;
+
+        return response()->json([
+            'status' => $state !== ReportGeneration::STATUS_ERROR,
+            'state' => $state,
+            'estado' => $state,
+            'generation' => $generation->getKey(),
+            'id' => $generation->getKey(),
+            'status_url' => route('certificates.generation', $generation),
+            'download_url' => route('certificates.download', $generation),
+            'message' => match ($state) {
+                ReportGeneration::STATUS_READY => 'Atestado pronto para download.',
+                ReportGeneration::STATUS_ERROR => $generation->error_message ?: 'Não foi possível gerar o Atestado de Monitoria.',
+                default => 'Atestado em geração.',
+            },
+        ]);
     }
 
     private function authorizeRequest(Selection $selection): void

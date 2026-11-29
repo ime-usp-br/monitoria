@@ -105,6 +105,8 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::post('/reports/make', [ReportController::class, 'make'])->name('reports.make');
+    Route::get('/reports/generation/{generation}', [ReportController::class, 'generation'])->name('reports.generation');
+    Route::get('/reports/download/{generation}', [ReportController::class, 'download'])->name('reports.download');
 
     Route::patch('/tutors/turnintovolunteer/{selection}', [TutorController::class, 'turnIntoVolunteer'])->name('tutors.turnintovolunteer');
     Route::patch('/tutors/turnintononvolunteer/{selection}', [TutorController::class, 'turnIntoNonVolunteer'])->name('tutors.turnintononvolunteer');
@@ -114,6 +116,8 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::get('/certificates', [CertificateController::class, 'index'])->name('certificates.index');
     Route::post('/certificates/{selection}/request', [CertificateController::class, 'request'])->name('certificates.request');
     Route::post('/certificates/{selection}/generate', [CertificateController::class, 'generate'])->name('certificates.generate');
+    Route::get('/certificates/generation/{generation}', [CertificateController::class, 'generation'])->name('certificates.generation');
+    Route::get('/certificates/download/{generation}', [CertificateController::class, 'download'])->name('certificates.download');
 
     Route::get('/mailoutbox', [MailOutboxController::class, 'index'])->name('mailoutbox.index');
     Route::post('/mailoutbox/retry-failed', [MailOutboxController::class, 'retryFailed'])->name('mailoutbox.retryFailed');
