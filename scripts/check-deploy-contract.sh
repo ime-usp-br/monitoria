@@ -31,6 +31,8 @@ require_file ".env.example"
 require_file "docker-compose.test.yml"
 require_file "Dockerfile"
 require_file "docker/entrypoint.sh"
+require_file "scripts/backup-full.sh"
+require_file "scripts/restore-full.sh"
 
 if [[ -f docker-compose.db.yml ]]; then
     fail "docker-compose.db.yml não faz parte do contrato"
@@ -144,6 +146,31 @@ if grep -qE '^RUN_MIGRATIONS=false$' .env.example; then
     pass ".env.example usa RUN_MIGRATIONS=false"
 else
     fail ".env.example deve usar RUN_MIGRATIONS=false como padrão"
+fi
+
+# Backup completo (P0-C16/DEC-10/TEC-01).
+if content | grep -nE '^[[:space:]]+BACKUP_DIR:[[:space:]]*\$\{BACKUP_DIR:-' >/dev/null; then
+    pass "BACKUP_DIR presente no compose"
+else
+    fail "BACKUP_DIR ausente no compose"
+fi
+
+if content | grep -nE '^[[:space:]]+BACKUP_RETENTION_DAYS:[[:space:]]*\$\{BACKUP_RETENTION_DAYS:-' >/dev/null; then
+    pass "BACKUP_RETENTION_DAYS presente no compose"
+else
+    fail "BACKUP_RETENTION_DAYS ausente no compose"
+fi
+
+if grep -qE '^BACKUP_DIR=' .env.example && grep -qE '^BACKUP_RETENTION_DAYS=' .env.example; then
+    pass ".env.example documenta BACKUP_DIR/BACKUP_RETENTION_DAYS"
+else
+    fail ".env.example deve documentar BACKUP_DIR e BACKUP_RETENTION_DAYS"
+fi
+
+if [[ -x scripts/backup-full.sh && -x scripts/restore-full.sh ]]; then
+    pass "scripts de backup completo executáveis"
+else
+    fail "scripts/backup-full.sh e scripts/restore-full.sh devem ser executáveis"
 fi
 
 # Domínio do banco no contrato de variáveis.

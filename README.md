@@ -55,6 +55,8 @@ make health               # valida /up através do nginx
 make scheduler-status     # status/logs do serviço scheduler
 make test                 # suíte PHPUnit com banco efêmero isolado
 make backup-db            # backup do banco externo do ambiente atual
+make backup-full          # backup completo (banco + storage/app + .env + manifest)
+make restore-full DIR=... # restore verificado do backup completo
 ```
 
 **E-mail em desenvolvimento:** não existe redirecionamento global de e-mails
@@ -67,12 +69,23 @@ falha ao iniciar se `APP_DEBUG=true`, se `APP_KEY` estiver vazia ou se faltarem
 `CERTIFICATE_SECRETARIA_EMAIL` (atestados) e `EXTERNAL_REPORT_TOKEN` (relatório
 externo). A mensagem de erro indica o campo ausente, sem expor segredos.
 
-**Backup e continuidade (`DEC-10`):** o backup diário automatizado deve cobrir
-**banco de dados + `storage/app` (históricos escolares em PDF e editais) + uma
-cópia segura das variáveis de ambiente (equivalente ao `.env` do Portainer)**,
-com proteção de acesso/criptografia e depósito **fora do servidor principal**. A meta operacional é **RTO de 4 a 8 horas** e **RPO de
-até 24 horas**, com **um ensaio de restauração por semestre** em homologação,
-validando a volta do banco e a abertura dos PDFs.
+**Backup e continuidade (`DEC-10`, `P0-C16`):** um único comando gera um backup
+verificável de **banco + `storage/app` (PDFs/editais) + `.env`**:
+
+```bash
+make backup-full            # ou: docker compose exec -T app bash scripts/backup-full.sh
+make restore-full DIR=storage/backups/monitoria-prod-20260101-120000
+bash scripts/tests/test_backup_full.sh   # ensaio sem banco, em diretório temporário
+```
+
+O diretório `${BACKUP_DIR}/<projeto>-<env>-<timestamp>/` contém `manifest.json`
+com SHA-256 e tamanho de cada artefato. `scripts/restore-full.sh` valida os
+checksums, restaura o banco, extrai `storage/app`/`.env`, confere a assinatura
+`%PDF` de um arquivo e executa `monitoria:health --deep`. Nunca imprime senha ou
+conteúdo do `.env`. A meta operacional é **RTO de 4 a 8 horas** e **RPO de até
+24 horas**, com **um ensaio de restauração por semestre**; a cópia deve ser
+depositada **fora do servidor principal** (storage/servidor secundário do IME),
+com proteção de acesso/criptografia.
 
 **Migrations em produção (`DEC-08`):** deploys apenas de código são diretos.
 Alterações de esquema usam o rito de 3 passos (backup verificado → ensaio em

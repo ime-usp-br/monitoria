@@ -84,10 +84,13 @@ desenvolvimento; em produção, a reversão segura é restaurar o backup verific
 ## Backup e continuidade
 
 A operação é em **servidor único** (`DEC-10`), com RTO de **4 a 8 horas** e RPO
-de até **24 horas**. O backup diário cobre **banco + `storage/app` + cópia segura
-das variáveis de ambiente (equivalente ao `.env` do Portainer)**, é depositado
-**fora do servidor principal** e tem **ensaio semestral
-de restauração** em homologação. Detalhes em `docs/deploy/README.md`.
+de até **24 horas**. O `scripts/backup-full.sh` (`P0-C16`) gera, com `umask 077`,
+um diretório com **banco + `storage/app` + `.env` + `manifest.json` contendo
+SHA-256/tamanho de cada artefato**; `scripts/restore-full.sh` valida os
+checksums antes de qualquer escrita, restaura e confere um PDF. Nenhum script
+imprime senha ou conteúdo do `.env`. O pacote deve ser depositado **fora do
+servidor principal** (storage/servidor secundário do IME) e passar por **ensaio
+semestral de restauração** em homologação. Detalhes em `docs/deploy/README.md`.
 
 ## Monitoramento e resposta
 

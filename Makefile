@@ -10,7 +10,7 @@ DEPLOY_COMPOSE = $(COMPOSE) -p $(COMPOSE_PROJECT_NAME) -f $(COMPOSE_FILE)
 TEST_COMPOSE = $(COMPOSE) -f $(TEST_COMPOSE_FILE)
 
 .PHONY: help build up down ps logs migrate seed test health config config-test \
-        prod-check shell db-check backup-db restore-db scheduler-logs scheduler-status
+        prod-check shell db-check backup-db restore-db backup-full restore-full scheduler-logs scheduler-status
 
 help:
 	@echo "Alvos disponíveis:"
@@ -29,6 +29,8 @@ help:
 	@echo "  make db-check     Valida a conexão com o banco externo"
 	@echo "  make backup-db    Executa scripts/backup-db.sh"
 	@echo "  make restore-db   Executa scripts/restore-db.sh (FILE=...)"
+	@echo "  make backup-full  Backup completo (banco + storage/app + .env)"
+	@echo "  make restore-full Restore completo (DIR=storage/backups/<dir>)"
 	@echo "  make scheduler-logs   Acompanha logs do serviço scheduler"
 	@echo "  make scheduler-status Status/health do serviço scheduler"
 	@echo ""
@@ -94,3 +96,10 @@ scheduler-logs:
 scheduler-status:
 	$(DEPLOY_COMPOSE) ps scheduler
 	$(DEPLOY_COMPOSE) exec -T scheduler php artisan monitoria:health --scheduler-only
+
+backup-full:
+	$(DEPLOY_COMPOSE) exec -T app bash scripts/backup-full.sh
+
+restore-full:
+	@if [ -z "$(DIR)" ]; then echo "Uso: make restore-full DIR=storage/backups/<dir>" >&2; exit 2; fi
+	$(DEPLOY_COMPOSE) exec app bash scripts/restore-full.sh "$(DIR)"

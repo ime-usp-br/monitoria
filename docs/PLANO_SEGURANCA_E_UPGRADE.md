@@ -822,7 +822,7 @@ Laravel 12 é o mínimo suportado hoje (EOL 2027-02-24). Se o tempo apertar, est
 9. Restringir endpoints de monitor a Admin/Secretaria (`TEC-08`) e remover rotas/stubs mortos (`DEC-23`). A rota `/students/test` **não existe** no código atual (`TEC-14`).
 10. Rodar auditoria final (`composer audit`, `npm audit`, Trivy, gitleaks) e anexar o resultado ao release.
 
-**Resultado (2026-11-24):** SEC-01 a SEC-14 corrigidos, `TrustHosts`, CORS restrito, CSP enforce em produção, rate limit por IP real, Trivy e gitleaks no CI. **Pendentes:** remoção da query string do token externo (`DEC-15`), rotação de segredos, teste de rollback, espelhamento do tema em `ime-usp-br` com tag travada (`DEC-24`) e atualização controlada das migrations de produção (`DEC-08`).
+**Resultado (2026-11-24):** SEC-01 a SEC-14 corrigidos, `TrustHosts`, CORS restrito, CSP enforce em produção, rate limit por IP real, Trivy e gitleaks no CI. **Backup/restore completo (`P0-C16`):** `backup-full.sh`/`restore-full.sh` com banco + `storage/app` + `.env`, manifest/SHA-256, `--dry-run` e teste de integração em diretório temporário; healthcheck `--deep`. **Pendentes:** remoção da query string do token externo (`DEC-15`), rotação de segredos, teste de rollback, espelhamento do tema em `ime-usp-br` com tag travada (`DEC-24`) e atualização controlada das migrations de produção (`DEC-08`).
 
 ---
 
@@ -835,7 +835,7 @@ Mitigações obrigatórias enquanto o MariaDB 10.5 for mantido:
 1. **Não expor a porta 3306** fora da rede interna; o compose atual não publica a porta.
 2. Apenas `app` e `worker` devem conseguir alcançar o banco; restringir a rede/firewall.
 3. Usar usuário de aplicação com privilégios mínimos no schema (sem `FILE`, `SUPER`, `PROCESS`).
-4. Manter o backup diário de **banco + `storage/app` + variáveis de ambiente (equivalente ao `.env` do Portainer)** copiado fora do servidor e **testar restore uma vez por semestre** (`DEC-10`).
+4. Manter o backup diário de **banco + `storage/app` + variáveis de ambiente (equivalente ao `.env` do Portainer)** via `scripts/backup-full.sh` (manifest + SHA-256) copiado fora do servidor e **testar restore uma vez por semestre** com `scripts/restore-full.sh` (`DEC-10`, `P0-C16`).
 5. Monitorar logs de erro, tentativas de acesso e CVEs novas para MariaDB 10.5; aplicar mitigações compensatórias (WAF, rate limit, segmentação).
 6. Não introduzir funcionalidades que dependam de recursos exclusivos de MariaDB 11+.
 7. Registrar a exceção no inventário de riscos e revisá-la se houver mudança de compliance, incidente ou possibilidade de janela de migração.

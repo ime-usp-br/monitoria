@@ -34,10 +34,8 @@
    docker compose exec -T scheduler php artisan config:cache
    ```
    Sem esse passo, `config('...')` pode continuar servindo o valor antigo até o
-   próximo restart (`DIV-CTR-008`, `TEC-09`). Enquanto o serviço `scheduler` ainda
-   não existir no compose (alvo da Fase 2 — `DEC-07`), os dois comandos de
-   `scheduler` são ignorados.
-8. Reiniciar `app`, `worker`, `scheduler` (quando existir) e `web` e validar login,
+   próximo restart (`DIV-CTR-008`, `TEC-09`). O serviço `scheduler` já existe no compose desde o `P0-C15`.
+8. Reiniciar `app`, `worker`, `scheduler` e `web` e validar login,
    fila, e-mail, agendamento e relatório externo.
 9. Registrar data, responsável e segredos rotacionados.
 
@@ -45,6 +43,11 @@
 > `config/*.php`. Rotacionar um token/senha alterando apenas o Portainer e
 > mantendo o cache antigo faz a aplicação continuar com o valor velho — falha
 > silenciosa e difícil de diagnosticar.
+
+> **Backup do `.env` (`P0-C16`):** `scripts/backup-full.sh` copia o `.env` para
+> `env.backup` com modo `0600` dentro de um diretório `0700`. Esse arquivo contém
+> segredos: cifre o pacote e/ou restrinja o acesso no storage externo do IME, e
+> nunca o anexe a tickets/logs. A restauração não imprime o conteúdo.
 
 ## Comandos úteis
 

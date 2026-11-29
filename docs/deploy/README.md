@@ -301,8 +301,9 @@ curl -fsSI https://<dominio-publico>/ | head
 
 Scripts:
 
-- `scripts/backup-db.sh`
-- `scripts/restore-db.sh`
+- `scripts/backup-full.sh` / `scripts/restore-full.sh` (banco + `storage/app` + `.env` + manifest).
+- `scripts/backup-db.sh` / `scripts/restore-db.sh` (somente banco, mantidos para operações pontuais).
+- `scripts/tests/test_backup_full.sh` (ensaio em diretório temporário, sem banco).
 
 Alvos:
 
@@ -310,7 +311,16 @@ Alvos:
 make db-check
 make backup-db
 make restore-db FILE=storage/backups/monitoria-<env>-<db>-YYYYmmdd-HHMMSS.sql.gz
+make backup-full
+make restore-full DIR=storage/backups/monitoria-<env>-YYYYmmdd-HHMMSS
 ```
+
+O `backup-full.sh` cria `${BACKUP_DIR}/<projeto>-<env>-<timestamp>/` com
+`manifest.json` (SHA-256 e tamanho de cada artefato), `storage-app.tar.gz`,
+`env.backup` e o dump do banco. O `restore-full.sh` valida todos os checksums
+antes de escrever, restaura o banco, extrai os arquivos, valida a assinatura
+`%PDF` de um PDF e roda `monitoria:health --deep`. Use `--dry-run` para validar
+sem alterar nada e `--files-only` para restaurar apenas arquivos/`.env`.
 
 Regras e política oficial (`DEC-10`):
 
@@ -320,10 +330,10 @@ Regras e política oficial (`DEC-10`):
   com proteção de acesso/criptografia.
 - **Cópia fora do servidor:** o pacote deve ser depositado em storage/servidor
   secundário do IME, nunca apenas no servidor principal.
-- O script atual de banco (`scripts/backup-db.sh`) lê `DB_*`/`DATABASE_URL`, usa
-  senha por `MYSQL_PWD`/`PGPASSWORD`, compacta (`.sql.gz`) e gera checksum
-  `.sha256`. A expansão para arquivos e variáveis de ambiente é alvo da Fase 2.
-- Retenção por `BACKUP_RETENTION_DAYS` (padrão 14).
+- O `backup-db.sh` lê `DB_*`/`DATABASE_URL`, usa senha por
+  `MYSQL_PWD`/`PGPASSWORD`, compacta (`.sql.gz`) e gera checksum `.sha256`; o
+  `backup-full.sh` orquestra esse script e não imprime senha/conteúdo do `.env`.
+- Retenção por `BACKUP_RETENTION_DAYS` (padrão 14) para dumps e diretórios completos.
 - O restore exige confirmação; em produção exige também `--confirm-prod`; não
   apaga o backup.
 - **Metas operacionais:** **RTO de 4 a 8 horas** e **RPO de até 24 horas**,
@@ -334,15 +344,16 @@ Regras e política oficial (`DEC-10`):
 - O backup do projeto **complementa** o backup central da infraestrutura; não o
   substitui.
 
-> **[Alvo Fase 2 — DEC-10]:** ampliar o script/rotina para incluir `storage/app`
-> e as variáveis de ambiente, automatizar o envio para fora do servidor e
-> registrar a evidência do ensaio semestral de restauração.
+**Implementado no `P0-C16`:** `scripts/backup-full.sh` e
+`scripts/restore-full.sh` cobrem banco + `storage/app` + `.env` com
+manifest/SHA-256, `umask 077`, retenção e restauração verificada. O envio para
+fora do servidor e o registro da evidência do ensaio semestral permanecem
+procedimento operacional (seção 13).
 
 ## 9. Rotação de segredos
 
 1. Atualizar o valor no Portainer (não no repositório).
-2. Reiniciar `app`, `worker` e `scheduler` (quando o serviço dedicado da Fase 2
-   existir), além de `web` se necessário.
+2. Reiniciar `app`, `worker` e `scheduler`, além de `web` se necessário.
 3. **Limpar/regenerar o cache de configuração** após a rotação:
    ```sh
    docker compose exec -T app php artisan config:clear
@@ -403,6 +414,8 @@ Não trate a produção temporária como produção canônica.
 | Configuração antiga após trocar variável | cache de config do Laravel | Reiniciar `app`, `worker` e `scheduler` (com `WARM_CACHE=true` o cache é regerado). |
 | Worker não processa | fila/DB ou worker parado | `docker compose logs worker`; validar `QUEUE_CONNECTION`. |
 | Agendador não executou | `scheduler` parado, heartbeat velho ou sem trava | `docker compose ps scheduler`; `php artisan monitoria:health --scheduler-only`; conferir `storage/framework/scheduler.last-run` e logs do `scheduler` (`DEC-20`). |
+| Backup completo falhou | banco inacessível, `BACKUP_DIR` sem permissão, `python3`/`tar` ausente | `make backup-full`; conferir `BACKUP_DIR`, `scripts/backup-db.sh` e logs; nunca usar `set -x` com credenciais. |
+| Restore recusou o pacote | SHA-256/tamanho divergente ou manifest ausente | Rodar `scripts/restore-full.sh --dry-run <dir>` e comparar o `manifest.json` com os arquivos. |
 
 ### 12.1 Guia rápido de diagnóstico e resposta a incidentes
 
