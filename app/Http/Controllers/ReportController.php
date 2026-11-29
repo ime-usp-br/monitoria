@@ -118,7 +118,7 @@ class ReportController extends Controller
     private function generateGraphs(int $schoolTermId): void
     {
         $process = new Process([
-            config('services.report.python_cmd'),
+            config('monitoria.report.python_cmd'),
             base_path().'/app/Scripts/Python/create_graphs.py',
             (string) $schoolTermId,
         ]);

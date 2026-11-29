@@ -83,7 +83,7 @@ class SchoolClassController extends Controller
         $schoolTerm = SchoolTerm::find($validated["periodoId"]);
         $turma->schoolterm()->associate($schoolTerm);
 
-        foreach(Department::getFromReplicadoByInstitute(env("UNIDADE")) as $department){
+        foreach(Department::getFromReplicadoByInstitute(config('monitoria.unidade')) as $department){
             Department::firstOrCreate($department);
         }
 
@@ -238,7 +238,7 @@ class SchoolClassController extends Controller
         $validated = $request->validated();
         $schoolTerm = SchoolTerm::find($validated["periodoId"]);
         
-        if(env('IS_SUPERVISOR_CONFIG')){
+        if (config('monitoria.is_supervisor')) {
             ProcessGetSchoolClassesFromReplicado::dispatch($schoolTerm);
         }else{
             $turmas = SchoolClass::getFromReplicadoBySchoolTerm($schoolTerm);

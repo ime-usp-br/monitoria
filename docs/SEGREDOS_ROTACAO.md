@@ -7,7 +7,7 @@
 
 | Segredo | Onde fica | Impacto da rotação |
 |---|---|---|
-| `APP_KEY` | Portainer (variável da stack) | Invalida sessões, cookies e dados criptografados com a chave antiga |
+| `APP_KEY` | Portainer (variável da stack) | Obrigatória no boot de produção; invalida sessões, cookies e dados criptografados com a chave antiga |
 | `DB_PASSWORD` | Portainer (variável da stack) | Exige atualizar a senha no MariaDB e reiniciar app/worker |
 | `REDIS_PASSWORD` | Portainer (variável da stack) | Exige atualizar Redis e reiniciar app/worker |
 | `SENHAUNICA_KEY` / `SENHAUNICA_SECRET` | Portainer (variável da stack) | Exige atualizar o cadastro da aplicação no SenhaÚnica |
@@ -66,6 +66,7 @@ docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.21.2 \
 ## Estado atual
 
 - `.env` local está no `.gitignore` e não é versionado; no deploy não existe `.env` no servidor.
+- Não existe `MAIL_DEV_TEST` nem redirecionamento global de e-mails para conta pessoal (`TEC-07`); desenvolvimento usa Mailpit e a chave `APP_KEY` é exigida no boot de produção (`TEC-09`).
 - Higiene local (`TEC-01`): não manter dumps SQL temporários dentro do diretório do projeto após auditorias; `.env` e diretórios de runtime devem ter permissões restritas (`0600`/`0640`).
 - As variáveis e segredos de cada ambiente ficam no Portainer.
 - gitleaks não encontrou segredos no histórico completo.

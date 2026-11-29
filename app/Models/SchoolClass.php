@@ -274,7 +274,7 @@ class SchoolClass extends Model
 
     public static function getFromReplicadoBySchoolTerm(SchoolTerm $schoolTerm)
     {
-        $disciplinas = SELF::getDisciplinesFromReplicadoByInstitute(env("UNIDADE"));
+        $disciplinas = SELF::getDisciplinesFromReplicadoByInstitute(config('monitoria.unidade'));
 
         $periodo = [
             '1° Semestre' => '1',

@@ -10,7 +10,7 @@ class ReportGenerationTest extends ScenarioTestCase
     {
         $env = $this->seedEnvironment();
 
-        config(['services.report.python_cmd' => '/bin/false']);
+        config(['monitoria.report.python_cmd' => '/bin/false']);
 
         $this->actingAs($env['secretaria'])
             ->post('/reports/make', ['periodoId' => $env['term']->id])

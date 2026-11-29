@@ -57,7 +57,7 @@ class User extends Authenticatable
             static::$syncingVinculo = true;
             try {
                 $codpes = (string) $user->codpes;
-                $administrators = array_filter(array_map('trim', explode(',', (string) env('LOG_AS_ADMINISTRATOR'))));
+                $administrators = (array) config('monitoria.log_as_administrator', []);
                 if (in_array($codpes, $administrators, true) && !$user->hasRole('Administrador')) {
                     $user->assignRole('Administrador');
                 }

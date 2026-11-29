@@ -90,8 +90,8 @@ class CompareClassesCommand extends Command
             return false;
         }
 
-        // Check UNIDADE environment variable
-        if (!env('UNIDADE')) {
+        // Check UNIDADE configuration
+        if (!config('monitoria.unidade')) {
             $this->error('❌ Variável de ambiente UNIDADE não configurada.');
             return false;
         }

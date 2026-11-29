@@ -98,6 +98,11 @@ rm -f storage/logs/.write-test
 touch storage/logs/replicado.log 2>/dev/null || true
 chmod 640 storage/logs/replicado.log 2>/dev/null || true
 
+# O deploy não versiona .env, mas em execuções locais ele deve permanecer restrito.
+if [ -f .env ]; then
+    chmod 600 .env 2>/dev/null || true
+fi
+
 # Cria o link público apenas se o build não o tiver criado (normalmente já vem).
 if [ ! -e public/storage ] && [ -d public ]; then
     php artisan storage:link >/dev/null 2>&1 || true

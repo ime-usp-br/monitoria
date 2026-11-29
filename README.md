@@ -59,6 +59,16 @@ make test                 # suíte PHPUnit com banco efêmero isolado
 make backup-db            # backup do banco externo do ambiente atual
 ```
 
+**E-mail em desenvolvimento:** não existe redirecionamento global de e-mails
+(`MAIL_DEV_TEST` foi removido). Para inspecionar mensagens localmente, use
+**Mailpit** (`MAIL_HOST=mailpit`, `MAIL_PORT=1025`) ou o mailer `array`/`log`
+da suíte de testes. Emails reais só saem com o SMTP configurado no ambiente.
+
+**Validação de configuração no boot:** com `APP_ENV=production`, a aplicação
+falha ao iniciar se `APP_DEBUG=true`, se `APP_KEY` estiver vazia ou se faltarem
+`CERTIFICATE_SECRETARIA_EMAIL` (atestados) e `EXTERNAL_REPORT_TOKEN` (relatório
+externo). A mensagem de erro indica o campo ausente, sem expor segredos.
+
 **Backup e continuidade (`DEC-10`):** o backup diário automatizado deve cobrir
 **banco de dados + `storage/app` (históricos escolares em PDF e editais) + uma
 cópia segura das variáveis de ambiente (equivalente ao `.env` do Portainer)**,
@@ -286,13 +296,12 @@ O comportamento **atual** da tela de importação depende da flag
 - `IS_SUPERVISOR_CONFIG=false`: a importação roda de forma **síncrona** no
   próprio request, via `SchoolClass::getFromReplicadoBySchoolTerm`.
 
-Essa flag é lida diretamente de `env()` dentro do controller. Com cache de
-configuração ativo, alterá-la no `.env`/Portainer sem limpar o cache pode não
-surtir efeito (`TEC-09` / `DIV-CTR-007`). O padrão aprovado é que essa decisão
-passe a vir de `config/*.php` (com validação no boot), nunca de `env()` em
-runtime.
+Essa flag é lida por `config('monitoria.is_supervisor')` (definida em
+`config/monitoria.php`). Nenhum código de runtime chama `env()` diretamente, de
+modo que `config:cache` reflete o valor do Portainer. O padrão aprovado é que
+essa decisão continue vindo de `config/*.php`, nunca de `env()` em runtime.
 
-> **[Alvo Fase 2 — DEC-18 / TEC-09]:** a importação de turmas passará a rodar
+> **[Alvo Fase 2 — DEC-18]:** a importação de turmas passará a rodar
 > **sempre em segundo plano (fila)**, com timeout compatível e **exibição
 > explícita do erro na tela** quando falhar (fim do travamento silencioso em
 > 0%). A política para docentes passa a ser **aditiva**: o Replicado adiciona

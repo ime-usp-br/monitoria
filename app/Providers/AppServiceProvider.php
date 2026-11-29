@@ -2,10 +2,10 @@
 
 namespace App\Providers;
 
+use App\Support\ProductionConfigValidator;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -23,9 +23,9 @@ class AppServiceProvider extends ServiceProvider
         // e SEMPRE absoluto. Em deploy sem Docker o CWD do worker varia
         // (supervisor inicia de /), então um caminho relativo como
         // storage/logs/replicado.log cairia em /storage/... e voltaria a dar
-        // "Permission denied". Se REPLICADO_PATHLOG vier do .env, é respeitado,
-        // mas convertido para absoluto via base_path().
-        $replicadoLog = getenv('REPLICADO_PATHLOG');
+        // "Permission denied". O valor vem de config/monitoria.php para
+        // funcionar com config:cache, mas é convertido para absoluto.
+        $replicadoLog = config('monitoria.replicado.pathlog');
         if (empty($replicadoLog)) {
             $replicadoLog = storage_path('logs/replicado.log');
         } elseif (!$this->isAbsolutePath($replicadoLog)) {
@@ -53,9 +53,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        if ($this->app->isProduction() && config('app.debug')) {
-            throw new \RuntimeException('APP_DEBUG deve ser false em produção.');
-        }
+        ProductionConfigValidator::assertValid($this->app->isProduction(), [
+            'app_env' => config('monitoria.app_env'),
+            'app_debug' => (bool) config('app.debug'),
+            'app_key' => (string) config('app.key'),
+            'certificate_secretaria_email' => (string) config('certificate.secretaria_email'),
+            'external_report_token' => (string) config('services.external_report.token'),
+        ]);
 
         RateLimiter::for('authenticated', function (Request $request) {
             $maxAttempts = app()->environment('testing') ? 1000 : 60;
@@ -63,15 +67,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($maxAttempts)->by($request->user()?->id ?: $request->ip());
         });
 
-	Schema::defaultStringLength(191);
-	
-	if ($this->app->environment('local') || $this->app->environment('development')) {
-            Mail::alwaysTo(env('MAIL_DEV_TEST'));
-        }
+        Schema::defaultStringLength(191);
 
-        if (env('FORCE_HTTPS', false)){
-                URL::forceScheme('https');
+        if (config('monitoria.force_https')) {
+            URL::forceScheme('https');
         }
-
     }
 }

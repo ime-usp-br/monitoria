@@ -130,7 +130,7 @@ responsabilidade da infraestrutura de cada ambiente.
 | `BROADCAST_DRIVER` | não | `log`. |
 | `FILESYSTEM_DRIVER` | não | `local`; mídia em `storage/app`. |
 | `REDIS_URL` / `REDIS_HOST` / `REDIS_PORT` | não | Só se houver Redis externo. A stack não sobe Redis. |
-| `MAIL_*` | não | SMTP por ambiente. |
+| `MAIL_*` | não | SMTP por ambiente. Em desenvolvimento/teste use Mailpit (`MAIL_HOST=mailpit`, `MAIL_PORT=1025`) ou mailer `array`/`log`; não existe `MAIL_DEV_TEST` nem redirecionamento global de e-mail. |
 | `SENHAUNICA_KEY` / `SENHAUNICA_SECRET` | sim para login USP | Segredos do cadastro da aplicação. |
 | `SENHAUNICA_CALLBACK_ID` | sim para login USP | |
 | `SENHAUNICA_DEV` | não | `no` em homolog/prod. |
@@ -143,6 +143,13 @@ responsabilidade da infraestrutura de cada ambiente.
 
 `CONTAINER_ROLE` é definido pelo compose (`web` para `app`, `worker` para
 `worker`) e não deve ser configurado no Portainer.
+
+**Validação no boot:** quando `APP_ENV=production` está declarado, a aplicação
+falha ao iniciar se `APP_DEBUG=true`, se `APP_KEY` estiver vazia ou se faltarem
+`CERTIFICATE_SECRETARIA_EMAIL` e `EXTERNAL_REPORT_TOKEN`. A mensagem lista os
+campos ausentes sem expor valores. Todas as variáveis de runtime são lidas via
+`config/*.php`; nenhum código de `app/`, `routes/`, `resources/` ou `bootstrap/`
+chama `env()`.
 
 ## 4. Checklist do Portainer
 
@@ -237,6 +244,10 @@ Migrations (`DEC-08`):
   docker compose exec -T app php artisan migrate --force
   ```
 - Seeders: `make seed` (bloqueado quando `DEPLOY_ENV=prod`).
+- **Falha rápida de configuração:** em `APP_ENV=production`, o boot valida
+  `APP_DEBUG=false`, `APP_KEY`, `CERTIFICATE_SECRETARIA_EMAIL` e
+  `EXTERNAL_REPORT_TOKEN`; corrija as variáveis no Portainer antes de reiniciar
+  `app`, `worker` e `scheduler`.
 
 Healthcheck:
 

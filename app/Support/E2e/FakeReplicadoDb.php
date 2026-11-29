@@ -299,7 +299,7 @@ class FakeReplicadoDb
             return self::$fixture;
         }
 
-        $path = getenv('E2E_REPLICADO_FIXTURE') ?: '/e2e-artifacts/replicado.json';
+        $path = config('monitoria.e2e.replicado_fixture') ?: '/e2e-artifacts/replicado.json';
         if (! is_file($path)) {
             return self::$fixture = [];
         }

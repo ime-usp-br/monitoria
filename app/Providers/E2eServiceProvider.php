@@ -14,7 +14,7 @@ class E2eServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        if (! filter_var(env('E2E_MODE', false), FILTER_VALIDATE_BOOLEAN)) {
+        if (! filter_var(config('monitoria.e2e.mode'), FILTER_VALIDATE_BOOLEAN)) {
             return;
         }
 
@@ -22,7 +22,7 @@ class E2eServiceProvider extends ServiceProvider
             throw new \RuntimeException('E2E_MODE só é permitido com APP_ENV=testing.');
         }
 
-        if (! filter_var(env('E2E_REPLICADO_FAKE', false), FILTER_VALIDATE_BOOLEAN)) {
+        if (! filter_var(config('monitoria.e2e.replicado_fake'), FILTER_VALIDATE_BOOLEAN)) {
             return;
         }
 

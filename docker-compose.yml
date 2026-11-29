@@ -70,7 +70,6 @@ x-app-environment: &app-environment
   MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-null}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@example.com}
   MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Sistema de Monitoria}
-  MAIL_DEV_TEST: ${MAIL_DEV_TEST:-}
 
   AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
   AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}

@@ -81,8 +81,8 @@ class SyncClassInstructorsCommand extends Command
             return false;
         }
 
-        // Check UNIDADE environment variable
-        if (!env('UNIDADE')) {
+        // Check UNIDADE configuration
+        if (!config('monitoria.unidade')) {
             return false;
         }
 

@@ -38,12 +38,12 @@ class E2eSeed extends Command
 
     public function handle(): int
     {
-        if (! app()->environment('testing') || filter_var(env('E2E_MODE', false), FILTER_VALIDATE_BOOLEAN) !== true) {
+        if (! app()->environment('testing') || filter_var(config('monitoria.e2e.mode'), FILTER_VALIDATE_BOOLEAN) !== true) {
             $this->error('e2e:seed só pode rodar com APP_ENV=testing e E2E_MODE=true.');
             return 1;
         }
 
-        if ($frozen = env('E2E_FROZEN_NOW')) {
+        if ($frozen = config('monitoria.e2e.frozen_now')) {
             Carbon::setTestNow(Carbon::parse($frozen, config('app.timezone')));
         }
 

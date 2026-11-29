@@ -348,6 +348,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 - **Privacidade (`DEC-16`, `DEC-17`):** minimização de dados; remoção de telefone pessoal das listagens e da consulta de sexo; aviso preventivo nos campos livres (*"Evite inserir dados médicos ou informações pessoais sensíveis"*); no relatório interno em PDF mantêm-se nomes e cursos, **removendo a exposição de e-mails na listagem impressa**; **Aviso de Privacidade** curto no rodapé e na inscrição, informando finalidade, quem acessa, cookies essenciais e retenção, e esclarecendo que dados cadastrais oficiais vêm do Júpiter/Replicado e devem ser retificados junto à Secretaria de Graduação. Atendimento a titulares pelo canal `monitoria@ime.usp.br`; dados e arquivos restritos à infraestrutura institucional USP, **sem armazenamento externo (ex.: Amazon S3)**; Sentry/GlitchTip com `send_default_pii = false` e sem valores de SQL.
 - **Idioma e acessibilidade (`DEC-22`, `TEC-11`):** sistema oficialmente **monolíngue em `pt-BR`**, sem infraestrutura de tradução; conformidade prática **WCAG 2.1/2.2 Nível AA** nos fluxos principais (teclado, rótulos, contraste e zoom), mantendo o tema institucional USP/Bootstrap. Inclui `<html lang="pt-BR">`, `locale = 'pt_BR'` e traduções do Laravel em português, IDs únicos, `<label for>` associados, `<main>`/`<nav>`/`<thead scope>`, `role="dialog"`, `role="alert"`/`aria-live`, nomes acessíveis em botões de ícone, trava contra duplo clique e páginas 403/404/500 em português. Limites de formulário visíveis, feedback de sucesso/erro por campo e alerta ao sair de formulário longo sem salvar.
 - **Correções técnicas pontuais (`TEC-10`):** classe de e-mail correta no teste de avaliação do docente; leitura apenas de atributos existentes em `MailTemplateContext`; `periodoId` incluído no modal de busca de turmas; falha explícita no atestado sem `CERTIFICATE_SECRETARIA_EMAIL`; nomes de gráficos sem colisão e `create_graphs.py` robusto a `courses` vazio; `ShouldBeUnique` real e proteção contra divisão por zero em jobs; `CspReportController` sem `user:pass@`; `school_term_id` obrigatório nas buscas de turma em `store`/importação.
+- **Configuração de runtime (`TEC-09`):** `config/monitoria.php` é a fonte única de `unidade`, `is_supervisor`, `force_https`, `trusted_proxies`, `log_as_administrator`, `e2e.*`, `replicado.pathlog`, `report.python_cmd` e `backup.*`. Nenhum arquivo de `app/`, `routes/`, `resources/` ou `bootstrap/` chama `env()`; o `bootstrap/app.php` carrega a mesma fonte diretamente porque o repositório de configuração ainda não está vinculado naquele ponto. Em `APP_ENV=production`, o `AppServiceProvider@boot` valida `APP_DEBUG=false`, `APP_KEY` não vazia, `CERTIFICATE_SECRETARIA_EMAIL` e `EXTERNAL_REPORT_TOKEN`, falhando com mensagem clara. Não há redirecionamento global de e-mail: `Mailpit` é usado apenas em desenvolvimento/teste.
 - **Segurança de rotas (`TEC-05`, `TEC-06`):** mutações de estado usam `POST`/`PATCH` com CSRF (nunca `GET`); o parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos; `TRUSTED_PROXIES` restrito ao proxy real, com `Permissions-Policy` e `Cache-Control: no-store` em telas autenticadas com dados pessoais.
 - **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** remover rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user`, importação legada web e o canal de broadcast morto. A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). Remover a tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` do `.env.example`. Manter nomes legados funcionais (`schoolterm_id`, `/schoolRecords`). Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para carregamento exclusivo de dev/teste. A suíte E2E roda apenas em **Chromium**.
 - **Tema visual (`DEC-24`):** o `laravel-usp-theme` adaptado deve ser espelhado na organização institucional `ime-usp-br`, com commit/tag travados no `composer.json`.
@@ -384,7 +385,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | Método | Permissão | Comportamento |
 |--------|-----------|---------------|
 | `index` | `visualizar turma` | Seleciona o período (dado `periodoId` ou período vigente, senão o mais recente). **Escopo por papel:** `Docente` (não Membro) → turmas em que é instrutor; `Membro Comissão` (não Secretaria) → turmas do próprio departamento; senão todas as turmas do período. |
-| `create` | `criar turma` | Associa nova turma ao período escolhido; popula departamentos do Replicado (`Department::getFromReplicadoByInstitute(env('UNIDADE'))`). |
+| `create` | `criar turma` | Associa nova turma ao período escolhido; popula departamentos do Replicado (`Department::getFromReplicadoByInstitute(config('monitoria.unidade'))`). |
 | `store` | `criar turma` | Busca turma por `(codtur, coddis)`; se não existir, cria e anexa instrutores (`Instructor::firstOrCreate(getFromReplicadoByCodpes)`) e horários. Se a turma existe **sem instrutores**, anexa instrutores + horários e atualiza. Se existe com instrutores → aviso "já cadastrada". |
 | `edit` | `editar turma` | Formulário de edição. |
 | `update` | `editar turma` | Desanexa e reanexa instrutores (usando `Pessoa::obterNome`) e horários; atualiza a turma. |
@@ -394,16 +395,14 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `enrollments` | `visualizar inscrição` | Renderiza a view de inscrições da turma. |
 | `electedTutors` | `registrar frequencia` | Renderiza a view de monitores eleitos de uma turma. |
 
-**Comportamento real da flag (`TEC-09` / `DIV-CTR-007`):** `IS_SUPERVISOR_CONFIG` é lida hoje via `env()` no controller. Com cache de configuração ativo, alterar o valor no `.env`/Portainer sem `config:clear`/`config:cache` pode não surtir efeito.
+**Configuração da flag (`TEC-09` / `DIV-CTR-007`):** `IS_SUPERVISOR_CONFIG` é lida por `config('monitoria.is_supervisor')`, definida em `config/monitoria.php`. Com `config:cache`, o valor refletido é o do Portainer no momento do cache; não há `env()` no controller.
 
-> **[Alvo Fase 2 — DEC-18 / TEC-09]:** a importação de turmas passa a rodar
+> **[Alvo Fase 2 — DEC-18]:** a importação de turmas passa a rodar
 > **sempre em fila**, com timeout compatível e **erro explícito na tela** em
 > caso de falha. A política de docentes passa a ser **aditiva**: o Replicado
-> adiciona professores sem apagar os vínculos manuais feitos pela Secretaria. A
-> flag deixa de ser lida por `env()` em runtime e passa por `config/*.php` com
-> validação no boot. O perfil **Docente** não altera a lista de professores da
-> turma; essa alteração é exclusiva da Secretaria/Admin ou da sincronização do
-> Replicado (`DEC-11`).
+> adiciona professores sem apagar os vínculos manuais feitos pela Secretaria. O
+> perfil **Docente** não altera a lista de professores da turma; essa alteração
+> é exclusiva da Secretaria/Admin ou da sincronização do Replicado (`DEC-11`).
 
 ### 6.3 Docentes — `InstructorController`
 
@@ -787,7 +786,7 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
 ### 10.1 `report:compare-classes`
 Compara turmas e professores entre o banco local e o Replicado para um período.
 - **Opções:** `--format=table|json|csv`, `--schoolterm=ID`, `--output=caminho`, `--detailed`, `--only-instructor-diffs`, `--show-instructor-details`.
-- Fluxo: validar ambiente (classe Replicado presente, env `UNIDADE`, conexão com o banco), resolver o período (opção ou aberto), coletar turmas locais e do Replicado, comparar pela chave `codtur_coddis`, separar diferenças em apenas-local / apenas-replicado / diferenças-de-professores / idênticos / outras-diferenças, calcular `instructor_sync_rate` e emitir o relatório no formato escolhido.
+- Fluxo: validar ambiente (classe Replicado presente, `config('monitoria.unidade')`, conexão com o banco), resolver o período (opção ou aberto), coletar turmas locais e do Replicado, comparar pela chave `codtur_coddis`, separar diferenças em apenas-local / apenas-replicado / diferenças-de-professores / idênticos / outras-diferenças, calcular `instructor_sync_rate` e emitir o relatório no formato escolhido.
 - Retorna 0 em sucesso, 1 em erro.
 
 ### 10.2 `sync:class-instructors`
@@ -825,10 +824,13 @@ Todas montam corpo/assunto renderizando o **template armazenado na linha do banc
 ### 11.3 URLs assinadas
 Os links de autoavaliação, avaliação de docente, confirmação de seleção e frequência são gerados com `URL::signedRoute(...)`. Eles permitem acesso direto sem login, mas passam a ser **temporários** (`DEC-14`): expiram ao fim da janela de avaliação ou do ciclo mensal de frequência. O controller valida `hasValidSignature()`; o envio (`store`/`update`) revalida assinatura, janela e estado elegível, aplica `throttle` e, na avaliação, invalida o link após a submissão única (edição posterior exige login do titular).
 
-> **[Alvo Fase 2 — DEC-13 / DEC-14 / TEC-05 / TEC-07 / DIV-CTR-008]:** manter todos
+**Desvio global de e-mail (corrigido — `TEC-07`):** não há
+`Mail::alwaysTo(MAIL_DEV_TEST)` em ambiente algum. Desenvolvimento usa Mailpit
+ou mailer `array`/`log`; produção usa exclusivamente o SMTP configurado.
+
+> **[Alvo Fase 2 — DEC-13 / DEC-14 / TEC-05 / DIV-CTR-008]:** manter todos
 > os mailables em fila, construir a caixa de saída com reenvio de falhas, tornar
-> os links temporários e de uso único na avaliação, e remover qualquer desvio de
-> e-mail para conta pessoal (`MAIL_DEV_TEST`).
+> os links temporários e de uso único na avaliação.
 
 ---
 

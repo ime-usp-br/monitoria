@@ -10,13 +10,10 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
-$trustedProxies = array_values(array_filter(array_map(
-    'trim',
-    explode(',', (string) env(
-        'TRUSTED_PROXIES',
-        '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'
-    ))
-)));
+// O repositório de configuração ainda não está vinculado quando o Kernel
+// resolve este arquivo. Carregamos a fonte única diretamente para não chamar
+// variáveis de ambiente em runtime e manter o comportamento com config:cache.
+$monitoriaConfig = require __DIR__.'/../config/monitoria.php';
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,7 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware) use ($trustedProxies) {
+    ->withMiddleware(function (Middleware $middleware) use ($monitoriaConfig) {
+        $trustedProxies = array_values(array_filter(array_map(
+            'trim',
+            (array) ($monitoriaConfig['trusted_proxies'] ?? [])
+        )));
+
         $middleware->trustProxies(
             at: $trustedProxies,
             headers: Request::HEADER_X_FORWARDED_FOR
@@ -36,7 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->prepend(TrustHosts::class);
 
-        if (env('E2E_FROZEN_NOW')) {
+        if (! empty($monitoriaConfig['e2e']['frozen_now'])) {
             $middleware->web(append: [FreezeE2eClock::class]);
         }
 

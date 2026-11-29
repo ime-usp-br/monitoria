@@ -11,7 +11,7 @@ class FreezeE2eClock
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $frozen = env('E2E_FROZEN_NOW');
+        $frozen = config('monitoria.e2e.frozen_now');
 
         if (! app()->environment('testing') || ! $frozen) {
             return $next($request);

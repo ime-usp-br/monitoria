@@ -445,17 +445,34 @@ abstract class ScenarioTestCase extends TestCase
     }
 
     /**
-     * Sets an environment variable across every source Laravel's env() reads.
+     * Sets an environment variable across every source Laravel's env() reads,
+     * and mirrors the value into the config key that the runtime actually
+     * consumes (never env() outside config/*.php).
      */
     protected function setEnv(string $key, $value): void
     {
         putenv($key.'='.$value);
         $_ENV[$key] = $value;
         $_SERVER[$key] = $value;
-        $this->app['config']->set($key, $value);
 
-        if ($key === 'EXTERNAL_REPORT_TOKEN') {
-            $this->app['config']->set('services.external_report.token', $value);
-        }
+        $configKey = [
+            'IS_SUPERVISOR_CONFIG' => 'monitoria.is_supervisor',
+            'FORCE_HTTPS' => 'monitoria.force_https',
+            'UNIDADE' => 'monitoria.unidade',
+            'LOG_AS_ADMINISTRATOR' => 'monitoria.log_as_administrator',
+            'REPLICADO_PATHLOG' => 'monitoria.replicado.pathlog',
+            'E2E_MODE' => 'monitoria.e2e.mode',
+            'E2E_REPLICADO_FAKE' => 'monitoria.e2e.replicado_fake',
+            'E2E_FROZEN_NOW' => 'monitoria.e2e.frozen_now',
+            'EXTERNAL_REPORT_TOKEN' => 'services.external_report.token',
+        ][$key] ?? $key;
+
+        $configValue = match ($key) {
+            'IS_SUPERVISOR_CONFIG', 'FORCE_HTTPS', 'E2E_MODE', 'E2E_REPLICADO_FAKE' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            'LOG_AS_ADMINISTRATOR' => array_values(array_filter(array_map('trim', explode(',', (string) $value)))),
+            default => $value,
+        };
+
+        $this->app['config']->set($configKey, $configValue);
     }
 }

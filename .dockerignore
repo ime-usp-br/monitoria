@@ -19,7 +19,7 @@
 # Ambiente e segredos
 /.env
 /.env.*
-/.env.example
+!/.env.example
 
 # Caches, logs e artefatos do Laravel
 /bootstrap/cache/*

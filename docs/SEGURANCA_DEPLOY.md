@@ -46,7 +46,13 @@ No Portainer, para `DEPLOY_ENV=prod`:
 - `SESSION_ENCRYPT=true`
 - `RUN_MIGRATIONS=false` (`DEC-08`), `RUN_SEEDERS=false`, `WARM_CACHE=true`
 - `EXTERNAL_REPORT_TOKEN` forte
+- `CERTIFICATE_SECRETARIA_EMAIL` definido (destino da solicitação de Atestado)
 - `SENHAUNICA_KEY`/`SENHAUNICA_SECRET` válidos
+
+Com `APP_ENV=production`, o boot **falha com mensagem clara** se `APP_DEBUG` não
+for `false`, se `APP_KEY` estiver vazia ou se `CERTIFICATE_SECRETARIA_EMAIL` /
+`EXTERNAL_REPORT_TOKEN` estiverem ausentes. Não existe redirecionamento global
+de e-mail (`MAIL_DEV_TEST` removido); Mailpit é exclusivo de dev/teste.
 
 O cookie seguro é ativado automaticamente quando `APP_ENV=production`.
 
