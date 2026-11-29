@@ -72,12 +72,14 @@
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="ease_of_contact" id="ease_of_contact"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'ease_of_contact') !!}
                     >
                             <option value="" {{ old('ease_of_contact') ? '' : ($selection->instructorevaluation ? '' : 'selected') }}></option>
                             @foreach(App\Models\InstructorEvaluation::$eval_as_string as $key=>$val)
                                 <option value="{{ $key }}" {{ old('ease_of_contact') ? old('ease_of_contact') == $key ? 'selected' : '' : (($selection->instructorevaluation) ? $selection->instructorevaluation->ease_of_contact == $key ? 'selected' : '' : '') }}>{{ $val }}</option>
                             @endforeach
                     </select>
+                    @include('partials.fieldError', ['field' => 'ease_of_contact'])
                 </div>
             </div>
             <div class="row col-lg">
@@ -86,12 +88,14 @@
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="efficiency" id="efficiency"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'efficiency') !!}
                     >
                             <option value="" {{ old('efficiency') ? '' : ($selection->instructorevaluation ? '' : 'selected') }}></option>
                             @foreach(App\Models\InstructorEvaluation::$eval_as_string as $key=>$val)
                                 <option value="{{ $key }}" {{ old('efficiency') ? old('efficiency') == $key ? 'selected' : '' : (($selection->instructorevaluation) ? $selection->instructorevaluation->efficiency == $key ? 'selected' : '' : '') }}>{{ $val }}</option>
                             @endforeach
                     </select>
+                    @include('partials.fieldError', ['field' => 'efficiency'])
                 </div>
             </div>
             <div class="row col-lg">
@@ -100,12 +104,14 @@
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="reliability" id="reliability"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'reliability') !!}
                     >
                             <option value="" {{ old('reliability') ? '' : ($selection->instructorevaluation ? '' : 'selected') }}></option>
                             @foreach(App\Models\InstructorEvaluation::$eval_as_string as $key=>$val)
                                 <option value="{{ $key }}" {{ old('reliability') ? old('reliability') == $key ? 'selected' : '' : (($selection->instructorevaluation) ? $selection->instructorevaluation->reliability == $key ? 'selected' : '' : '') }}>{{ $val }}</option>
                             @endforeach
                     </select>
+                    @include('partials.fieldError', ['field' => 'reliability'])
                 </div>
             </div>
             <div class="row col-lg">
@@ -114,12 +120,14 @@
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="overall" id="overall"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'overall') !!}
                     >
                             <option value="" {{ old('overall') ? '' : ($selection->instructorevaluation ? '' : 'selected') }}></option>
                             @foreach(App\Models\InstructorEvaluation::$eval_as_string as $key=>$val)
                                 <option value="{{ $key }}" {{ old('overall') ? old('overall') == $key ? 'selected' : '' : (($selection->instructorevaluation) ? $selection->instructorevaluation->overall == $key ? 'selected' : '' : '') }}>{{ $val }}</option>
                             @endforeach
                     </select>
+                    @include('partials.fieldError', ['field' => 'overall'])
                 </div>
             </div>
         </div>
@@ -130,7 +138,9 @@
                     <label class="pb-1" for="comments">Comentários (máx. 1000 caracteres):</label>
                     <input class="custom-form-control" type="text" name="comments" id="comments" maxlength="1000"
                         value="{{ old('comments') ?? $selection->instructorevaluation->comments ?? ''}}"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'comments') !!}
                     />
+                    @include('partials.fieldError', ['field' => 'comments'])
             </div>
         </div>
     </div>

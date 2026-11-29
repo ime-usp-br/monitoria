@@ -58,7 +58,8 @@
                                         >
                                             Editar
                                         </a>
-                                        <form method="POST" action="{{ route('enrollments.destroy', $turma->getEnrollmentByStudent($estudante)) }}">
+                                        <form method="POST" action="{{ route('enrollments.destroy', $turma->getEnrollmentByStudent($estudante)) }}"
+                                            data-confirm="Remover esta inscrição? A ação não pode ser desfeita.">
                                             @method('delete')
                                             @csrf
                                             <button class="btn btn-outline-dark"

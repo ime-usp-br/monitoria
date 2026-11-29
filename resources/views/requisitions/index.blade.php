@@ -85,7 +85,7 @@
                             </td>
                             <td>
                                 @if($turma->requisition)
-                                    {{$turma->requisition->created_at}}
+                                    {{ \App\Support\CalendarWindow::formatDateTime($turma->requisition->created_at) }}
                                 @endif
                             </td>
                             <td>
@@ -116,7 +116,7 @@
                                             Transferir
                                         </button>
                                         <form method="POST" action="{{ route('requisitions.destroy', $turma->requisition) }}"
-                                            class="d-inline" onsubmit="return confirm('Excluir esta solicitação? Só é permitido sem monitorias vinculadas.');">
+                                            class="d-inline" data-confirm="Excluir esta solicitação? Só é permitido sem monitorias vinculadas.">
                                             @csrf
                                             @method('DELETE')
                                             <button class="btn btn-outline-danger btn-sm" type="submit">Excluir</button>

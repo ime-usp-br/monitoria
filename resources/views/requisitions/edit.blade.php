@@ -41,7 +41,7 @@
                         <h5>Excluir solicitação</h5>
                         <p class="text-muted small">Permitido apenas sem monitorias vinculadas. Se houver monitoria, use Preterir/Desligar em Monitores.</p>
                         <form method="POST" action="{{ route('requisitions.destroy', $turma->requisition) }}"
-                            onsubmit="return confirm('Excluir esta solicitação vazia?');">
+                            data-confirm="Excluir esta solicitação vazia?">
                             @csrf
                             @method('DELETE')
                             <button class="btn btn-outline-danger w-100" type="submit">Excluir solicitação</button>

@@ -73,7 +73,9 @@
                 <div class="col-lg-auto">
                     <input class="custom-form-control" style="max-width:100px;" type="text" name="student_amount" id="student_amount"
                         value="{{ old('student_amount') ?? $selection->selfevaluation->student_amount ?? ''}}"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'student_amount') !!}
                     />
+                    @include('partials.fieldError', ['field' => 'student_amount'])
                 </div>
             </div>
             <div class="row col-lg">
@@ -83,7 +85,9 @@
                 <div class="col-lg-auto">
                     <input class="custom-form-control" style="max-width:100px;" type="text" name="homework_amount" id="homework_amount"
                         value="{{ old('homework_amount') ?? $selection->selfevaluation->homework_amount ?? ''}}"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'homework_amount') !!}
                     />
+                    @include('partials.fieldError', ['field' => 'homework_amount'])
                 </div>
             </div>
         </div>
@@ -94,7 +98,9 @@
                     <label class="pb-1" for="secondary_activity">Quais atividades você desempenhou além do atendimento aos alunos e correção das listas de exercícios?</label>
                     <input class="custom-form-control" type="text" name="secondary_activity" id="secondary_activity"
                         value="{{ old('secondary_activity') ?? $selection->selfevaluation->secondary_activity ?? ''}}"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'secondary_activity') !!}
                     />
+                    @include('partials.fieldError', ['field' => 'secondary_activity'])
             </div>
         </div>
 
@@ -105,12 +111,14 @@
                 </div>
                 <div class="col-lg-auto lg-pb-3">
                     <select class="custom-form-control" style="width:150px" type="text" name="workload" id="workload"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'workload') !!}
                     >
                             <option value="" {{ old('workload') ? '' : ($selection->selfevaluation ? '' : 'selected') }}></option>
                             <option value="0" {{ old('workload') ? old('workload') == 0 ? 'selected' : '' : (($selection->selfevaluation) ? $selection->selfevaluation->workload == 0 ? 'selected' : '' : '') }}>Pesado</option>
                             <option value="1" {{ old('workload') ? old('workload') == 1 ? 'selected' : '' : (($selection->selfevaluation) ? $selection->selfevaluation->workload == 1 ? 'selected' : '' : '') }}>Razoável</option>
                             <option value="2" {{ old('workload') ? old('workload') == 2 ? 'selected' : '' : (($selection->selfevaluation) ? $selection->selfevaluation->workload == 2 ? 'selected' : '' : '') }}>Leve</option>
                     </select>
+                    @include('partials.fieldError', ['field' => 'workload'])
                 </div>
                 <div class="col-lg-auto">
                     <label for="workload_reason" style="margin-top:5px;">Justifique!</label>
@@ -122,7 +130,9 @@
             <div class="col-lg">
                     <input class="custom-form-control" type="text" name="workload_reason" id="workload_reason" maxlength="1000"
                         value="{{ old('workload_reason') ?? $selection->selfevaluation->workload_reason ?? ''}}"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'workload_reason') !!}
                     />
+                    @include('partials.fieldError', ['field' => 'workload_reason'])
             </div>
         </div>
 
@@ -132,7 +142,9 @@
                     <label class="pb-1" for="comments">Comentários, reclamações ou sugestões (máx. 1000 caracteres):</label>
                     <input class="custom-form-control" type="text" name="comments" id="comments" maxlength="1000"
                         value="{{ old('comments') ?? $selection->selfevaluation->comments ?? ''}}"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'comments') !!}
                     />
+                    @include('partials.fieldError', ['field' => 'comments'])
             </div>
         </div>
     </div>

@@ -6,13 +6,9 @@
         <input class="custom-form-control" type="text" name="name" id="name"
             value='{{ old('name', $usuario->name ?? '') }}'
             maxlength="255" required
-            aria-describedby="{{ $errors->has('name') ? 'name-error' : '' }}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'name') !!}
         />
-        @error('name')
-            <div class="alert alert-danger rounded-0 mt-2" id="name-error" role="alert">
-                {{ $errors->first('name') }}
-            </div>
-        @enderror
+        @include('partials.fieldError', ['field' => 'name'])
     </div>
 </div>
 
@@ -24,13 +20,9 @@
         <input class="custom-form-control" type="email" name="email"
             id="email" value='{{ old('email', $usuario->email ?? '') }}'
             maxlength="255" required
-            aria-describedby="{{ $errors->has('email') ? 'email-error' : '' }}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'email') !!}
         />
-        @error('email')
-            <div class="alert alert-danger rounded-0 mt-2" id="email-error" role="alert">
-                {{ $errors->first('email') }}
-            </div>
-        @enderror
+        @include('partials.fieldError', ['field' => 'email'])
     </div>
 </div>
 
@@ -39,7 +31,7 @@
         <span class="font-weight-bold">Perfis *</span>
     </div>
     <div class="col-12 col-md-5">
-        <fieldset>
+        <fieldset {!! \App\Support\FormFeedback::attributes($errors, 'roles') !!}>
             <legend class="sr-only">Perfis do usuário</legend>
             @foreach ($roles as $role)
                 <div>
@@ -49,11 +41,7 @@
                 </div>
             @endforeach
         </fieldset>
-        @error('roles')
-            <div class="alert alert-danger rounded-0 mt-2" id="roles-error" role="alert">
-                {{ $errors->first('roles') }}
-            </div>
-        @enderror
+        @include('partials.fieldError', ['field' => 'roles'])
     </div>
 </div>
 

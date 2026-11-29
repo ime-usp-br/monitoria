@@ -59,6 +59,37 @@ class CalendarWindow
         return $start->lessThanOrEqualTo($moment) && $end->greaterThanOrEqualTo($moment);
     }
 
+    /**
+     * Formata um instante como d/m/Y H:i no fuso canônico.
+     */
+    public static function formatDateTime(mixed $value): string
+    {
+        $moment = self::toMoment($value);
+
+        return $moment ? $moment->format('d/m/Y H:i') : '';
+    }
+
+    private static function toMoment(mixed $value): ?Carbon
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->setTimezone(self::TIMEZONE);
+        }
+
+        if (! is_string($value)) {
+            return Carbon::parse((string) $value, self::TIMEZONE);
+        }
+
+        if (preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $value) === 1 || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
+            return Carbon::parse($value, self::TIMEZONE);
+        }
+
+        return Carbon::parse($value)->setTimezone(self::TIMEZONE);
+    }
+
     private static function parse(string $value): Carbon
     {
         if (preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $value) === 1) {

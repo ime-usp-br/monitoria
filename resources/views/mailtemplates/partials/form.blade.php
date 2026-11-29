@@ -6,7 +6,9 @@
     <div class="col-md-12">
         <input class="custom-form-control" type="text" name="name" id="name"
             value="{{ old('name') ?? $mailtemplate->name ?? ''}}" 
+            {!! \App\Support\FormFeedback::attributes($errors, 'name') !!}
         />
+        @include('partials.fieldError', ['field' => 'name'])
     </div>
 </div>
 
@@ -16,6 +18,7 @@
     </div>
     <div class="col-md-12">
         <select class="custom-form-control" type="text" name="description_and_mail_class" id="description_and_mail_class"
+            {!! \App\Support\FormFeedback::attributes($errors, 'description_and_mail_class') !!}
         >
                 <option value="" {{ ($mailtemplate->mail_class) ? '' : 'selected'}}></option>
 
@@ -31,6 +34,7 @@
                 <option value='{"description":"{{$key}}","mail_class":"{{$value}}"}' {{ ( $mailtemplate->mail_class === $value) ? 'selected' : ''}}>{{ $key }}</option>
             @endforeach
         </select>
+        @include('partials.fieldError', ['field' => 'description_and_mail_class'])
     </div>
 </div>
 
@@ -41,6 +45,7 @@
         </div>
         <div class="col-md-10">
             <select class="custom-form-control" type="text" name="sending_frequency" id="sending_frequency"
+                {!! \App\Support\FormFeedback::attributes($errors, 'sending_frequency') !!}
             >
                     <option value="" {{ ($mailtemplate->sending_frequency) ? '' : 'selected'}}></option>
 
@@ -54,6 +59,7 @@
                     <option value='{{$frequency}}' {{ ( $mailtemplate->sending_frequency === $frequency) ? 'selected' : ''}}>{{ $frequency }}</option>
                 @endforeach
             </select>
+            @include('partials.fieldError', ['field' => 'sending_frequency'])
         </div>
     </div>
     <div id="date-div" class="col-md">
@@ -62,30 +68,39 @@
                 <label for="sending_date">Data*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" autocomplete="off" id="sending_date" value="{{ $mailtemplate->sending_date }}">
+                <input  class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" autocomplete="off" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
+                    {!! \App\Support\FormFeedback::attributes($errors, 'sending_date') !!}
+                >
             </div>
         @elseif($mailtemplate->sending_frequency == "Mensal")
             <div class="col-12 text-left">
                 <label for="sending_date">Dia*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" name="sending_date" id="sending_date" value="{{ $mailtemplate->sending_date }}">
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
+                    {!! \App\Support\FormFeedback::attributes($errors, 'sending_date') !!}
+                >
             </div>
         @elseif($mailtemplate->sending_frequency == "Inicio do período de avaliação")
             <div class="col-12 text-left">
                 <label for="sending_date">Dias após o inicio do período*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="{{ $mailtemplate->sending_date }}">
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
+                    {!! \App\Support\FormFeedback::attributes($errors, 'sending_date') !!}
+                >
             </div>
         @elseif($mailtemplate->sending_frequency == "Final do período de avaliação")
             <div class="col-12 text-left">
                 <label for="sending_date">Dias antes do final do período*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="{{ $mailtemplate->sending_date }}">
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
+                    {!! \App\Support\FormFeedback::attributes($errors, 'sending_date') !!}
+                >
             </div>
         @endif
+        @include('partials.fieldError', ['field' => 'sending_date'])
     </div>
     <div id="hour-div" class="col-md">
         @if($mailtemplate->sending_frequency != "Manual")
@@ -93,9 +108,12 @@
                 <label for="sending_hour">Hora*:</label>
             </div>
             <div class="col-12">
-                <input class="custom-form-control" style="max-width:100px" name="sending_hour" type="time" id="sending_hour" value="{{ $mailtemplate->sending_hour }}">
+                <input class="custom-form-control" style="max-width:100px" name="sending_hour" type="time" id="sending_hour" value="{{ old('sending_hour', $mailtemplate->sending_hour) }}"
+                    {!! \App\Support\FormFeedback::attributes($errors, 'sending_hour') !!}
+                >
             </div>
         @endif
+        @include('partials.fieldError', ['field' => 'sending_hour'])
     </div>
 </div>
 
@@ -106,7 +124,9 @@
     <div class="col-md-12">
         <input class="custom-form-control" type="text" name="subject" id="subject"
             value="{{ old('subject') ?? $mailtemplate->subject ?? ''}}" 
+            {!! \App\Support\FormFeedback::attributes($errors, 'subject') !!}
         />
+        @include('partials.fieldError', ['field' => 'subject'])
     </div>
 </div>
 
@@ -123,7 +143,10 @@
         </button>
     </div>
     <div class="col-md-12">
-        <textarea class="custom-form-control" name="body" id="bodymailtemplate">{{ old('body') ?? $mailtemplate->body ?? ''}}</textarea>
+        <textarea class="custom-form-control" name="body" id="bodymailtemplate"
+            {!! \App\Support\FormFeedback::attributes($errors, 'body') !!}
+        >{{ old('body') ?? $mailtemplate->body ?? ''}}</textarea>
+        @include('partials.fieldError', ['field' => 'body'])
     </div>
 </div>
 

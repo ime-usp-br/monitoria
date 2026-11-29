@@ -5,7 +5,9 @@
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="codtur" id="codtur"
             value="{{ old('codtur') ?? $turma->codtur ?? '' }}" {{ $buttonText === "Editar" ? "disabled":"" }}
+            {!! \App\Support\FormFeedback::attributes($errors, 'codtur') !!}
         />
+        @include('partials.fieldError', ['field' => 'codtur'])
     </div>
 </div>
 
@@ -16,7 +18,9 @@
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="coddis" id="coddis"
             value="{{ old('coddis') ?? $turma->coddis ?? ''}}" {{ $buttonText === "Editar" ? "disabled":"" }}
+            {!! \App\Support\FormFeedback::attributes($errors, 'coddis') !!}
         />
+        @include('partials.fieldError', ['field' => 'coddis'])
     </div>
 </div>
 
@@ -27,7 +31,9 @@
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:520px;" type="text" name="nomdis" id="nomdis"
             value="{{ old('nomdis') ?? $turma->nomdis ?? ''}}" {{ $buttonText === "Editar" ? "disabled":"" }}
+            {!! \App\Support\FormFeedback::attributes($errors, 'nomdis') !!}
         />
+        @include('partials.fieldError', ['field' => 'nomdis'])
     </div>
 </div>
 
@@ -38,7 +44,9 @@
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="tiptur" id="tiptur"
             value="{{ old('tiptur') ?? $turma->tiptur ?? ''}}" {{ $buttonText === "Editar" ? "disabled":"" }}
+            {!! \App\Support\FormFeedback::attributes($errors, 'tiptur') !!}
         />
+        @include('partials.fieldError', ['field' => 'tiptur'])
     </div>
 </div>
 @if ($buttonText === "Cadastrar")
@@ -47,12 +55,15 @@
         <label for="department_id" >Departamento *</label>
     </div>
     <div class="col-12 col-md-6">
-        <select id="department_id" name="department_id" class="custom-form-control" style="max-width:520px;">
+        <select id="department_id" name="department_id" class="custom-form-control" style="max-width:520px;"
+            {!! \App\Support\FormFeedback::attributes($errors, 'department_id') !!}
+        >
                 <option value="" {{ old('department_id') ? '' : 'selected'}}></option>
             @foreach(App\Models\Department::where('sglund', 'IME')->get() as $department)
                 <option value={{ $department->id }} {{ old('department_id') == $department->id ? 'selected' : ''}}>Departamento de {{ $department->nomset }}</option>
             @endforeach
         </select>
+        @include('partials.fieldError', ['field' => 'department_id'])
     </div>
 </div>
 @endif
@@ -90,6 +101,7 @@
             <i class="fas fa-plus-circle"></i>
         </button>
 
+        @include('partials.fieldError', ['field' => 'horarios'])
         </div>
 </div>
 
@@ -124,6 +136,7 @@
             <i class="fas fa-plus-circle"></i>
         </button>
 
+        @include('partials.fieldError', ['field' => 'instrutores'])
         </div>
 </div>
 
@@ -136,7 +149,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="dtainitur" id="dtainitur" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('dtainitur') ?? $turma->dtainitur ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'dtainitur') !!}
         />
+        @include('partials.fieldError', ['field' => 'dtainitur'])
     </div>
 </div>
 
@@ -149,7 +164,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="dtafimtur" id="dtafimtur" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('dtafimtur') ?? $turma->dtafimtur ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'dtafimtur') !!}
         />
+        @include('partials.fieldError', ['field' => 'dtafimtur'])
     </div>
 </div>
 

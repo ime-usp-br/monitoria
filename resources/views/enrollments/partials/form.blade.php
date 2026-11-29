@@ -49,7 +49,9 @@
         <label for="preferencia_horario">Preferência de trabalhar no período*:</label>
     </div>
     <div class="col-12 col-md-6">
-        <select id="preferencia_horario" name="preferencia_horario" class="custom-form-control" style="max-width:200px;">
+        <select id="preferencia_horario" name="preferencia_horario" class="custom-form-control" style="max-width:200px;"
+            {!! \App\Support\FormFeedback::attributes($errors, 'preferencia_horario') !!}
+        >
             <option value=""></option>
             @foreach(['Diurno',
                       'Noturno',
@@ -58,6 +60,7 @@
                     ($estudante->hasEnrollmentinEnrollmentPeriod() ? ($estudante->getEnrollmentsInEnrollmentPeriod()[0]->preferencia_horario == $preferencia ? 'selected' : '') : '') }}>{{ $preferencia }}</option>
             @endforeach
         </select>
+        @include('partials.fieldError', ['field' => 'preferencia_horario'])
     </div>
 </div>
 
@@ -88,6 +91,7 @@
                 </div>
             @endforeach
         </div>
+        @include('partials.fieldError', ['field' => 'scholarships'])
     </div>
 </div>
 
@@ -98,7 +102,10 @@
     <div class="col-12 col-md-6">
         <div>
             @include('partials.privacy-notice')
-            <textarea class="custom-form-control" name="observacoes" id="observacoes" maxlength="1000" style="max-width:400px;height:200px">{{ isset($inscricao) ? $inscricao->observacoes : '' }}</textarea>
+            <textarea class="custom-form-control" name="observacoes" id="observacoes" maxlength="1000" style="max-width:400px;height:200px"
+                {!! \App\Support\FormFeedback::attributes($errors, 'observacoes') !!}
+            >{{ old('observacoes', isset($inscricao) ? $inscricao->observacoes : '') }}</textarea>
+            @include('partials.fieldError', ['field' => 'observacoes'])
         </div>
     </div>
 </div>

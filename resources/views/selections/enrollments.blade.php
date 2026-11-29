@@ -180,7 +180,8 @@
                             <td style="text-decoration-skip: all;">
                                 @if($selecaoAtual)
                                     @if($statusAtual === \App\Enums\SelectionStatus::AguardandoConfirmacao)
-                                        <form method="POST" action="{{ route('selections.destroy', $selecaoAtual) }}">
+                                        <form method="POST" action="{{ route('selections.destroy', $selecaoAtual) }}"
+                                            data-confirm="Preterir este monitor? A ação não pode ser desfeita.">
                                             @method('delete')
                                             @csrf
                                             <button class='btn btn-outline-danger btn-sm'>Preterir Monitor</button>

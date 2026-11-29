@@ -151,6 +151,10 @@
   </div>
 @endif
 <div id="layout_conteudo">
+    <div id="global-loading" class="alert alert-info" role="status" aria-live="polite" hidden>
+        <span class="spinner-border spinner-border-sm mr-2" aria-hidden="true"></span>
+        Processando… aguarde.
+    </div>
     @if ($errors->any())
         <div class="alert alert-danger" role="alert" aria-live="assertive">
             <ul>

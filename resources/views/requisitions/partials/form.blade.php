@@ -64,8 +64,10 @@
                 </div>
                 <div class="col-lg-auto">
                     <input class="custom-form-control" style="max-width:70px;"  type="number" name="requested_number" id="requested_number"
-                        value="{{ $turma->requisition->requested_number ?? '1' }}"
+                        value="{{ old('requested_number', $turma->requisition->requested_number ?? '1') }}"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'requested_number') !!}
                     />
+                    @include('partials.fieldError', ['field' => 'requested_number'])
                 </div>
             </div>
             <div class="row col-lg">
@@ -82,6 +84,7 @@
                             <label for="activity-{{ Str::slug($activity) }}">{{ $activity }}</label>
                         </div>
                     @endforeach
+                    @include('partials.fieldError', ['field' => 'activities'])
                 </div>
             </div>
         </div>
@@ -92,7 +95,9 @@
                     <label for="priority" style="margin-top:5px;">De acordo com a sua avaliação, o<br> trabalho do monitor nesta disciplina é:*</label>
                 </div>
                 <div class="col-lg-auto">
-                    <select id="priority" name="priority" class="custom-form-control">
+                    <select id="priority" name="priority" class="custom-form-control"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'priority') !!}
+                    >
                         <option value=""></option>
                         @foreach([3=>'Imprescindivel',
                                 2=>'Extremamente necessário, mas não imprescindivel',
@@ -100,6 +105,7 @@
                             <option value="{{ $n }}" {{ $turma->requisition ? ($turma->requisition->priority == $n ? "selected":'') :'' }}>{{ $description }}</option>
                         @endforeach
                     </select>
+                    @include('partials.fieldError', ['field' => 'priority'])
                 </div>
             </div>
             <div class="row col-lg">
@@ -114,6 +120,7 @@
                             <label for="scholarship-{{ $scholarship->id }}">{{ $scholarship->name }}</label>
                         </div>
                     @endforeach
+                    @include('partials.fieldError', ['field' => 'scholarships'])
                 </div>
             </div>
         </div>
@@ -154,6 +161,7 @@
                         <i class="fas fa-plus-circle"></i>
                     </button>
 
+                    @include('partials.fieldError', ['field' => 'recommendations'])
                     </div>
             </div>
         </div>
@@ -164,7 +172,9 @@
                     <label class="pb-1" >Comentários:</label>
                     <input class="custom-form-control" type="text" name="comments"
                         value="{{ old('comments') ?? $turma->requisition->comments ?? ''}}"
+                        {!! \App\Support\FormFeedback::attributes($errors, 'comments') !!}
                     />
+                    @include('partials.fieldError', ['field' => 'comments'])
             </div>
         </div>
     </div>

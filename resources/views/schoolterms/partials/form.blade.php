@@ -3,9 +3,11 @@
         <label for="year">Ano *</label>
     </div>
     <div class="col-12 col-md-6">
-        <input class="custom-form-control" style="max-width:200px;" style="max-width:200px;" type="text" name="year" id="year"
-            value='{{ $periodo->year ?? ""}}'
+        <input class="custom-form-control" style="max-width:200px;" type="text" name="year" id="year"
+            value='{{ old('year', $periodo->year ?? "") }}'
+            {!! \App\Support\FormFeedback::attributes($errors, 'year') !!}
         />
+        @include('partials.fieldError', ['field' => 'year'])
     </div>
 </div>
 
@@ -16,6 +18,7 @@
     <div class="col-12 col-md-6">
         <select class="custom-form-control" style="max-width:200px;" type="text" name="period"
             id="period"
+            {!! \App\Support\FormFeedback::attributes($errors, 'period') !!}
         >
             <option value="" {{ ( $periodo->period) ? '' : 'selected'}}></option>
 
@@ -26,6 +29,7 @@
                 <option value="{{ $period }}" {{ ( $periodo->period === $period) ? 'selected' : ''}}>{{ $period }}</option>
             @endforeach
         </select>
+        @include('partials.fieldError', ['field' => 'period'])
     </div>
 </div>
 
@@ -36,6 +40,7 @@
     <div class="col-12 col-md-6">
         <select class="custom-form-control" style="max-width:250px;" type="text" name="status"
             id="status"
+            {!! \App\Support\FormFeedback::attributes($errors, 'status') !!}
         >
             <option value="" {{ ( $periodo->status) ? '' : 'selected'}}></option>
 
@@ -47,6 +52,7 @@
                 <option value="{{ $status }}" {{ ( $periodo->status === $status) ? 'selected' : ''}}>{{ $status }}</option>
             @endforeach
         </select>
+        @include('partials.fieldError', ['field' => 'status'])
         <small class="form-text text-muted">
             Em Preparação: organização do próximo semestre (máximo 1).
             Em Andamento: aulas em curso (máximo 1).
@@ -63,7 +69,9 @@
         <input class="custom-form-control" style="max-width:400px;" type="text" name="justificativa" id="justificativa"
             value="{{ old('justificativa') }}"
             placeholder="Obrigatória apenas para reabertura/ajuste por Admin"
+            {!! \App\Support\FormFeedback::attributes($errors, 'justificativa') !!}
         />
+        @include('partials.fieldError', ['field' => 'justificativa'])
     </div>
 </div>
 
@@ -73,8 +81,10 @@
     </div>
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="max_enrollments" id="max_enrollments"
-            value='{{ $periodo->max_enrollments ?? ""}}'
+            value='{{ old('max_enrollments', $periodo->max_enrollments ?? "") }}'
+            {!! \App\Support\FormFeedback::attributes($errors, 'max_enrollments') !!}
         />
+        @include('partials.fieldError', ['field' => 'max_enrollments'])
     </div>
 </div>
 
@@ -87,7 +97,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="started_at" id="started_at" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('started_at') ?? $periodo->started_at ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'started_at') !!}
         />
+        @include('partials.fieldError', ['field' => 'started_at'])
     </div>
 </div>
 
@@ -100,7 +112,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="finished_at" id="finished_at" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{  old('finished_at') ?? $periodo->finished_at ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'finished_at') !!}
         />
+        @include('partials.fieldError', ['field' => 'finished_at'])
     </div>
 </div>
 
@@ -113,7 +127,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="start_date_evaluations" id="start_date_evaluations" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('start_date_evaluations') ?? $periodo->start_date_evaluations ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'start_date_evaluations') !!}
         />
+        @include('partials.fieldError', ['field' => 'start_date_evaluations'])
     </div>
 </div>
 
@@ -126,7 +142,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="end_date_evaluations" id="end_date_evaluations" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{  old('end_date_evaluations') ?? $periodo->end_date_evaluations ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'end_date_evaluations') !!}
         />
+        @include('partials.fieldError', ['field' => 'end_date_evaluations'])
     </div>
 </div>
 
@@ -139,7 +157,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="start_date_requisitions" id="start_date_requisitions" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('start_date_requisitions') ?? $periodo->start_date_requisitions ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'start_date_requisitions') !!}
         />
+        @include('partials.fieldError', ['field' => 'start_date_requisitions'])
     </div>
 </div>
 
@@ -152,7 +172,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="end_date_requisitions" id="end_date_requisitions" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{  old('end_date_requisitions') ?? $periodo->end_date_requisitions ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'end_date_requisitions') !!}
         />
+        @include('partials.fieldError', ['field' => 'end_date_requisitions'])
     </div>
 </div>
 
@@ -165,7 +187,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="start_date_enrollments" id="start_date_enrollments" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{ old('start_date_enrollments') ?? $periodo->start_date_enrollments ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'start_date_enrollments') !!}
         />
+        @include('partials.fieldError', ['field' => 'start_date_enrollments'])
     </div>
 </div>
 
@@ -178,7 +202,9 @@
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="end_date_enrollments" id="end_date_enrollments" autocomplete="off" placeholder="dd/mm/aaaa"
             value="{{  old('end_date_enrollments') ?? $periodo->end_date_enrollments ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'end_date_enrollments') !!}
         />
+        @include('partials.fieldError', ['field' => 'end_date_enrollments'])
     </div>
 </div>
 
@@ -188,8 +214,11 @@
     </div>
 
     <div class="col-12 col-md-6">
-        <input id="public_notice_file" class="custom-form-input2" type='file' name='public_notice' accept="application/pdf" value="{{  old('public_notice_file') ?? $periodo->public_notice_file_path ?? ''}}">
+        <input id="public_notice_file" class="custom-form-input2" type='file' name='public_notice' accept="application/pdf" value="{{  old('public_notice_file') ?? $periodo->public_notice_file_path ?? ''}}"
+            {!! \App\Support\FormFeedback::attributes($errors, 'public_notice') !!}
+        >
         <small class="form-text text-muted">Arquivo PDF de até 1 MB.</small>
+        @include('partials.fieldError', ['field' => 'public_notice'])
     </div>
 </div>
 

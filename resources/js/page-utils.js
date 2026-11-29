@@ -7,13 +7,45 @@ $(function () {
     $(document).on('submit', 'form', function (event) {
         const $form = $(this);
 
+        // RGN-007: confirmação negada (nativa ou via data-confirm) deve abortar
+        // antes da trava, sem deixar botão desabilitado ou loading falso.
+        if (event.isDefaultPrevented() || (event.originalEvent && event.originalEvent.defaultPrevented)) {
+            resetSubmitState($form);
+            return;
+        }
+
         if ($form.data('submitting')) {
             event.preventDefault();
             return false;
         }
 
+        if ($form.data('confirm') && !window.confirm($form.data('confirm'))) {
+            event.preventDefault();
+            resetSubmitState($form);
+            return false;
+        }
+
         $form.data('submitting', true).attr('aria-busy', 'true');
-        $form.find('button[type="submit"]').prop('disabled', true).attr('aria-disabled', 'true');
+
+        const $button = $form.find('button[type="submit"]');
+        $button.prop('disabled', true).attr('aria-disabled', 'true');
+
+        // RGN-007: operação acima de 2 s exibe estado de carregamento anunciado.
+        $form.data('loadingTimer', window.setTimeout(function () {
+            if (!$form.data('submitting')) {
+                return;
+            }
+
+            $button.attr('aria-busy', 'true');
+            $('#global-loading').removeAttr('hidden').attr('aria-busy', 'true');
+        }, 2000));
+    });
+
+    window.addEventListener('pageshow', function () {
+        $('#global-loading').attr('hidden', 'hidden').removeAttr('aria-busy');
+        $('form').each(function () {
+            resetSubmitState($(this));
+        });
     });
 
     // Aviso de saída de formulário modificado (DEC-22).
@@ -105,7 +137,7 @@ $(function () {
         $('#instrutor-' + $(this).data('remove-instrutor')).remove();
     });
 
-    $(document).on('click', '[data-confirm]', function (event) {
+    $(document).on('click', '[data-confirm]:not(form)', function (event) {
         if (!window.confirm($(this).data('confirm'))) {
             event.preventDefault();
         }
@@ -116,6 +148,22 @@ $(function () {
         document.getElementById('logout_form2').submit();
     });
 });
+
+function resetSubmitState($form) {
+    const timer = $form.data('loadingTimer');
+
+    if (timer) {
+        window.clearTimeout(timer);
+        $form.removeData('loadingTimer');
+    }
+
+    $form.removeData('submitting').removeAttr('aria-busy');
+    $form.find('button[type="submit"]')
+        .prop('disabled', false)
+        .removeAttr('aria-disabled')
+        .removeAttr('aria-busy');
+    $('#global-loading').attr('hidden', 'hidden').removeAttr('aria-busy');
+}
 
 function initMailTemplateFrequency() {
     const $frequency = $('#sending_frequency');

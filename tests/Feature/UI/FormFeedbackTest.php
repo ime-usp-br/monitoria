@@ -29,7 +29,87 @@ class FormFeedbackTest extends ScenarioTestCase
             ->assertOk()
             ->assertSee('O campo nome é obrigatório.')
             ->assertSee('O campo e-mail deve conter um e-mail válido.')
+            ->assertSee('aria-invalid="true" aria-describedby="name-error"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="email-error"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="roles-error"', false)
+            ->assertSee('id="name-error"', false)
+            ->assertSee('id="email-error"', false)
+            ->assertSee('id="roles-error"', false)
             ->assertDontSee('* Campo obrigatório.');
+    }
+
+    public function test_dois_campos_invalidos_renderizam_dois_erros_associados(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->from(route('schoolterms.create'))
+            ->post(route('schoolterms.store'), [
+                'year' => '',
+                'period' => '',
+            ])
+            ->assertSessionHasErrors(['year', 'period']);
+
+        $this->get(route('schoolterms.create'))
+            ->assertOk()
+            ->assertSee('O campo ano é obrigatório.')
+            ->assertSee('O campo período é obrigatório.')
+            ->assertSee('aria-invalid="true" aria-describedby="year-error"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="period-error"', false)
+            ->assertSee('id="year-error"', false)
+            ->assertSee('id="period-error"', false);
+    }
+
+    public function test_acoes_irreversiveis_exigem_confirmacao(): void
+    {
+        $partial = (string) file_get_contents(resource_path('views/partials/deleteConfirm.blade.php'));
+        $this->assertStringContainsString("@method('DELETE')", $partial);
+        $this->assertStringContainsString('Cancelar', $partial);
+        $this->assertStringContainsString('Serão verificados os seguintes vínculos', $partial);
+
+        $enrollments = (string) file_get_contents(resource_path('views/enrollments/index.blade.php'));
+        $selections = (string) file_get_contents(resource_path('views/selections/enrollments.blade.php'));
+        $requisitions = (string) file_get_contents(resource_path('views/requisitions/index.blade.php'));
+
+        foreach ([$enrollments, $selections, $requisitions] as $view) {
+            $this->assertMatchesRegularExpression(
+                '/data-confirm="[^"]+"/',
+                $view,
+                'Ação irreversível sem confirmação explícita.'
+            );
+            $this->assertStringNotContainsString(
+                'onsubmit="return confirm(',
+                $view,
+                'Confirmação inline mantém a trava de envio ativa após recusa.'
+            );
+        }
+
+        $script = (string) file_get_contents(resource_path('js/page-utils.js'));
+
+        $this->assertStringContainsString("data('confirm')", $script);
+        $this->assertStringContainsString('resetSubmitState', $script);
+
+        $confirmPosition = strpos($script, "data('confirm')");
+        $lockPosition = strpos($script, "data('submitting', true)");
+
+        $this->assertNotFalse($confirmPosition);
+        $this->assertNotFalse($lockPosition);
+        $this->assertLessThan(
+            $lockPosition,
+            $confirmPosition,
+            'A confirmação deve ser avaliada antes da trava de envio.'
+        );
+    }
+
+    public function test_datas_sao_exibidas_em_d_m_y_com_fuso(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $this->actingAs($env['docente'])
+            ->get(route('requisitions.index'))
+            ->assertOk()
+            ->assertSee(\App\Support\CalendarWindow::formatDateTime($env['requisition']->created_at))
+            ->assertDontSee($env['requisition']->created_at->toDateTimeString());
     }
 
     public function test_atualizacao_de_usuario_exibe_salvo_com_sucesso(): void
@@ -105,6 +185,13 @@ class FormFeedbackTest extends ScenarioTestCase
         $this->assertStringContainsString('showPollingError', $script);
         $this->assertStringContainsString('timeout: 10000', $script);
         $this->assertStringContainsString("closest('form')", $script);
+        $this->assertStringContainsString('global-loading', $script);
+        $this->assertStringContainsString('2000', $script);
+
+        $parent = (string) file_get_contents(resource_path('views/parent.blade.php'));
+        $this->assertStringContainsString('id="global-loading"', $parent);
+        $this->assertStringContainsString('role="status"', $parent);
+        $this->assertStringContainsString('aria-live="polite"', $parent);
     }
 
     public function test_modal_acessivel_devolve_foco_ao_acionador(): void
