@@ -120,6 +120,24 @@ class ConsoleCommandScenarioTest extends ScenarioTestCase
         $this->artisan('sync:class-instructors', ['--schoolterm' => $term->id, '--class' => $class->id])
             ->assertExitCode(0);
     }
+    public function test_cen_cmd_011_sync_class_instructors_replicado_indisponivel_nao_vira_colecao_vazia()
+    {
+        $this->setEnv('UNIDADE', 'IME');
+        $term = $this->createOpenTerm();
+        $this->createSchoolClass([
+            'school_term_id' => $term->id,
+            'codtur' => '2026101',
+            'coddis' => 'MAC0110',
+            'instructors' => [$this->createInstructor(['codpes' => '999'])->id],
+        ]);
+
+        ReplicadoStubs::mode('unavailable');
+
+        // Falha do Replicado não pode ser apresentada como sucesso/coleção vazia.
+        $this->artisan('sync:class-instructors', ['--schoolterm' => $term->id])
+            ->assertExitCode(1);
+    }
+
     public function test_cen_cmd_009_sync_class_instructors_com_falha_faz_rollback()
     {
         $this->setEnv('UNIDADE', 'IME');

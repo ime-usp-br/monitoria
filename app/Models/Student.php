@@ -3,12 +3,12 @@
 namespace App\Models;
 
 use App\Services\SchoolTermLocator;
+use App\Services\Replicado\ReplicadoGateway;
 use App\Enums\SelectionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Enrollment;
 use App\Models\SchoolRecord;
-use App\Models\User;
 use App\Models\Selection;
 use App\Models\Recommendation;
 use App\Models\Frequency;
@@ -130,83 +130,17 @@ class Student extends Model
     
     public static function getFromReplicadoByCodpes($codpes)
     {
-        $query = " SELECT P.codpes, P.nompes AS nompes, P.nompesttd AS nome_social, EP.codema";
-        $query .= " FROM PESSOA AS P, EMAILPESSOA as EP";
-        $query .= " WHERE P.codpes = :codpes";
-        $query .= " AND EP.codpes = :codpes";
-        $query .= " AND EP.stamtr = :stamtr";
-        $param = [
-            'codpes' => $codpes,
-            'stamtr' => 'S'
-        ];
-
-        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-
-
-        if(!$res){
-            $query = " SELECT P.codpes, P.nompes AS nompes, P.nompesttd AS nome_social, EP.codema";
-            $query .= " FROM PESSOA AS P, EMAILPESSOA as EP";
-            $query .= " WHERE P.codpes = :codpes";
-            $query .= " AND EP.codpes = :codpes";
-            $param = [
-                'codpes' => $codpes,
-            ];
-
-            $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-        }
-
-        if($res){
-            return $res[0];
-        }else{
-            return [];
-        }
+        return app(ReplicadoGateway::class)->studentByCodpes((string) $codpes);
     }
-    
+
     public static function getFromReplicadoByNompes($nompes)
     {
-        $query = " SELECT P.codpes, P.nompes AS nompes, P.nompesttd AS nome_social, EP.codema";
-        $query .= " FROM PESSOA AS P, EMAILPESSOA as EP";
-        $query .= " WHERE P.nompesttd LIKE :nompes";
-        $query .= " AND EP.codpes = P.codpes";
-        $query .= " AND EP.stamtr = :stamtr";
-        $param = [
-            'nompes' => "%".$nompes."%",
-            'stamtr' => 'S'
-        ];
-
-        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-
-        foreach($res as $key=>$pessoa){
-            if(!in_array('Aluno', User::getVinculosFromReplicadoByCodpes($pessoa['codpes']))){
-                unset($res[$key]);
-            }
-        }
-
-        return array_values($res);
+        return app(ReplicadoGateway::class)->studentByNompes((string) $nompes);
     }
 
     // Função usada para pegar o vinculo em determinado periodo, util para dados importados do sistema antigo 
     public function getVinculoFromReplicadoAtSchoolTerm(SchoolTerm $st)
     {
-        $query = " SELECT VP.tipvin";
-        $query .= " FROM VINCULOPESSOAUSP AS VP";
-        $query .= " WHERE VP.codpes = :codpes";
-        $query .= " AND VP.dtainivin <= convert(datetime, '".$st->started_at."', 103)";
-        $query .= " AND (VP.dtafimvin IS NULL OR VP.dtafimvin >= convert(datetime, '".$st->started_at."', 103))";
-        $param = [
-            'codpes' => $this->codpes,
-        ];
-
-        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-
-        $tipvin =  array_column($res, "tipvin");
-
-        if(in_array("ALUNOPOS", $tipvin)){
-            return "PósGraduação";
-        }elseif(in_array("ALUNOGR", $tipvin)){
-            return "Graduação";
-        }else{        
-            return null; 
-        }
+        return app(ReplicadoGateway::class)->studentVinculoAtSchoolTerm((string) $this->codpes, $st);
     }
 }

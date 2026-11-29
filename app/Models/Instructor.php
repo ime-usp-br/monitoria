@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Replicado\ReplicadoGateway;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\SchoolClass;
@@ -105,74 +106,11 @@ class Instructor extends Model
 
     public static function getFromReplicadoBySchoolClass($schoolclass)
     {
-        $query = " SELECT M.codpes";
-        $query .= " FROM OCUPTURMA AS O, MINISTRANTE AS M";
-        $query .= " WHERE O.coddis = :coddis";
-        $query .= " AND O.codtur = :codtur";
-        $query .= " AND M.coddis = :coddis";
-        $query .= " AND M.codtur = :codtur";
-        $query .= " AND M.codperhor = O.codperhor";
-        $param = [
-            'coddis' => $schoolclass['coddis'],
-            'codtur' => $schoolclass['codtur'],
-        ];
-
-        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-
-        $instructors = [];
-        foreach($res as $codpes){
-            array_push($instructors, SELF::getFromReplicadoByCodpes($codpes['codpes']));
-        }
-
-        return $instructors;
+        return app(ReplicadoGateway::class)->instructorsBySchoolClass($schoolclass);
     }
-    
+
     public static function getFromReplicadoByCodpes($codpes)
     {
-        $query = " SELECT P.codpes, P.nompes, P.nompesttd AS nome_social, VP.codset, EP.codema";
-        $query .= " FROM PESSOA AS P, VINCULOPESSOAUSP AS VP, EMAILPESSOA as EP";
-        $query .= " WHERE P.codpes = :codpes";
-        $query .= " AND VP.codpes = :codpes";
-        $query .= " AND VP.tipfnc = :tipfnc";
-        $query .= " AND EP.codpes = :codpes";
-        $query .= " AND (EP.stamtr = :stamtr)";
-        $param = [
-            'codpes' => $codpes,
-            'tipfnc' => 'Docente',
-            'stamtr' => 'S'
-        ];
-
-        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-
-        if(!$res){
-            $query = " SELECT P.codpes, P.nompes, P.nompesttd AS nome_social, VP.codset, EP.codema";
-            $query .= " FROM PESSOA AS P, VINCULOPESSOAUSP AS VP, EMAILPESSOA as EP";
-            $query .= " WHERE P.codpes = :codpes";
-            $query .= " AND VP.codpes = :codpes";
-            $query .= " AND VP.tipfnc = :tipfnc";
-            $query .= " AND EP.codpes = :codpes";
-            $param = [
-                'codpes' => $codpes,
-                'tipfnc' => 'Docente',
-            ];
-
-            $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-        }
-
-        if($res){
-            $departmentData = Department::getFromReplicadoByCodset($res[0]["codset"]);
-            if (! $departmentData) {
-                return [];
-            }
-            $res[0]["department_id"] = Department::updateOrCreate(
-                ['codset' => $departmentData['codset']],
-                $departmentData
-            )->id;
-            unset($res[0]["codset"]);
-    
-            return $res[0];
-        }else{
-            return [];
-        }
+        return app(ReplicadoGateway::class)->instructorByCodpes((string) $codpes);
     }
 }

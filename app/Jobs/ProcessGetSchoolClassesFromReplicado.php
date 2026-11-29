@@ -13,6 +13,7 @@ use App\Models\SchoolTerm;
 use App\Models\SchoolClass;
 use App\Models\ClassSchedule;
 use App\Models\Instructor;
+use App\Services\Replicado\ReplicadoUnavailableException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -54,7 +55,15 @@ class ProcessGetSchoolClassesFromReplicado implements ShouldQueue, ShouldBeUniqu
     {
         $this->queueProgress(0);
 
-        $turmas = SchoolClass::getFromReplicadoBySchoolTerm($this->schoolterm);
+        try {
+            $turmas = SchoolClass::getFromReplicadoBySchoolTerm($this->schoolterm);
+        } catch (ReplicadoUnavailableException $exception) {
+            // Indisponibilidade externa não é lista vazia: a importação não pode
+            // concluir como sucesso e o progresso não deve chegar a 100% (INV-011).
+            $this->queueProgress(0);
+
+            throw $exception;
+        }
 
         if ($turmas === []) {
             $this->queueProgress(100);

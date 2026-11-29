@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SchoolTermStatus;
+use App\Services\Replicado\ReplicadoGateway;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\SchoolTerm;
@@ -135,101 +136,21 @@ class SchoolClass extends Model
 
     public static function getDisciplinesFromReplicadoBySchoolTermAndInstructor(SchoolTerm $st, Instructor $instructor)
     {
-        $query = " SELECT M.coddis";
-        $query .= " FROM MINISTRANTE AS M";
-        $query .= " WHERE M.codtur LIKE :codtur";
-        $query .= " AND M.codpes = :codpes";
-        $param = [
-            'codpes' => $instructor->codpes,
-            'codtur' => $st->year . ($st->period == "1° Semestre" ? "1" : "2") . '%',
-        ];
-
-        return array_column(array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR), "coddis");
+        return app(ReplicadoGateway::class)->disciplinesBySchoolTermAndInstructor($st, $instructor);
     }
 
     public static function getDisciplinesFromReplicadoByInstitute($sglund){
-        $query = " SELECT DC.coddis";
-        $query .= " FROM UNIDADE AS U, SETOR AS S, PREFIXODISCIP AS PD, DISCIPGRCODIGO AS DC";
-        $query .= " WHERE (U.sglund LIKE :sglund)";
-        $query .= " AND S.codund = U.codund";
-        $query .= " AND PD.codset = S.codset";
-        $query .= " AND DC.codclg = PD.codclg";
-        $param = [
-            'sglund' => $sglund,
-        ];
-
-        return array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
-
+        return app(ReplicadoGateway::class)->disciplinesByInstitute((string) $sglund);
     }
 
     public static function getFromReplicadoBySchoolTerm(SchoolTerm $schoolTerm)
     {
-        $disciplinas = SELF::getDisciplinesFromReplicadoByInstitute(config('monitoria.unidade'));
-
-        $periodo = [
-            '1° Semestre' => '1',
-            '2° Semestre' => '2',
-        ];
-        $schoolclasses = [];
-        foreach($disciplinas as $disc){
-            $codtur = $schoolTerm->year;
-            $codtur .= $periodo[$schoolTerm->period] . '%';
-            $coddis = $disc['coddis'];
-
-
-            $query = " SELECT T.codtur, T.coddis, D.nomdis, T.dtainitur, T.dtafimtur, T.tiptur, DC.pfxdisval";
-            $query .= " FROM TURMAGR AS T, DISCIPLINAGR AS D, DISCIPGRCODIGO AS DC";
-            $query .= " WHERE (T.coddis = :coddis)";
-            $query .= " AND T.codtur LIKE :codtur";
-            $query .= " AND T.verdis = (SELECT MAX(T2.verdis) 
-                                        FROM TURMAGR AS T2 
-                                        WHERE T2.coddis = :coddis AND T2.codtur LIKE :codtur)";
-            $query .= " AND D.coddis = T.coddis";
-            $query .= " AND D.verdis = T.verdis";
-            $query .= " AND DC.coddis = T.coddis";
-            $param = [
-                'coddis' => $coddis,
-                'codtur' => $codtur,
-            ];
-
-            $turmas = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
-            
-            foreach($turmas as $key => $turma){
-                $turmas[$key]['class_schedules'] = ClassSchedule::getFromReplicadoBySchoolClass($turma);
-                $turmas[$key]['instructors'] = Instructor::getFromReplicadoBySchoolClass($turma);
-                $departmentData = Department::getFromReplicadoByNomabvset($turma['pfxdisval']);
-                $turmas[$key]['department_id'] = Department::updateOrCreate(
-                    ['codset' => $departmentData['codset']],
-                    $departmentData
-                )->id;
-                $turmas[$key]['school_term_id'] = $schoolTerm->id;
-                $turmas[$key]['dtainitur'] = Carbon::createFromFormat("Y-m-d H:i:s", $turma["dtainitur"])->format("d/m/Y");
-                $turmas[$key]['dtafimtur'] = Carbon::createFromFormat("Y-m-d H:i:s", $turma["dtafimtur"])->format("d/m/Y");
-                unset($turmas[$key]['pfxdisval']);
-
-            }
-            $schoolclasses = array_merge($schoolclasses, $turmas);
-        }
-        return $schoolclasses;
+        return app(ReplicadoGateway::class)->schoolClassesBySchoolTerm($schoolTerm);
     }
 
 
     public function calcEstimadedEnrollment()
     {
-        $query = " SELECT (T.numins+T.numinscpl+T.numinsopt+T.numinsecr+T.numinsoptlre) AS TOTALINSCRITOS";
-        $query .= " FROM TURMAGR AS T";
-        $query .= " WHERE (T.coddis = :coddis)";
-        $query .= " AND T.codtur LIKE :codtur";
-        $query .= " AND T.verdis = (SELECT MAX(T.verdis) 
-                                    FROM TURMAGR AS T 
-                                    WHERE T.coddis = :coddis)";
-        $param = [
-            'coddis' => $this->coddis,
-            'codtur' => $this->codtur,
-        ];
-
-        $res = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
-
-        return $res ? $res[0]["TOTALINSCRITOS"] : null;
+        return app(ReplicadoGateway::class)->estimatedEnrollment((string) $this->coddis, (string) $this->codtur);
     }
 }

@@ -77,11 +77,8 @@ class SyncClassInstructorsCommand extends Command
      */
     private function validateEnvironment(): bool
     {
-        // Check if Replicado package is available
-        if (!class_exists('\\Uspdev\\Replicado\\DB')) {
-            return false;
-        }
-
+        // Access goes through the typed Replicado adapter; the vendor package
+        // is no longer required on the runtime path (DTC-001).
         // Check UNIDADE configuration
         if (!config('monitoria.unidade')) {
             return false;
@@ -147,31 +144,27 @@ class SyncClassInstructorsCommand extends Command
      */
     private function collectReplicadoData(SchoolTerm $schoolTerm): Collection
     {
-        try {
-            $replicadoData = SchoolClass::getFromReplicadoBySchoolTerm($schoolTerm);
-            
-            return collect($replicadoData)->map(function ($class) {
-                return [
-                    'codtur' => $class['codtur'],
-                    'coddis' => $class['coddis'],
-                    'nomdis' => $class['nomdis'],
-                    'key' => $class['codtur'] . '_' . $class['coddis'],
-                    'instructors' => collect($class['instructors'] ?? [])->map(function($instructor) {
-                        return [
-                            'codpes' => $instructor['codpes'] ?? '',
-                            'nompes' => $instructor['nompes'] ?? '',
-                            'codema' => $instructor['codema'] ?? '',
-                            'department_id' => $instructor['department_id'] ?? null
-                        ];
-                    })->toArray(),
-                    'instructor_codes' => collect($class['instructors'] ?? [])->pluck('codpes')->toArray()
-                ];
-            });
+        // Indisponibilidade do Replicado não pode virar coleção vazia: a exceção
+        // tipada sobe para handle() e o comando termina com erro observável.
+        $replicadoData = SchoolClass::getFromReplicadoBySchoolTerm($schoolTerm);
 
-        } catch (Exception $e) {
-            // Return empty collection if Replicado fails
-            return collect();
-        }
+        return collect($replicadoData)->map(function ($class) {
+            return [
+                'codtur' => $class['codtur'],
+                'coddis' => $class['coddis'],
+                'nomdis' => $class['nomdis'],
+                'key' => $class['codtur'] . '_' . $class['coddis'],
+                'instructors' => collect($class['instructors'] ?? [])->map(function($instructor) {
+                    return [
+                        'codpes' => $instructor['codpes'] ?? '',
+                        'nompes' => $instructor['nompes'] ?? '',
+                        'codema' => $instructor['codema'] ?? '',
+                        'department_id' => $instructor['department_id'] ?? null
+                    ];
+                })->toArray(),
+                'instructor_codes' => collect($class['instructors'] ?? [])->pluck('codpes')->toArray()
+            ];
+        });
     }
 
     /**

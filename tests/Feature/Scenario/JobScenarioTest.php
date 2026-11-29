@@ -4,6 +4,8 @@ namespace Tests\Feature\Scenario;
 
 use App\Jobs\ProcessGetSchoolClassesFromReplicado;
 use App\Models\SchoolClass;
+use App\Services\Replicado\ReplicadoUnavailableException;
+use Tests\TestHelpers\ReplicadoStubs;
 
 class JobScenarioTest extends ScenarioTestCase
 {
@@ -44,6 +46,24 @@ class JobScenarioTest extends ScenarioTestCase
         (new ProcessGetSchoolClassesFromReplicado($term))->handle();
 
         $this->assertSame(0, SchoolClass::where('school_term_id', $term->id)->count());
+    }
+
+    public function test_cen_job_005_ctn_034_importacao_indisponivel_falha_sem_concluir_como_sucesso()
+    {
+        $term = $this->createOpenTerm();
+
+        ReplicadoStubs::mode('unavailable');
+
+        try {
+            (new ProcessGetSchoolClassesFromReplicado($term))->handle();
+            $this->fail('A indisponibilidade do Replicado deveria interromper a importação.');
+        } catch (ReplicadoUnavailableException $exception) {
+            $this->assertStringContainsString('indispon', strtolower($exception->getMessage()));
+        }
+
+        // A importação não conclui como sucesso e nenhuma turma em branco é criada.
+        $this->assertSame(0, SchoolClass::where('school_term_id', $term->id)->count());
+        $this->assertDatabaseMissing('school_classes', ['school_term_id' => $term->id]);
     }
 
     public function test_cen_job_004_importacao_preserva_vinculo_manual_de_instrutor()

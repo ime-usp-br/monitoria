@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Replicado\ReplicadoGateway;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Instructor;
@@ -28,47 +29,14 @@ class Department extends Model
     }
 
     public static function getFromReplicadoByInstitute($sglund){
-        $query = " SELECT S.codset, S.nomabvset, S.nomset, U.sglund, U.nomund";
-        $query .= " FROM SETOR AS S, UNIDADE AS U";
-        $query .= " WHERE U.sglund = :sglund";
-        $query .= " AND S.codund = U.codund";
-        $query .= " AND S.tipset = :tipset";
-        $param = [
-            'sglund' => $sglund,
-            'tipset' => 'Departamento de Ensino',
-        ];
-
-        return app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
+        return app(ReplicadoGateway::class)->departmentsByInstitute((string) $sglund);
     }
 
     public static function getFromReplicadoByNomabvset($nomabvset){
-        $query = " SELECT S.codset, S.nomabvset, S.nomset, U.sglund, U.nomund";
-        $query .= " FROM SETOR AS S, UNIDADE AS U";
-        $query .= " WHERE S.nomabvset = :nomabvset";
-        $query .= " AND U.codund = S.codund";
-        $param = [
-            'nomabvset' => $nomabvset,
-        ];
-
-        $res = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
-
-        if($res){
-            return $res[0];
-        }else{
-            return [];
-        }
+        return app(ReplicadoGateway::class)->departmentByNomabvset((string) $nomabvset);
     }
 
     public static function getFromReplicadoByCodset($codset){
-
-        $query = " SELECT S.codset, S.nomabvset, S.nomset, U.sglund, U.nomund";
-        $query .= " FROM SETOR AS S, UNIDADE AS U";
-        $query .= " WHERE S.codset = :codset";
-        $query .= " AND U.codund = S.codund";
-        $param = [
-            'codset' => $codset,
-        ];
-
-        return app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param)[0] ?? [];
+        return app(ReplicadoGateway::class)->departmentByCodset((string) $codset);
     }
 }
