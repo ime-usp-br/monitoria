@@ -86,7 +86,8 @@ class StudentSchoolRecordScenarioTest extends ScenarioTestCase
         $this->actingAs($aluno)->get('/students/'.$student->id)->assertStatus(200);
         $this->actingAs($aluno)->get('/students/'.$student->id.'/edit')->assertStatus(200);
         $this->actingAs($aluno)->put('/students/'.$student->id, ['codpes' => 2])->assertForbidden();
-        $this->actingAs($aluno)->delete('/students/'.$student->id)->assertStatus(200);
+        // exclusão física exige permissão administrativa e depende do DeletionGuard
+        $this->actingAs($aluno)->delete('/students/'.$student->id)->assertForbidden();
         $this->assertDatabaseHas('students', ['id' => $student->id]);
     }
 

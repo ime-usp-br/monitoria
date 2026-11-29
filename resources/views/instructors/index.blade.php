@@ -26,6 +26,9 @@
                         <th>E-mail</th>
                         <th>Departamento</th>
                         <th>Solicitações de monitores</th>
+                        @can('deletar docente')
+                            <th></th>
+                        @endcan
                     </tr>
 
                     @foreach($docentes as $docente)
@@ -48,6 +51,31 @@
                                     Nenhuma Solicitação
                                 @endif
                             </td>
+                            @can('deletar docente')
+                                @php $decision = app(\App\Services\DeletionGuard::class)->canDelete($docente); @endphp
+                                <td class="text-center">
+                                    @if($decision['allowed'])
+                                        <a class="text-danger text-decoration-none"
+                                            data-toggle="modal"
+                                            data-target="#deleteInstructorModal{{ $docente->id }}"
+                                            title="Excluir cadastro vazio"
+                                            href="{{ route('instructors.destroy', $docente) }}"
+                                        >
+                                            <i class="fas fa-trash-alt"></i>
+                                        </a>
+                                        @include('partials.deleteConfirm', [
+                                            'modalId' => 'deleteInstructorModal'.$docente->id,
+                                            'action' => route('instructors.destroy', $docente),
+                                            'entityLabel' => 'o docente '.$docente->nompes,
+                                            'dependencies' => $decision['dependencies'],
+                                        ])
+                                    @else
+                                        <span class="text-muted" title="{{ $decision['reason'] }}">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </span>
+                                    @endif
+                                </td>
+                            @endcan
                         </tr>
                     @endforeach
                 </table>

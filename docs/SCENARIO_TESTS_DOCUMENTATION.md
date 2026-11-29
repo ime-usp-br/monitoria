@@ -184,10 +184,14 @@ Para todos os cenários, assumir disponíveis:
 - **Então** a regra `StorageFileExists` falha
 - **E** a mensagem exibida é "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
 
-### CEN-SCHOOLTERM-016 — Deletar período é stub vazio
-- **Dado** um período existente
+### CEN-SCHOOLTERM-016 — Exclusão bloqueada por histórico e cadastro vazio auditado
+- **Dado** um período com turmas/seleções/históricos/cursos vinculados
 - **Quando** um usuário com `deletar periodo letivo` acessa `schoolterms.destroy`
-- **Então** nenhuma alteração é feita no banco (método stub vazio)
+- **Então** a exclusão é bloqueada pelo `DeletionGuard` com mensagem de motivo
+- **E** nenhum registro é removido
+- **Dado** um período vazio
+- **Quando** a exclusão é confirmada
+- **Então** o período é removido e `record.deleted_empty` é gravado na auditoria
 
 ### CEN-SCHOOLTERM-017 — Index lista períodos em ordem decrescente (ano, período)
 - **Dado** períodos de anos/períodos variados
@@ -275,11 +279,14 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o formulário `Update` é enviado
 - **Então** campos como `codtur`, `coddis`, `nomdis`, `periodoId` e `department_id` não são exigidos pela validação (omissão deliberada)
 
-### CEN-SCHOOLCLASS-007 — Destroy desanexa pivôs e exclui a turma
-- **Dado** uma turma com instrutores e horários anexados
+### CEN-SCHOOLCLASS-007 — Destroy bloqueia histórico e exclui turma vazia
+- **Dado** uma turma com inscrições, solicitações, seleções ou frequências
 - **Quando** o usuário com `deletar turma` acessa `schoolclasses.destroy`
+- **Então** a exclusão é bloqueada pelo `DeletionGuard` (sem cascata destrutiva)
+- **Dado** uma turma sem histórico
+- **Quando** a exclusão é confirmada
 - **Então** os pivôs `instructor_school_class` e `class_schedule_school_class` são removidos
-- **E** a `SchoolClass` é excluída **somente se não houver monitorias, frequências, avaliações ou atestados vinculados**; caso contrário a exclusão é bloqueada (`DEC-05`, sem cascata destrutiva).
+- **E** a `SchoolClass` é excluída com `record.deleted_empty` na auditoria
 
 ### CEN-SCHOOLCLASS-008 — Importação de turmas sempre em fila (`DEC-18`)
 - **Dado** um usuário com `importar turmas do replicado`
@@ -367,10 +374,12 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o usuário com `visualizar docente` busca por um `codpes`
 - **Então** apenas o docente correspondente é exibido
 
-### CEN-INSTRUCTOR-006 — Métodos CRUD de docente são stubs vazios
+### CEN-INSTRUCTOR-006 — Destroy bloqueia histórico e exige permissão
 - **Dado** o controller `InstructorController`
-- **Quando** são acessados `create/store/show/edit/update/destroy`
-- **Então** nenhuma operação é realizada (stubs vazios)
+- **Quando** são acessados `create/store/show/edit/update`, permanecem stubs
+- **Quando** um usuário sem `deletar docente` tenta `destroy`
+- **Então** o acesso é negado (403)
+- **Quando** um Admin exclui docente com solicitações/monitorias, o `DeletionGuard` bloqueia; docente vazio é excluído com auditoria
 
 ---
 
@@ -474,14 +483,13 @@ Para todos os cenários, assumir disponíveis:
 - **Então** a operação é permitida nas turmas do período, com confirmação e registro em auditoria (`DEC-12B`)
 - **[Alvo Fase 2 — DEC-12B]:** hoje o `edit` ainda exige vínculo de turma própria; a autonomia da Secretaria/Admin entra na Fase 2.
 
-### CEN-REQUISITION-017 — Exclusão de solicitação pela Secretaria/Admin (`DEC-12B`)
-- **Dado** uma solicitação sem monitorias, frequências, avaliações ou atestados vinculados
-- **Quando** um usuário `Secretaria`/`Admin` confirma a exclusão
-- **Então** a solicitação é excluída e a ação é registrada na trilha de auditoria
-- **Dado** uma solicitação com histórico vinculado
+### CEN-REQUISITION-017 — Exclusão de solicitação com DeletionGuard (`DEC-12B`)
+- **Dado** uma solicitação sem seleções ou recomendações vinculadas
+- **Quando** um usuário com `deletar solicitação de monitor` confirma a exclusão
+- **Então** a solicitação é excluída e `record.deleted_empty` é registrado na auditoria
+- **Dado** uma solicitação com monitorias ou recomendações
 - **Quando** a exclusão é tentada
-- **Então** a operação é bloqueada (`DEC-05`)
-- **[Alvo Fase 2 — DEC-12B]:** o `destroy` atual é stub vazio; a autonomia de edição, transferência do docente e exclusão será implementada na Fase 2.
+- **Então** a operação é bloqueada com o motivo exibido (`DEC-05`)
 
 ### CEN-REQUISITION-018 — Assinatura de instrutor correta na criação
 - **Dado** um usuário `Docente` cujo registro de `Instructor` existe
@@ -510,10 +518,13 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** a busca não encontra nenhum aluno
 - **Então** a resposta JSON é `""`
 
-### CEN-STUDENT-004 — Métodos de criação/edição de aluno são stubs
+### CEN-STUDENT-004 — Criação/edição continuam stubs e destroy é protegido
 - **Dado** o controller `StudentController`
-- **Quando** um usuário com papel `Aluno` acessa `create/store` (que exigem o papel, mas não têm lógica) e os demais métodos `show/edit/update/destroy`
-- **Então** nenhuma operação de persistência é realizada (stubs vazios)
+- **Quando** um usuário com papel `Aluno` acessa `create/store` (stubs) e `show/edit/update`
+- **Então** nenhuma operação de persistência é realizada
+- **Quando** o Aluno tenta `destroy`
+- **Então** o acesso é negado (403)
+- **Quando** Admin/Secretaria exclui aluno vazio, o `DeletionGuard` permite com auditoria; aluno com histórico é bloqueado
 
 ### CEN-SCHOOLRECORD-001 — Create exige Aluno no período de inscrições
 - **Dado** um usuário sem papel `Aluno` (ou fora do período de inscrições)
@@ -1660,6 +1671,7 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | `CEN-REPLICADO-*` (001–009) | §13 |
 | Auditoria (`AuditLogScenarioTest`, `AuditLogTest`) | §4.23 (schema imutável, `AuditLogger`), §5.1 (serviço transversal), §15 (Gate `visualizar auditoria`) |
 | Integridade referencial (`ReferentialIntegrityTest`) | §4.4–§4.22 (FKs `restrict`, unique de avaliações/cursos, exceção de bolsas), `database/diagnostics/orphans.sql` |
+| Exclusão de cadastros (`DeletionGuardScenarioTest`) | §5.1 (`DeletionGuard`), §6.1–§6.8 (`destroy` reais), §7.1/§7.3 (bloqueio por histórico), modal `partials.deleteConfirm` |
 
 **Totais:** 22 grupos de cenários, **236 cenários** (distribuídos por: 22 Período Letivo, 16 Turma, 6 Docente, 18 Solicitação, 4 Aluno, 7 Histórico, 16 Inscrição, 18 Seleção, 11 Frequência, 11 Monitor, 7 Atestado, 15 Autoavaliação, 10 Aval. Docente, 13 Modelo de E-mail, 16 Disparo de E-mails, 10 Usuário, 7 Relatório, 2 Jobs, 8 Kernel, 10 Comandos, 9 Replicado).
 

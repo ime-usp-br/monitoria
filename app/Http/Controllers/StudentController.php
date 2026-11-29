@@ -7,6 +7,11 @@ use App\Http\Requests\UpdateStudentRequest;
 use App\Http\Requests\IndexStudentRequest;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\DeletionGuard;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Session;
 use Auth;
 
 class StudentController extends Controller
@@ -119,8 +124,25 @@ class StudentController extends Controller
      * @param  \App\Models\Student  $student
      * @return \Illuminate\Http\Response
      */
-    public function destroy(Student $student)
+    public function destroy(Student $student, DeletionGuard $guard)
     {
-        //
+        if(!Gate::allows('editar usuario')){
+            abort(403);
+        }
+
+        $decision = $guard->canDelete($student);
+
+        if(!$decision['allowed']){
+            Session::flash('alert-warning', $decision['reason']);
+            return back();
+        }
+
+        DB::transaction(function () use ($student) {
+            app(AuditLogger::class)->emptyRecordDeleted($student);
+            $student->delete();
+        });
+
+        Session::flash('alert-success', 'Cadastro de aluno vazio excluído.');
+        return back();
     }
 }

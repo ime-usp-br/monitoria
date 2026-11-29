@@ -137,20 +137,35 @@ class SchoolClassScenarioTest extends ScenarioTestCase
             ->assertRedirect('/schoolclasses');
     }
 
-    public function test_cen_schoolclass_007_destroy_desanexa_pivos_e_exclui_a_turma()
+    public function test_cen_schoolclass_007_destroy_bloqueia_historico_e_exclui_turma_vazia()
     {
         $admin = $this->admin();
         $term = $this->createOpenTerm();
-        $turma = $this->createSchoolClass(['school_term_id' => $term->id]);
-        $schedule = $turma->classschedules()->first();
 
-        $this->actingAs($admin)->from('/schoolclasses')
+        $blocked = $this->createSchoolClass(['school_term_id' => $term->id]);
+        $this->createEnrollment(['school_class_id' => $blocked->id]);
+
+        $this->from('/schoolclasses')->actingAs($admin)
+            ->delete('/schoolclasses/'.$blocked->id)
+            ->assertRedirect('/schoolclasses');
+
+        $this->assertSessionHasWarningContaining('Exclusão bloqueada');
+        $this->assertDatabaseHas('school_classes', ['id' => $blocked->id]);
+
+        $turma = $this->createSchoolClass(['school_term_id' => $term->id]);
+
+        $this->from('/schoolclasses')->actingAs($admin)
             ->delete('/schoolclasses/'.$turma->id)
             ->assertRedirect('/schoolclasses');
 
         $this->assertDatabaseMissing('school_classes', ['id' => $turma->id]);
         $this->assertDatabaseMissing('instructor_school_class', ['school_class_id' => $turma->id]);
         $this->assertDatabaseMissing('class_schedule_school_class', ['school_class_id' => $turma->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'record.deleted_empty',
+            'entity_type' => SchoolClass::class,
+            'entity_id' => $turma->id,
+        ]);
     }
 
     public function test_cen_schoolclass_008_import_sincrono_quando_is_supervisor_config_falso()

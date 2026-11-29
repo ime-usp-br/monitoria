@@ -8,7 +8,10 @@ use App\Http\Requests\UpdateSchoolTermRequest;
 use App\Http\Requests\DownloadPublicNoticeRequest;
 use Illuminate\Support\Facades\Storage;
 use App\Models\SchoolTerm;
+use App\Services\AuditLogger;
+use App\Services\DeletionGuard;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Session;
 
@@ -146,11 +149,26 @@ class SchoolTermController extends Controller
      * @param  \App\Models\SchoolTerm  $schoolterm
      * @return \Illuminate\Http\Response
      */
-    public function destroy(SchoolTerm $schoolterm)
+    public function destroy(SchoolTerm $schoolterm, DeletionGuard $guard)
     {
         if(!Gate::allows('deletar periodo letivo')){
             abort(403);
         }
+
+        $decision = $guard->canDelete($schoolterm);
+
+        if(!$decision['allowed']){
+            Session::flash('alert-warning', $decision['reason']);
+            return back();
+        }
+
+        DB::transaction(function () use ($schoolterm) {
+            app(AuditLogger::class)->emptyRecordDeleted($schoolterm);
+            $schoolterm->delete();
+        });
+
+        Session::flash('alert-success', 'Período letivo vazio excluído.');
+        return redirect('/schoolterms');
     }
 
     public function download(DownloadPublicNoticeRequest $request)

@@ -340,6 +340,8 @@ O sistema permanece um **monólito Laravel padrão**. A organização cirúrgica
 
 **Auditoria transversal (`P0-C04`):** `AuditLogger` registra os eventos críticos dos fluxos acima em `audit_logs` imutável, sempre na mesma transação da operação. Nenhum fluxo escreve auditoria por fora do serviço.
 
+**Bloqueio de exclusão (`P0-C06`, `DEC-05`):** `DeletionGuard` é a fonte única de verdade sobre exclusão física. `canDelete(Model)` devolve `allowed`, `reason` e `dependencies`; todo `destroy()` real executa `Gate → DeletionGuard → DB::transaction → AuditLogger::emptyRecordDeleted → delete`. Cadastros com histórico são bloqueados no serviço e no banco (FKs `restrict`), e a UI mostra o motivo. O modal reutilizável `resources/views/partials/deleteConfirm.blade.php` resume a entidade e as dependências e confirma por **botão explícito** ("Excluir cadastro vazio"), sem digitação da palavra `EXCLUIR`.
+
 Textos soltos de situação são substituídos por **Enums/constantes centralizadas** para: estados da monitoria (`Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído`, `Desligado`), estados do período letivo (`Em Preparação`, `Em Andamento`, `Encerrado`) e frequências de envio de e-mail.
 
 > **[Alvo Fase 2 — DEC-19]:** extrair os 5 serviços, remover consultas SQL dos templates e
@@ -375,7 +377,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `store` | `criar periodo letivo` | Valida; hoje usa `SchoolTerm::updateOrCreate(['year','period'], ...)` e sobrescreve silenciosamente um período existente. Armazena o edital em PDF (`public_notice_file_path`) sob `{year}{period[0]}` no storage. |
 | `edit` | `editar periodo letivo` | Formulário de edição. |
 | `update` | `editar periodo letivo` | Atualiza o período; se nova `public_notice` for enviada, substitui o caminho. |
-| `destroy` | `deletar periodo letivo` | (stub vazio; exclusão de período com histórico é proibida — `DEC-05`). |
+| `destroy` | `deletar periodo letivo` | Exclusão real via `DeletionGuard`: cadastro vazio é removido em transação com `AuditLogger::emptyRecordDeleted`; período com turmas, seleções, históricos ou cursos é bloqueado com o motivo exibido (`DEC-05`). |
 | `download` | qualquer (validado por `DownloadPublicNoticeRequest`) | Hoje baixa o edital via `POST` + `path`; alvo é link `GET` público e compartilhável por semestre (`DEC-23`). |
 
 > **[Alvo Fase 2 — DEC-07B / DEC-23]:** substituir o singleton "Aberto/Fechado"
@@ -392,7 +394,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `store` | `criar turma` | Busca turma por `(codtur, coddis)`; se não existir, cria e anexa instrutores (`Instructor::firstOrCreate(getFromReplicadoByCodpes)`) e horários. Se a turma existe **sem instrutores**, anexa instrutores + horários e atualiza. Se existe com instrutores → aviso "já cadastrada". |
 | `edit` | `editar turma` | Formulário de edição. |
 | `update` | `editar turma` | Desanexa e reanexa instrutores (usando `Pessoa::obterNome`) e horários; atualiza a turma. |
-| `destroy` | `deletar turma` | Desanexa instrutores/horários e exclui a turma **somente se não houver monitorias, frequências, avaliações ou atestados vinculados**; caso contrário a exclusão é bloqueada (`DEC-05`, sem cascata destrutiva). |
+| `destroy` | `deletar turma` | `DeletionGuard` bloqueia se houver inscrições, solicitações, seleções ou frequências. Turma vazia: desanexa instrutores/horários, audita e exclui em transação (`DEC-05`, sem cascata destrutiva). |
 | `import` | `importar turmas do replicado` | Se `IS_SUPERVISOR_CONFIG=true`, despacha o job `ProcessGetSchoolClassesFromReplicado`; senão, importa de forma síncrona via `SchoolClass::getFromReplicadoBySchoolTerm`. |
 | `search` | `visualizar turma` | Filtra turmas de um período por `coddis`. |
 | `enrollments` | `visualizar inscrição` | Renderiza a view de inscrições da turma. |
@@ -414,7 +416,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `index` | Caminho JSON: consulta o Replicado por `nompes` de um `codpes` e verifica vínculo "Docente" → retorna o nome em JSON ou `""`. Caminho web (`visualizar docente`): lista docentes com `SUM(requisitions.requested_number)` (com solicitações, ordenados por quantidade decrescente), mesclados com docentes sem solicitações. |
 | `requisitions` | `visualizar docente` | Renderiza as solicitações do docente (`instructors.requisitions`). |
 | `search` | `visualizar docente` | Filtra docentes por `codpes`. |
-| create/store/show/edit/update/destroy | — | Stubs vazios (não ativos). |
+| `destroy` | `deletar docente` | `DeletionGuard` bloqueia docente com solicitações ou monitorias via requisição; cadastro vazio desanexa turmas, audita e exclui. |
 
 ### 6.4 Solicitações de Monitor — `RequisitionController`
 
@@ -425,18 +427,17 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `store` | `criar solicitação de monitor` | Define `instructor_id` = instrutor do usuário autenticado. Cria a solicitação; anexa atividades (`Activity::firstOrCreate`); cria recomendações (atualizando/criando alunos a partir do Replicado por `codpes`); anexa `others_scholarships`. |
 | `edit` | `editar solicitação de monitor`; turma própria + período de solicitação | Formulário de edição. |
 | `update` | `editar solicitação de monitor` | Desanexa/reanexa atividades; exclui e recria recomendações; desanexa/reanexa bolsas; atualiza a solicitação. |
-| `destroy` | — | Stub vazio. |
+| `destroy` | `deletar solicitação de monitor` | `DeletionGuard` bloqueia solicitação com seleções (qualquer estado) ou recomendações; solicitação vazia desanexa atividades/bolsas, audita e exclui. |
 
-> **[Alvo Fase 2 — DEC-12B / DEC-05]:** a Secretaria (e o Admin) poderá
-> **editar, trocar o docente responsável ou excluir** solicitações pela
-> interface, com confirmação e registro em auditoria. A exclusão física só é
-> permitida para solicitação sem monitorias/frequências/avaliações vinculadas;
-> hoje `destroy` é stub vazio.
+> **Implementado no `P0-C06` (`DEC-12B` / `DEC-05`):** `destroy` usa
+> `DeletionGuard` e auditoria. A exclusão física só é permitida para
+> solicitação sem monitorias ou recomendações vinculadas; caso contrário, a UI
+> informa o motivo do bloqueio.
 
 ### 6.5 Alunos — `StudentController`
 
 - `index`: caminho JSON — dado `codpes`, retorna `Student::getFromReplicadoByCodpes` em JSON (ou `""`); dado `nompes`, retorna `getFromReplicadoByNompes` (apenas pessoas com vínculo `Aluno`). Retorna `""` quando nada encontrado.
-- `create`/`store` guardam o papel `Aluno`, mas não contêm lógica (stubs). `show/edit/update/destroy` vazios.
+- `create`/`store` guardam o papel `Aluno`, mas não contêm lógica (stubs). `show/edit/update` vazios. `destroy` exige `editar usuario` (Admin/Secretaria), consulta o `DeletionGuard` e só remove aluno sem inscrições, seleções, frequências, cursos, históricos ou recomendações, com auditoria.
 
 ### 6.6 Inscrições — `EnrollmentController`
 
@@ -466,7 +467,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 |--------|--------|---------------|
 | `index` | `Selecionar monitor` | Exige período vigente. `Secretaria/Admin/Presidente`: todas as solicitações de turmas do período vigente, ordenadas por departamento. `Membro Comissão`: solicitações apenas do próprio departamento. O `Vice-Presidente` tem visão global de inscritos/históricos pelas telas de inscrição/histórico (`DEC-16`), mas **não** acessa a tela de seleção por não possuir `Selecionar monitor`; só o Presidente seleciona em todos os departamentos (`DEC-11`). |
 | `store` | `Selecionar monitor` | Dado `enrollment_id`: cria a seleção com `sitatl=Selecionado` (Aguardando Confirmação) e `codpescad`=usuário, **sem frequências**. Repopula `Course` do Replicado para o aluno+período. **Bloqueio:** aluno já com monitoria vigente (`Selecionado`/`Ativo`) em outra turma → aviso; **proibida** qualquer limpeza destrutiva da seleção anterior (`DEC-03`). Guarda de papel por departamento (`Membro` apenas no próprio). |
-| `destroy` | `Preterir monitor` | Permitido **apenas** para seleção `Selecionado` (Aguardando Confirmação), com **modal de confirmação** e guarda de departamento. A seleção é removida sem histórico (não existem frequências/avaliações). Para monitoria `Ativo`, a operação é bloqueada e a saída é **Desligar** no menu Monitores (`DEC-03`). |
+| `destroy` | `Preterir monitor` | Permitido **apenas** para seleção `Aguardando Confirmação`, sem frequência/avaliação, com guarda de departamento e `DeletionGuard`; a remoção é transacional e registra `selection.preterided` na auditoria. Para `Ativo`/`Concluído`/`Desligado`, a operação é bloqueada e a saída é **Desligar** (`DEC-03`, `DEC-05`). |
 | `enrollments` | `Selecionar monitor` | Lista inscrições de uma turma: já selecionados por último, alunos com seleção no período primeiro, recomendados primeiro. |
 | `selectUnenrolled` | implícita via papéis | Para eleger aluno **sem inscrição prévia**: valida que não está inscrito na turma, não tem monitoria vigente em outra turma e possui histórico escolar. Cria `Enrollment` padrão com observação e a seleção `Selecionado` **sem frequências**, registrando `selecionado_sem_inscricao=true`, autor e motivo (`DEC-04`). |
 
@@ -715,7 +716,7 @@ TutorController@revoke (Secretaria/Admin)
  ├─ definir sitatl=Desligado, motdes, dtafimvin
  └─ registrar na trilha de auditoria
 ```
-**Preterir** (`SelectionController@destroy`) só é permitido em `Selecionado`, com modal de confirmação, antes de existir frequência/avaliação. Após `Ativo`, a saída é sempre **Desligar**. Remanejamento de turma usa Preterir/Desligar + Nova Eleição, gerando novo registro quando necessário.
+**Preterir** (`SelectionController@destroy`) só é permitido em `Aguardando Confirmação`, com confirmação explícita, antes de existir frequência/avaliação e sob `DeletionGuard`; a remoção gera auditoria. Após `Ativo`, a saída é sempre **Desligar**. Remanejamento de turma usa Preterir/Desligar + Nova Eleição, gerando novo registro quando necessário.
 
 ### 7.4 Alternar voluntário
 `TutorController@turnIntoVolunteer/NonVolunteer` alterna o flag `voluntario` da inscrição vinculada (somente quando a seleção é `Ativo`).

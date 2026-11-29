@@ -117,7 +117,7 @@ scenarios:
     type: non-ui
     priority: p0
     test: tests/Feature/Scenario/SchoolTermScenarioTest.php
-    nodeid: "tests/Feature/Scenario/SchoolTermScenarioTest.php::test_cen_schoolterm_016_deletar_periodo_eh_stub_vazio"
+    nodeid: "tests/Feature/Scenario/SchoolTermScenarioTest.php::test_cen_schoolterm_016_deletar_periodo_com_historico_bloqueia_e_vazio_exclui"
     status: implemented
     justification: "Regra de modelo/helper sem interação de navegador distinta; verificado por teste de cenário PHPUnit no nível de modelo."
   - cen: CEN-SCHOOLTERM-017
@@ -210,11 +210,12 @@ scenarios:
     status: implemented
   - cen: CEN-SCHOOLCLASS-007
     module: SCHOOLCLASS
-    type: hibrido
+    type: non-ui
     priority: p1
-    test: tests/test_schoolclasses.py
-    nodeid: "tests/test_schoolclasses.py::test_cen_schoolclass_007_destroy_exclui_turma_e_pivos[chromium]"
+    test: tests/Feature/Scenario/SchoolClassScenarioTest.php
+    nodeid: "tests/Feature/Scenario/SchoolClassScenarioTest.php::test_cen_schoolclass_007_destroy_bloqueia_historico_e_exclui_turma_vazia"
     status: implemented
+    justification: "Exclusão de cadastro vazio é regra de controller/DeletionGuard; a confirmação por botão do modal é verificada em DeletionGuardScenarioTest."
   - cen: CEN-SCHOOLCLASS-008
     module: SCHOOLCLASS
     type: hibrido
@@ -322,7 +323,7 @@ scenarios:
     test: tests/Feature/Scenario/InstructorScenarioTest.php
     nodeid: "tests/Feature/Scenario/InstructorScenarioTest.php::test_cen_instructor_006_metodos_crud_de_docente_sao_stubs_vazios"
     status: implemented
-    justification: "Regra de modelo/helper sem interação de navegador distinta; verificado por teste de cenário PHPUnit no nível de modelo."
+    justification: "Regra de controller/DeletionGuard; a exclusão vazia auditada é verificada em DeletionGuardScenarioTest."
   - cen: CEN-REQUISITION-001
     module: REQUISITION
     type: hibrido
@@ -444,9 +445,9 @@ scenarios:
     type: non-ui
     priority: p0
     test: tests/Feature/Scenario/RequisitionScenarioTest.php
-    nodeid: "tests/Feature/Scenario/RequisitionScenarioTest.php::test_cen_requisition_017_destroy_eh_stub_vazio"
+    nodeid: "tests/Feature/Scenario/RequisitionScenarioTest.php::test_cen_requisition_017_destroy_bloqueia_historico_e_exclui_solicitacao_vazia"
     status: implemented
-    justification: "Regra de modelo/helper sem interação de navegador distinta; verificado por teste de cenário PHPUnit no nível de modelo."
+    justification: "Regra de controller/DeletionGuard com auditoria; a confirmação por botão do modal é verificada em DeletionGuardScenarioTest."
   - cen: CEN-REQUISITION-018
     module: REQUISITION
     type: ui
@@ -482,7 +483,7 @@ scenarios:
     test: tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php
     nodeid: "tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php::test_cen_student_004_metodos_de_criacao_edicao_sao_stubs"
     status: implemented
-    justification: "Regra de modelo/helper sem interação de navegador distinta; verificado por teste de cenário PHPUnit no nível de modelo."
+    justification: "Regra de controller/DeletionGuard; a exclusão vazia auditada é verificada em DeletionGuardScenarioTest."
   - cen: CEN-SCHOOLRECORD-001
     module: SCHOOLRECORD
     type: ui
@@ -728,11 +729,12 @@ scenarios:
     status: implemented
   - cen: CEN-SELECTION-012
     module: SELECTION
-    type: ui
+    type: non-ui
     priority: p0
-    test: tests/test_selections.py
-    nodeid: "tests/test_selections.py::test_cen_selection_012_destroy_sem_presenca_exclui[chromium]"
+    test: tests/Feature/Scenario/SelectionScenarioTest.php
+    nodeid: "tests/Feature/Scenario/SelectionScenarioTest.php::test_cen_selection_012_destroy_pretere_selecao_aguardando_e_audita"
     status: implemented
+    justification: "Preterição exige Aguardando Confirmação e ausência de frequência/avaliação (SelectionStatusMachine + DeletionGuard); o modal é coberto por DeletionGuardScenarioTest."
   - cen: CEN-SELECTION-013
     module: SELECTION
     type: ui

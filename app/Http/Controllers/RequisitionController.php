@@ -13,6 +13,9 @@ use App\Models\Activity;
 use App\Models\Recommendation;
 use App\Models\Student;
 use App\Models\Scholarship;
+use App\Services\AuditLogger;
+use App\Services\DeletionGuard;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Auth;
 use Session;
@@ -216,8 +219,27 @@ class RequisitionController extends Controller
      * @param  \App\Models\Requisition  $requisition
      * @return \Illuminate\Http\Response
      */
-    public function destroy(Requisition $requisition)
+    public function destroy(Requisition $requisition, DeletionGuard $guard)
     {
-        //
+        if(!Gate::allows('deletar solicitação de monitor')){
+            abort(403);
+        }
+
+        $decision = $guard->canDelete($requisition);
+
+        if(!$decision['allowed']){
+            Session::flash('alert-warning', $decision['reason']);
+            return back();
+        }
+
+        DB::transaction(function () use ($requisition) {
+            $requisition->activities()->detach();
+            $requisition->others_scholarships()->detach();
+            app(AuditLogger::class)->emptyRecordDeleted($requisition);
+            $requisition->delete();
+        });
+
+        Session::flash('alert-success', 'Solicitação vazia excluída.');
+        return redirect('/requisitions');
     }
 }

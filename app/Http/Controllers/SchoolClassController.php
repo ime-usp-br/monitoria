@@ -16,7 +16,10 @@ use App\Models\Department;
 use App\Models\Selection;
 use App\Models\Student;
 use App\Models\Frequency;
+use App\Services\AuditLogger;
+use App\Services\DeletionGuard;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 use App\Http\Requests\IndexSchoolClassRequest;
 use Illuminate\Http\Request;
 use Uspdev\Replicado\Pessoa;
@@ -217,15 +220,27 @@ class SchoolClassController extends Controller
      * @param  \App\Models\SchoolClass  $schoolclass
      * @return \Illuminate\Http\Response
      */
-    public function destroy(SchoolClass $schoolclass)
+    public function destroy(SchoolClass $schoolclass, DeletionGuard $guard)
     {
         if(!Gate::allows('deletar turma')){
             abort(403);
         }
-        $schoolclass->instructors()->detach();
-        $schoolclass->classschedules()->detach();
-        $schoolclass->delete();
 
+        $decision = $guard->canDelete($schoolclass);
+
+        if(!$decision['allowed']){
+            Session::flash('alert-warning', $decision['reason']);
+            return back();
+        }
+
+        DB::transaction(function () use ($schoolclass) {
+            $schoolclass->instructors()->detach();
+            $schoolclass->classschedules()->detach();
+            app(AuditLogger::class)->emptyRecordDeleted($schoolclass);
+            $schoolclass->delete();
+        });
+
+        Session::flash('alert-success', 'Turma vazia excluída.');
         return redirect('/schoolclasses');
     }
 

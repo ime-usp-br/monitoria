@@ -244,15 +244,12 @@ class SelectionScenarioTest extends ScenarioTestCase
         $this->assertDatabaseHas('selections', ['id' => $selection->id]);
     }
 
-    public function test_cen_selection_012_destroy_sem_frequencias_registradas_exclui_selecao_e_frequencias()
+    public function test_cen_selection_012_destroy_pretere_selecao_aguardando_e_audita()
     {
         $env = $this->seedEnvironment();
-        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
-        Frequency::create([
-            'student_id' => $selection->student_id,
-            'school_class_id' => $selection->school_class_id,
-            'month' => 3,
-            'registered' => false,
+        $selection = $this->createSelection([
+            'enrollment_id' => $env['enrollment']->id,
+            'sitatl' => \App\Enums\SelectionStatus::AguardandoConfirmacao->value,
         ]);
 
         $this->from('/selections')->actingAs($env['secretaria'])
@@ -260,7 +257,11 @@ class SelectionScenarioTest extends ScenarioTestCase
             ->assertRedirect();
 
         $this->assertDatabaseMissing('selections', ['id' => $selection->id]);
-        $this->assertDatabaseMissing('frequencies', ['school_class_id' => $selection->school_class_id, 'student_id' => $selection->student_id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'selection.preterided',
+            'entity_type' => Selection::class,
+            'entity_id' => $selection->id,
+        ]);
     }
 
     public function test_cen_selection_013_destroy_membro_comissao_restrito_ao_departamento()
@@ -270,7 +271,10 @@ class SelectionScenarioTest extends ScenarioTestCase
         $studentMat = $this->createStudent(['nompes' => 'Aluno Do Mat']);
         $this->createSchoolRecord($studentMat, $env['term']);
         $enrollmentMat = $this->createEnrollment(['student_id' => $studentMat->id, 'school_class_id' => $env['class_mat']->id]);
-        $selectionMat = $this->createSelection(['enrollment_id' => $enrollmentMat->id]);
+        $selectionMat = $this->createSelection([
+            'enrollment_id' => $enrollmentMat->id,
+            'sitatl' => \App\Enums\SelectionStatus::AguardandoConfirmacao->value,
+        ]);
 
         $this->actingAs($env['membro'])->from('/selections')
             ->delete('/selections/'.$selectionMat->id)

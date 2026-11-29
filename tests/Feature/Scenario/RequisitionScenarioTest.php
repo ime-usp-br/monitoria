@@ -335,18 +335,43 @@ class RequisitionScenarioTest extends ScenarioTestCase
         $this->assertSessionHasWarningContaining('encerrado');
     }
 
-    public function test_cen_requisition_017_destroy_eh_stub_vazio()
+    public function test_cen_requisition_017_destroy_bloqueia_historico_e_exclui_solicitacao_vazia()
     {
+        $admin = $this->admin();
         $env = $this->seedEnvironment();
         $class = $this->freshClass($env);
-        $requisition = $this->createRequisition([
+        $blocked = $this->createRequisition([
             'instructor_id' => $env['instructor']->id,
             'school_class_id' => $class->id,
         ]);
+        \App\Models\Recommendation::create([
+            'student_id' => $this->createStudent()->id,
+            'requisition_id' => $blocked->id,
+        ]);
 
-        $this->actingAs($env['docente'])->delete('/requisitions/'.$requisition->id);
+        $this->from('/requisitions')->actingAs($admin)
+            ->delete('/requisitions/'.$blocked->id)
+            ->assertRedirect('/requisitions');
 
-        $this->assertDatabaseHas('requisitions', ['id' => $requisition->id]);
+        $this->assertSessionHasWarningContaining('Exclusão bloqueada');
+        $this->assertDatabaseHas('requisitions', ['id' => $blocked->id]);
+
+        $emptyClass = $this->createSchoolClass(['school_term_id' => $env['term']->id]);
+        $empty = $this->createRequisition([
+            'instructor_id' => $env['instructor']->id,
+            'school_class_id' => $emptyClass->id,
+        ]);
+
+        $this->from('/requisitions')->actingAs($admin)
+            ->delete('/requisitions/'.$empty->id)
+            ->assertRedirect('/requisitions');
+
+        $this->assertDatabaseMissing('requisitions', ['id' => $empty->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'record.deleted_empty',
+            'entity_type' => \App\Models\Requisition::class,
+            'entity_id' => $empty->id,
+        ]);
     }
 
     public function test_cen_requisition_018_assinatura_de_instrutor_correta_na_criacao()

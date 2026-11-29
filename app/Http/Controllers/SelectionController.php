@@ -17,6 +17,9 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\Frequency;
 use App\Models\Course;
+use App\Services\AuditLogger;
+use App\Services\DeletionGuard;
+use Illuminate\Support\Facades\DB;
 use Session;
 
 class SelectionController extends Controller
@@ -171,9 +174,24 @@ class SelectionController extends Controller
      * @param  \App\Models\Selection  $selection
      * @return \Illuminate\Http\Response
      */
-    public function destroy(Selection $selection)
+    public function destroy(Selection $selection, DeletionGuard $guard)
     {
         if(!Gate::allows('Preterir monitor')){
+            abort(403);
+        }
+
+        $isSecretariaAdminPresidente = Auth::user()->hasRole(['Secretaria', 'Administrador','Presidente de Comissão']);
+
+        if($isSecretariaAdminPresidente){
+            $authorized = true;
+        }elseif(Auth::user()->hasRole('Membro Comissão')){
+            $docente = Instructor::where(['codpes'=>Auth::user()->codpes])->first();
+            $authorized = $selection->schoolclass->department_id === $docente?->department_id;
+        }else{
+            $authorized = false;
+        }
+
+        if(!$authorized){
             abort(403);
         }
 
@@ -184,21 +202,20 @@ class SelectionController extends Controller
             return back();
         }
 
-        if(Auth::user()->hasRole(['Secretaria', 'Administrador','Presidente de Comissão'])){
-            Frequency::whereBelongsTo($selection->student)->whereBelongsTo($selection->schoolclass)->delete();
-            $selection->delete();
-        }elseif(Auth::user()->hasRole('Membro Comissão')){
-            $docente = Instructor::where(['codpes'=>Auth::user()->codpes])->first();
-            if($selection->schoolclass->department == $docente->department){
-                Frequency::whereBelongsTo($selection->student)->whereBelongsTo($selection->schoolclass)->delete();
-                $selection->delete();
-            }else{
-                abort(403);
-            }
-        }else{
-            abort(403);
+        $decision = $guard->canDelete($selection);
+
+        if(!$decision['allowed']){
+            Session::flash('alert-warning', $decision['reason']);
+            return back();
         }
-        
+
+        DB::transaction(function () use ($selection) {
+            Frequency::whereBelongsTo($selection->student)->whereBelongsTo($selection->schoolclass)->delete();
+            app(AuditLogger::class)->selectionPreterided($selection);
+            $selection->delete();
+        });
+
+        Session::flash('alert-success', 'Monitoria preterida e registrada na auditoria.');
         return back();
     }
 

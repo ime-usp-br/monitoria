@@ -118,24 +118,33 @@
                                     </a>
                                 @endif
                                 @if(Auth::user()->hasPermissionTo('deletar turma'))
-                                    <a class="text-dark text-decoration-none"
-                                        data-toggle="modal"
-                                        data-target="#removalModal"
-                                        title="Remover"
-                                        href="{{ route(
-                                            'schoolclasses.destroy',
-                                            $turma
-                                        ) }}"
-                                    >
-                                        <i class="fas fa-trash-alt"></i>
-                                    </a>
+                                    @php $decision = app(\App\Services\DeletionGuard::class)->canDelete($turma); @endphp
+                                    @if($decision['allowed'])
+                                        <a class="text-danger text-decoration-none"
+                                            data-toggle="modal"
+                                            data-target="#deleteSchoolClassModal{{ $turma->id }}"
+                                            title="Excluir cadastro vazio"
+                                            href="{{ route('schoolclasses.destroy', $turma) }}"
+                                        >
+                                            <i class="fas fa-trash-alt"></i>
+                                        </a>
+                                        @include('partials.deleteConfirm', [
+                                            'modalId' => 'deleteSchoolClassModal'.$turma->id,
+                                            'action' => route('schoolclasses.destroy', $turma),
+                                            'entityLabel' => 'a turma '.$turma->codtur.' ('.$turma->coddis.')',
+                                            'dependencies' => $decision['dependencies'],
+                                        ])
+                                    @else
+                                        <span class="text-muted" title="{{ $decision['reason'] }}">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </span>
+                                    @endif
                                 @endif
                             </td>
                             @endif
                         </tr>
                     @endforeach
                 </table>
-                @include('schoolclasses.modals.removal')
             @else
                 <p class="text-center">Não há turmas cadastradas</p>
             @endif

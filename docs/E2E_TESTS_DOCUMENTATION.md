@@ -815,6 +815,7 @@ Regras:
 - Todo `nodeid` é executável: `tests/...py::teste[chromium]` para Playwright ou `tests/Feature/Scenario/...php::teste` para PHPUnit.
 - `justification` é obrigatória quando o destino é PHPUnit.
 - `./scripts/validate_e2e_coverage.sh` confirma 236/236, `planned=0` e que cada `nodeid` aponta para arquivo e função existentes. O script deve rodar no CI antes do Playwright.
+- **Exclusões (`P0-C06`):** `CEN-SCHOOLTERM-016`, `CEN-SCHOOLCLASS-007`, `CEN-REQUISITION-017`, `CEN-STUDENT-004`, `CEN-INSTRUCTOR-006` e `CEN-SELECTION-012` passam a apontar para os testes PHPUnit de `DeletionGuard`/`SelectionStatusMachine`; a confirmação por botão do modal `partials.deleteConfirm` é verificada em `DeletionGuardScenarioTest`, sem digitação de `EXCLUIR`.
 
 ### 11.5 Cenários que não fazem sentido no navegador
 

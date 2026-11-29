@@ -7,9 +7,12 @@ use App\Http\Requests\UpdateInstructorRequest;
 use App\Http\Requests\IndexInstructorRequest;
 use App\Http\Requests\SearchInstructorRequest;
 use App\Models\Instructor;
+use App\Services\AuditLogger;
+use App\Services\DeletionGuard;
 use Uspdev\Replicado\Pessoa;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
+use Session;
 
 class InstructorController extends Controller
 {
@@ -112,9 +115,27 @@ class InstructorController extends Controller
      * @param  \App\Models\Instructor  $instructor
      * @return \Illuminate\Http\Response
      */
-    public function destroy(Instructor $instructor)
+    public function destroy(Instructor $instructor, DeletionGuard $guard)
     {
-        //
+        if(!Gate::allows('deletar docente')){
+            abort(403);
+        }
+
+        $decision = $guard->canDelete($instructor);
+
+        if(!$decision['allowed']){
+            Session::flash('alert-warning', $decision['reason']);
+            return back();
+        }
+
+        DB::transaction(function () use ($instructor) {
+            $instructor->schoolclasses()->detach();
+            app(AuditLogger::class)->emptyRecordDeleted($instructor);
+            $instructor->delete();
+        });
+
+        Session::flash('alert-success', 'Cadastro de docente vazio excluído.');
+        return back();
     }
 
     public function requisitions(Instructor $instructor)

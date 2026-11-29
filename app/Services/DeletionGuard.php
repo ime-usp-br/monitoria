@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\SelectionStatus;
+use App\Models\Course;
+use App\Models\Enrollment;
+use App\Models\Frequency;
+use App\Models\Instructor;
+use App\Models\InstructorEvaluation;
+use App\Models\Recommendation;
+use App\Models\Requisition;
+use App\Models\SchoolClass;
+use App\Models\SchoolRecord;
+use App\Models\SchoolTerm;
+use App\Models\Selection;
+use App\Models\SelfEvaluation;
+use App\Models\Student;
+use App\Support\SelectionStatusMachine;
+use Illuminate\Database\Eloquent\Model;
+
+class DeletionGuard
+{
+    /**
+     * Avalia se o cadastro pode ser excluído fisicamente, listando as
+     * dependências de histórico que bloqueiam a operação.
+     *
+     * @return array{allowed: bool, reason: string|null, dependencies: array<int, array{label: string, count: int}>}
+     */
+    public function canDelete(Model $record): array
+    {
+        if ($record instanceof SchoolTerm) {
+            return $this->evaluate([
+                'turmas' => SchoolClass::whereBelongsTo($record)->count(),
+                'monitorias (seleções)' => Selection::whereHas('schoolclass', fn ($query) => $query->whereBelongsTo($record))->count(),
+                'históricos escolares' => SchoolRecord::whereBelongsTo($record, 'schoolterm')->count(),
+                'registros de curso' => Course::whereBelongsTo($record, 'schoolterm')->count(),
+            ]);
+        }
+
+        if ($record instanceof SchoolClass) {
+            return $this->evaluate([
+                'inscrições' => Enrollment::whereBelongsTo($record)->count(),
+                'monitorias (seleções)' => Selection::whereBelongsTo($record)->count(),
+                'solicitações docentes' => Requisition::whereBelongsTo($record)->count(),
+                'frequências' => Frequency::whereBelongsTo($record)->count(),
+            ]);
+        }
+
+        if ($record instanceof Student) {
+            return $this->evaluate([
+                'inscrições' => Enrollment::whereBelongsTo($record)->count(),
+                'monitorias (seleções)' => Selection::whereBelongsTo($record)->count(),
+                'frequências' => Frequency::whereBelongsTo($record)->count(),
+                'registros de curso' => Course::whereBelongsTo($record)->count(),
+                'históricos escolares' => SchoolRecord::whereBelongsTo($record)->count(),
+                'recomendações' => Recommendation::whereBelongsTo($record)->count(),
+            ]);
+        }
+
+        if ($record instanceof Instructor) {
+            return $this->evaluate([
+                'solicitações docentes' => Requisition::whereBelongsTo($record)->count(),
+                'monitorias (seleções)' => Selection::whereHas('requisition', fn ($query) => $query->whereBelongsTo($record))->count(),
+            ]);
+        }
+
+        if ($record instanceof Requisition) {
+            return $this->evaluate([
+                'monitorias (seleções)' => Selection::whereBelongsTo($record)->count(),
+                'recomendações de alunos' => Recommendation::whereBelongsTo($record)->count(),
+            ]);
+        }
+
+        if ($record instanceof Selection) {
+            return $this->evaluateSelection($record);
+        }
+
+        return [
+            'allowed' => false,
+            'reason' => 'Entidade sem regra de exclusão definida.',
+            'dependencies' => [],
+        ];
+    }
+
+    /**
+     * @param  array<string, int>  $dependencies
+     * @return array{allowed: bool, reason: string|null, dependencies: array<int, array{label: string, count: int}>}
+     */
+    private function evaluate(array $dependencies): array
+    {
+        $present = [];
+        foreach ($dependencies as $label => $count) {
+            if ($count > 0) {
+                $present[] = ['label' => $label, 'count' => $count];
+            }
+        }
+
+        if ($present === []) {
+            return ['allowed' => true, 'reason' => null, 'dependencies' => []];
+        }
+
+        $reason = 'Exclusão bloqueada: existem registros de histórico vinculados ('
+            . implode(', ', array_map(fn (array $item) => "{$item['label']}: {$item['count']}", $present))
+            . ').';
+
+        return ['allowed' => false, 'reason' => $reason, 'dependencies' => $present];
+    }
+
+    /**
+     * @return array{allowed: bool, reason: string|null, dependencies: array<int, array{label: string, count: int}>}
+     */
+    private function evaluateSelection(Selection $selection): array
+    {
+        $status = $selection->status_enum;
+
+        if ($status !== SelectionStatus::AguardandoConfirmacao || ! SelectionStatusMachine::canPreterir($status)) {
+            return [
+                'allowed' => false,
+                'reason' => 'Somente monitorias em Aguardando Confirmação podem ser preteridas.',
+                'dependencies' => [],
+            ];
+        }
+
+        return $this->evaluate([
+            'frequências' => Frequency::where('student_id', $selection->student_id)
+                ->where('school_class_id', $selection->school_class_id)
+                ->count(),
+            'autoavaliação' => SelfEvaluation::whereBelongsTo($selection)->count(),
+            'avaliação do docente' => InstructorEvaluation::whereBelongsTo($selection)->count(),
+        ]);
+    }
+}

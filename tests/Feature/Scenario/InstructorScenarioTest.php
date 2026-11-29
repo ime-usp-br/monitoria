@@ -104,7 +104,8 @@ class InstructorScenarioTest extends ScenarioTestCase
         $this->actingAs($secretaria)->get('/instructors/'.$instructor->id)->assertStatus(200);
         $this->actingAs($secretaria)->get('/instructors/'.$instructor->id.'/edit')->assertStatus(200);
         $this->actingAs($secretaria)->put('/instructors/'.$instructor->id, ['codpes' => 2])->assertForbidden();
-        $this->actingAs($secretaria)->delete('/instructors/'.$instructor->id)->assertStatus(200);
+        // exclusão física exige permissão administrativa e depende do DeletionGuard
+        $this->actingAs($secretaria)->delete('/instructors/'.$instructor->id)->assertForbidden();
         $this->assertDatabaseHas('instructors', ['id' => $instructor->id]);
     }
 }

@@ -240,14 +240,25 @@ class SchoolTermScenarioTest extends ScenarioTestCase
             ->assertNotFound();
     }
 
-    public function test_cen_schoolterm_016_deletar_periodo_eh_stub_vazio()
+    public function test_cen_schoolterm_016_deletar_periodo_com_historico_bloqueia_e_vazio_exclui()
     {
         $admin = $this->admin();
         $term = $this->createOpenTerm();
+        $this->createSchoolClass(['school_term_id' => $term->id]);
 
-        $this->actingAs($admin)->delete('/schoolterms/'.$term->id);
+        $this->from('/schoolterms')->actingAs($admin)->delete('/schoolterms/'.$term->id);
 
+        $this->assertSessionHasWarningContaining('Exclusão bloqueada');
         $this->assertDatabaseHas('school_terms', ['id' => $term->id]);
+
+        $empty = $this->createOpenTerm([
+            'year' => (int) now()->format('Y') + 1,
+            'period' => '2° Semestre',
+        ]);
+
+        $this->from('/schoolterms')->actingAs($admin)->delete('/schoolterms/'.$empty->id);
+
+        $this->assertDatabaseMissing('school_terms', ['id' => $empty->id]);
     }
 
     public function test_cen_schoolterm_017_index_lista_periodos_em_ordem_decrescente()

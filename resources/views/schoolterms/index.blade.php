@@ -70,6 +70,30 @@
                                 >
                                     <i class="fas fa-edit"></i>
                                 </a>
+
+                                @can('deletar periodo letivo')
+                                    @php $decision = app(\App\Services\DeletionGuard::class)->canDelete($periodo); @endphp
+                                    @if($decision['allowed'])
+                                        <a class="text-danger text-decoration-none ml-2"
+                                            data-toggle="modal"
+                                            data-target="#deleteSchoolTermModal{{ $periodo->id }}"
+                                            title="Excluir cadastro vazio"
+                                            href="{{ route('schoolterms.destroy', $periodo) }}"
+                                        >
+                                            <i class="fas fa-trash-alt"></i>
+                                        </a>
+                                        @include('partials.deleteConfirm', [
+                                            'modalId' => 'deleteSchoolTermModal'.$periodo->id,
+                                            'action' => route('schoolterms.destroy', $periodo),
+                                            'entityLabel' => 'o período letivo '.$periodo->period.' de '.$periodo->year,
+                                            'dependencies' => $decision['dependencies'],
+                                        ])
+                                    @else
+                                        <span class="text-muted ml-2" title="{{ $decision['reason'] }}">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </span>
+                                    @endif
+                                @endcan
                             </td>
                         </tr>
                     @endforeach
