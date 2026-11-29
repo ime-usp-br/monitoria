@@ -78,6 +78,9 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::resource('schoolRecords', SchoolRecordController::class);
 
     Route::post('/selections/selectunenrolled', [SelectionController::class, 'selectUnenrolled'])->name('selections.selectunenrolled');
+    Route::get('/selections/{selection}/confirm', [SelectionController::class, 'confirmShow'])->name('selections.confirm');
+    Route::post('/selections/{selection}/confirm', [SelectionController::class, 'confirmStore'])->name('selections.confirmStore');
+    Route::post('/selections/{selection}/decline', [SelectionController::class, 'decline'])->name('selections.decline');
     Route::get('/selections/{schoolclass}/enrollments', [SelectionController::class, 'enrollments'])->name('selections.enrollments');
     Route::resource('selections', SelectionController::class);
 
@@ -85,10 +88,12 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
 
     Route::get('/emails', [EmailController::class, 'index'])->name('emails.index');
     Route::get('/emails/selections', [EmailController::class, 'indexSelections'])->name('emails.indexSelections');
+    Route::get('/emails/selectionConfirmations', [EmailController::class, 'indexSelectionConfirmations'])->name('emails.indexSelectionConfirmations');
     Route::get('/emails/attendanceRecords', [EmailController::class, 'indexAttendanceRecords'])->name('emails.indexAttendanceRecords');
     Route::get('/emails/selfEvaluations', [EmailController::class, 'indexSelfEvaluations'])->name('emails.indexSelfEvaluations');
     Route::get('/emails/instructorEvaluations', [EmailController::class, 'indexInstructorEvaluations'])->name('emails.indexInstructorEvaluations');
     Route::post('/emails/triggerSelections', [EmailController::class, 'triggerSelections'])->name('emails.triggerSelections');
+    Route::post('/emails/triggerSelectionConfirmations', [EmailController::class, 'triggerSelectionConfirmations'])->name('emails.triggerSelectionConfirmations');
     Route::post('/emails/triggerAttendanceRecords', [EmailController::class, 'triggerAttendanceRecords'])->name('emails.triggerAttendanceRecords');
     Route::post('/emails/triggerSelfEvaluations', [EmailController::class, 'triggerSelfEvaluations'])->name('emails.triggerSelfEvaluations');
     Route::post('/emails/triggerInstructorEvaluations', [EmailController::class, 'triggerInstructorEvaluations'])->name('emails.triggerInstructorEvaluations');

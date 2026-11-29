@@ -22,6 +22,7 @@
             @foreach ([
                         "E-mail enviado aos professores ao final do processo de seleção"=>"NotifyInstructorAboutSelectAssistant",
                         "E-mail enviado aos monitores ao final do processo de seleção"=>"NotifySelectStudent",
+                        "E-mail de convocação para o aluno confirmar/recusar a vaga de monitoria"=>"NotifyStudentAboutSelectionConfirmation",
                         "E-mail enviado aos professores sobre o registro de frequência dos monitores"=>"NotifyInstructorAboutAttendanceRecord",
                         "E-mail enviado aos monitores sobre a auto avaliação"=>"NotifyStudentAboutSelfEvaluation",
                         "E-mail enviado aos professores sobre a avaliação dos monitores"=>"NotifyInstructorAboutEvaluation",

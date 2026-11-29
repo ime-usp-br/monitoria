@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\SchoolTermLocator;
+use App\Enums\SelectionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Uspdev\Replicado\DB;
@@ -88,7 +89,7 @@ class Student extends Model
 
         return $this->selections()->whereHas('schoolclass', function ($query) use ($term){
             return $query->whereBelongsTo($term);
-        })->first();
+        })->whereIn('sitatl', SelectionStatus::activeValues())->first();
     }
 
     public function getSchoolRecordFromOpenSchoolTerm()

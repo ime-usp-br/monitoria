@@ -717,12 +717,13 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um `Membro Comissão` de outro departamento tentando eleger, ou uma falha de pré-condição (aluno já eleito em outra turma)
 - **Quando** `selections.store` é chamado
 - **Então** nada é escrito nem apagado: a seleção/frequências anteriores permanecem e nenhum `Course` é criado (`WriteOrderTest`, `P0-C09`)
-- **[Alvo Fase 2 — DEC-03]:** o código atual ainda cria `Ativo` com frequências e executa limpeza destrutiva da seleção anterior; esse comportamento é **proibido** e será removido na Fase 2, quando o cenário passa a valer integralmente.
+- **[P0-C11 / alvo `P0-C12` — DEC-03]:** no estado do `P0-C11` a eleição ainda remove a seleção anterior do mesmo `enrollment` e cria `Aguardando Confirmação` sem frequências. O `P0-C12` remove esse bloco: re-selecionar monitoria vigente é **bloqueado** sem apagar histórico.
 
-### CEN-SELECTION-005 — Store preenche student, school_class e requisition corretamente
+### CEN-SELECTION-005 — Store preenche student, school_class, school_term e requisition corretamente
 - **Dado** uma inscrição válida de um aluno na turma com solicitação
 - **Quando** `selections.store` é executado com sucesso
-- **Então** a seleção criada liga `student_id`, `school_class_id` e `requisition_id` provindos da inscrição/solicitação
+- **Então** a seleção criada liga `student_id`, `school_class_id`, `school_term_id` (da turma) e `requisition_id`
+- **E** em turma multi-docente a `requisition_id` é resolvida explicitamente (`RequisitionResolver`), respeitando `requisition_id` explícito, a solicitação do próprio docente ator ou a de maior prioridade (`SelectionConfirmationScenarioTest`)
 
 ### CEN-SELECTION-006 — Store repopula o curso do aluno no período [N/D]
 - **Dado** um aluno com inscrição e período de seleção
@@ -788,10 +789,9 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um aluno válido com histórico escolar no período, sem inscrição na turma e sem outra monitoria vigente
 - **Quando** `selections.selectunenrolled` é chamado com `school_class_id` e `codpes`
 - **Então** uma `Enrollment` é criada com valores padrão e observação informando a eleição sem inscrição
-- **E** uma `Selection` com `sitatl="Selecionado"` é criada
-- **E** `selecionado_sem_inscricao=true`, com **autor e motivo** registrados
-- **E** nenhuma frequência é criada até a confirmação
-- **E** o monitor aparece normalmente na frequência e nos avisos após confirmar
+- **E** uma `Selection` com `sitatl="Aguardando Confirmação"` é criada, com `selecionado_sem_inscricao=1` e `school_term_id`
+- **E** nenhuma frequência é criada até a confirmação (e, após confirmar, as frequências e avisos passam a considerar o monitor normalmente)
+- **E** o registro formal de **autor e motivo** é detalhado no `P0-C12` (`DEC-04`)
 
 ### CEN-SELECTION-016 — selectUnenrolled bloqueia aluno já inscrito na turma
 - **Dado** um aluno já inscrito na turma alvo
@@ -1695,6 +1695,7 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | Ordem de escrita e departamento (`WriteOrderTest`) | §5.1 (ordem canônica autorizar→validar→transação→escrever), §6.4/§6.6/§6.8/§6.10, §15 (`DepartmentScope`/`department_id`) |
 | Elegibilidade de inscrição (`EnrollmentEligibilityTest`) | §6.6 (limite por `coddis`, histórico obrigatório), §6.8 (`selectUnenrolled`), §15 (`dispensar histórico escolar`), §14 |
 | Paridade `create()`→`store()` (`StoreValidationParityTest`) | §6.4 (solicitação), §6.6 (inscrição), §14 (`TEC-03`) |
+| Ciclo de confirmação da seleção (`SelectionConfirmationScenarioTest`) | §4.14 (colunas/`vigente`/`UNIQUE`), §6.8 (`store`/`confirm`/`decline`), §6.11 (atestado), §11 (`NotifyStudentAboutSelectionConfirmation`) |
 | Fronteiras de calendário (`CalendarBoundaryTest`) | §3.1 (23:59:59 em `America/Sao_Paulo`), §7, §8 (`CalendarWindow`) |
 | Escopo de turma por período (`SchoolClassTermScopeTest`) | §4.4 (unique com `school_term_id`), §6.2 (`store`/`import`/`search` escopados), §7 (`SchoolTermLocator`) |
 

@@ -11,6 +11,7 @@ use App\Models\SelfEvaluation;
 use App\Models\SchoolTerm;
 use App\Services\SchoolTermLocator;
 use App\Models\Selection;
+use App\Enums\SelectionStatus;
 use App\Models\Student;
 use Auth;
 use Gate;
@@ -64,7 +65,7 @@ class SelfEvaluationController extends Controller
         }
 
         $selections = Selection::whereBelongsTo(Student::where("codpes", Auth::user()->codpes)->first())
-            ->where("sitatl","!=","Desligado")->get()->sortBy(["schoolclass.schoolterm.year", "schoolclass.schoolterm.period"])->reverse();
+            ->whereIn("sitatl",[SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->get()->sortBy(["schoolclass.schoolterm.year", "schoolclass.schoolterm.period"])->reverse();
 
         return view("selfevaluations.studentIndex", compact("selections"));
 

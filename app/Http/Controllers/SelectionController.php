@@ -21,7 +21,9 @@ use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
 use App\Services\DepartmentScope;
 use App\Services\EnrollmentEligibility;
+use App\Services\RequisitionResolver;
 use App\Services\SchoolTermLocator;
+use App\Services\SelectionConfirmationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Session;
@@ -101,6 +103,7 @@ class SelectionController extends Controller
 
         if($inscricao->student->selections()
                               ->whereHas('schoolclass', function ($query) use ($schoolterm) { return $query->whereBelongsTo($schoolterm); })
+                              ->whereIn('sitatl', SelectionStatus::activeValues())
                               ->where('school_class_id', '!=', $inscricao->schoolclass->id)->exists()){
             Session::flash('alert-warning', 'Aluno já foi eleito monitor de outra turma.');
             return back();
@@ -108,8 +111,14 @@ class SelectionController extends Controller
 
         $course = Course::getCourseFromReplicado($inscricao->student, $inscricao->schoolclass->schoolterm);
 
+        $requisition = app(RequisitionResolver::class)->forSelection(
+            $inscricao->schoolclass,
+            Auth::user(),
+            $validated['requisition_id'] ?? null
+        );
+
         // 3. Escrever somente dentro de transação
-        DB::transaction(function () use ($inscricao, $validated, $course) {
+        DB::transaction(function () use ($inscricao, $validated, $course, $requisition) {
             if($inscricao->selection){
                 Frequency::whereBelongsTo($inscricao->selection->student)->whereBelongsTo($inscricao->selection->schoolclass)->delete();
                 $inscricao->selection->selfevaluation()->delete();
@@ -119,16 +128,16 @@ class SelectionController extends Controller
 
             $validated['student_id'] = $inscricao->student_id;
             $validated['school_class_id'] = $inscricao->school_class_id;
-            $validated['requisition_id'] = $inscricao->schoolclass->requisition->id;
+            $validated['school_term_id'] = $inscricao->schoolclass->school_term_id;
+            $validated['requisition_id'] = $requisition->id;
             $validated['codpescad'] = Auth::user()->codpes;
-            $validated['sitatl'] = SelectionStatus::Ativo->value;
+            $validated['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
 
             if($course){
                 Course::updateOrCreate(["student_id"=>$validated['student_id'],"schoolterm_id"=>$inscricao->schoolclass->schoolterm->id],$course);
             }
 
-            $selecao = Selection::firstOrCreate($validated);
-            Frequency::createFromSelection($selecao);
+            Selection::firstOrCreate($validated);
         });
 
         return back();
@@ -301,7 +310,13 @@ class SelectionController extends Controller
             return back();
         }
 
-        DB::transaction(function () use ($validated, $schoolclass) {
+        $requisition = app(RequisitionResolver::class)->forSelection(
+            $schoolclass,
+            Auth::user(),
+            $validated['requisition_id'] ?? null
+        );
+
+        DB::transaction(function () use ($validated, $schoolclass, $requisition) {
             $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],Student::getFromReplicadoByCodpes($validated['codpes']));
 
             $inscricao = Enrollment::create([
@@ -318,16 +333,49 @@ class SelectionController extends Controller
             $selection['student_id'] = $estudante->id;
             unset($selection['codpes'], $selection['dispensar_historico'], $selection['motivo_dispensa']);
             $selection['enrollment_id'] = $inscricao->id;
-            $selection['sitatl'] = SelectionStatus::Ativo->value;
+            $selection['school_term_id'] = $schoolclass->school_term_id;
+            $selection['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
+            $selection['selecionado_sem_inscricao'] = 1;
             $selection['codpescad'] = Auth::user()->codpes;
-            $selection['requisition_id'] = $schoolclass->requisition->id;
+            $selection['requisition_id'] = $requisition->id;
 
-            $selecao = Selection::firstOrCreate($selection);
-
-            Frequency::createFromSelection($selecao);
+            Selection::firstOrCreate($selection);
         });
 
         return back();
+    }
+
+    public function confirmShow(Selection $selection)
+    {
+        app(SelectionConfirmationService::class)->authorize($selection, Auth::user());
+
+        return view('selections.confirm', compact('selection'));
+    }
+
+    public function confirmStore(Selection $selection)
+    {
+        try {
+            app(SelectionConfirmationService::class)->confirm($selection, Auth::user());
+        } catch (ValidationException $e) {
+            Session::flash('alert-warning', collect($e->errors())->flatten()->first());
+            return back();
+        }
+
+        Session::flash('alert-success', 'Vaga de monitoria confirmada com sucesso.');
+        return redirect('/');
+    }
+
+    public function decline(Selection $selection)
+    {
+        try {
+            app(SelectionConfirmationService::class)->decline($selection, Auth::user());
+        } catch (ValidationException $e) {
+            Session::flash('alert-warning', collect($e->errors())->flatten()->first());
+            return back();
+        }
+
+        Session::flash('alert-info', 'Vaga de monitoria recusada. Você está liberado para novas seleções.');
+        return redirect('/');
     }
 
     /**

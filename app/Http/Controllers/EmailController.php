@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Http\Requests\TriggerSelectionsRequest;
+use App\Http\Requests\TriggerSelectionConfirmationsRequest;
 use App\Http\Requests\TriggerAttendanceRecordsRequest;
 use App\Http\Requests\TriggerSelfEvaluationsRequest;
 use App\Http\Requests\TriggerInstructorEvaluationsRequest;
@@ -21,7 +22,10 @@ use App\Models\MailTemplate;
 use App\Models\SchoolTerm;
 use App\Models\Frequency;
 use App\Models\Selection;
+use App\Enums\SelectionStatus;
 use App\Services\SchoolTermLocator;
+use App\Services\SelectionConfirmationService;
+use Illuminate\Validation\ValidationException;
 use Session;
 
 class EmailController extends Controller
@@ -51,6 +55,47 @@ class EmailController extends Controller
         $turmas = SchoolClass::whereBelongsTo($schoolterm)->whereHas('selections')->get();
 
         return view('emails.indexSelections', compact(["turmas", "schoolterm"]));
+    }
+
+    public function indexSelectionConfirmations()
+    {
+        if(!Gate::allows('Disparar emails')){
+            abort(403);
+        }
+
+        $schoolterm = app(SchoolTermLocator::class)->forStage('selecao');
+
+        if(!$schoolterm){
+            Session::flash('alert-warning', 'Não foi encontrado um periodo letivo.');
+            return back();
+        }
+
+        $selections = Selection::where('sitatl', SelectionStatus::AguardandoConfirmacao->value)
+            ->whereHas('schoolclass', function($query) use ($schoolterm){
+                $query->whereBelongsTo($schoolterm);
+            })->get()->sortBy('student.nompes');
+
+        return view('emails.indexSelectionConfirmations', compact(['selections', 'schoolterm']));
+    }
+
+    public function triggerSelectionConfirmations(TriggerSelectionConfirmationsRequest $request)
+    {
+        if(!Gate::allows('Disparar emails')){
+            abort(403);
+        }
+
+        $validated = $request->validated();
+        $selections = Selection::whereIn('id', $validated['selections_id'])->get();
+
+        try {
+            $sent = app(SelectionConfirmationService::class)->sendBatch($selections, request()->user());
+        } catch (ValidationException $e) {
+            Session::flash('alert-warning', collect($e->errors())->flatten()->first());
+            return back();
+        }
+
+        Session::flash('alert-info', $sent.' convocação(ões) adicionada(s) à fila de envio.');
+        return back();
     }
     
     public function indexAttendanceRecords(IndexAttendanceRecordsRequest $request)
@@ -127,7 +172,7 @@ class EmailController extends Controller
 
         $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
             $query->whereBelongsTo($schoolterm);
-        })->where("sitatl", "!=", "Desligado")->doesntHave("selfevaluation")->get()->sortBy("student.nompes");
+        })->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->doesntHave("selfevaluation")->get()->sortBy("student.nompes");
 
         return view('emails.indexSelfEvaluations', compact(["schoolterm", "selections"]));
     }
@@ -147,7 +192,7 @@ class EmailController extends Controller
 
         $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
             $query->whereBelongsTo($schoolterm);
-        })->where("sitatl", "!=", "Desligado")->doesntHave("instructorevaluation")->get()->sortBy("requisition.instructor.nompes");
+        })->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->doesntHave("instructorevaluation")->get()->sortBy("requisition.instructor.nompes");
 
         return view('emails.indexInstructorEvaluations', compact(["schoolterm", "selections"]));
     }

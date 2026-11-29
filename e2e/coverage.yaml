@@ -712,7 +712,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_selections.py
-    nodeid: "tests/test_selections.py::test_cen_selection_009_store_cria_frequencias[chromium]"
+    nodeid: "tests/test_selections.py::test_cen_selection_009_confirmacao_cria_frequencias[chromium]"
     status: implemented
   - cen: CEN-SELECTION-010
     module: SELECTION

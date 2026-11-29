@@ -48,7 +48,7 @@ def test_membro_comissao_elege_monitor(page_as, manifest, temp):
         (manifest["students"]["160001"], class_id),
     )
     assert row is not None
-    assert row["sitatl"] == "Ativo"
+    assert row["sitatl"] == "Aguardando Confirmação"
 
 
 @pytest.mark.p1
@@ -122,7 +122,7 @@ def test_cen_selection_004_store_substitui_selecao_existente(page_as, manifest, 
         "select sitatl, codpescad from selections where student_id=%s and school_class_id=%s",
         (manifest["students"]["160004"], class_id),
     )
-    assert row["sitatl"] == "Ativo"
+    assert row["sitatl"] == "Aguardando Confirmação"
     assert row["codpescad"] == 10001
 
 
@@ -177,7 +177,7 @@ def test_cen_selection_008_membro_so_seleciona_no_departamento(page_as, manifest
 
 
 @pytest.mark.p0
-def test_cen_selection_009_store_cria_frequencias(page_as, manifest, temp):
+def test_cen_selection_009_confirmacao_cria_frequencias(page_as, manifest, temp):
     class_id, enrollment_id, _ = _class_with_enrollment(
         manifest, temp, student="160004", coddis="MAC0984", codtur="20990036"
     )
@@ -186,12 +186,52 @@ def test_cen_selection_009_store_cria_frequencias(page_as, manifest, temp):
     response = http.submit(page, "POST", "/selections", {"enrollment_id": str(enrollment_id)})
     http.goto_response(page, response)
 
+    # A eleição nasce Aguardando Confirmação e sem frequências.
+    assert db.scalar(
+        "select count(*) from frequencies where student_id=%s and school_class_id=%s",
+        (manifest["students"]["160004"], class_id),
+    ) == 0
+    selection_id = db.scalar(
+        "select id from selections where student_id=%s and school_class_id=%s",
+        (manifest["students"]["160004"], class_id),
+    )
+    assert db.scalar("select sitatl from selections where id=%s", (selection_id,)) == "Aguardando Confirmação"
+
+    student_page = page_as("aluno_concluido")
+    student_page.goto(BASE_URL)
+    response = http.submit(student_page, "POST", f"/selections/{selection_id}/confirm")
+    http.goto_response(student_page, response)
+
     months = db.fetch_all(
         "select month from frequencies where student_id=%s and school_class_id=%s order by month",
         (manifest["students"]["160004"], class_id),
     )
     expected = [3, 4, 5, 6] if manifest["terms"]["open"]["period"] == "1° Semestre" else [8, 9, 10, 11]
     assert [row["month"] for row in months] == expected
+    assert db.scalar("select sitatl from selections where id=%s", (selection_id,)) == "Ativo"
+
+
+@pytest.mark.p0
+def test_selection_recusa_libera_aluno(page_as, manifest, temp):
+    class_id, enrollment_id, _ = _class_with_enrollment(
+        manifest, temp, student="160004", coddis="MAC0979", codtur="20990041"
+    )
+    page = page_as("admin")
+    page.goto(f"{BASE_URL}/selections/{class_id}/enrollments")
+    response = http.submit(page, "POST", "/selections", {"enrollment_id": str(enrollment_id)})
+    http.goto_response(page, response)
+
+    selection_id = db.scalar(
+        "select id from selections where student_id=%s and school_class_id=%s",
+        (manifest["students"]["160004"], class_id),
+    )
+
+    student_page = page_as("aluno_concluido")
+    student_page.goto(BASE_URL)
+    response = http.submit(student_page, "POST", f"/selections/{selection_id}/decline")
+    http.goto_response(student_page, response)
+
+    assert db.scalar("select sitatl from selections where id=%s", (selection_id,)) == "Recusado"
 
 
 @pytest.mark.p1
@@ -304,11 +344,15 @@ def test_cen_selection_015_select_unenrolled_cria_tudo(page_as, manifest, temp):
         "select sitatl from selections where student_id=%s and school_class_id=%s",
         (manifest["students"]["160001"], class_id),
     )
-    assert selection["sitatl"] == "Ativo"
+    assert selection["sitatl"] == "Aguardando Confirmação"
     assert db.scalar(
         "select count(*) from frequencies where student_id=%s and school_class_id=%s",
         (manifest["students"]["160001"], class_id),
-    ) >= 4
+    ) == 0
+    assert db.scalar(
+        "select selecionado_sem_inscricao from selections where student_id=%s and school_class_id=%s",
+        (manifest["students"]["160001"], class_id),
+    ) == 1
 
 
 @pytest.mark.p1

@@ -494,6 +494,7 @@ class E2eSeed extends Command
             'NotifyInstructorAboutAttendanceRecord' => 'Notificar docente sobre frequência',
             'NotifyInstructorAboutSelectAssistant' => 'Notificar docente sobre monitores selecionados',
             'NotifySelectStudent' => 'Notificar aluno selecionado',
+            'NotifyStudentAboutSelectionConfirmation' => 'Convocar aluno para confirmar vaga',
             'NotifyStudentAboutSelfEvaluation' => 'Autoavaliação do monitor',
             'NotifyInstructorAboutEvaluation' => 'Avaliação do docente',
             'NotifyCertificateRequest' => 'Solicitação de certificado',

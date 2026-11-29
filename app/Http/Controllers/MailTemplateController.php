@@ -14,6 +14,7 @@ use App\Mail\NotifyInstructorAboutAttendanceRecord;
 use App\Mail\NotifyInstructorAboutSelectAssistant;
 use App\Mail\NotifySelectStudent;
 use App\Mail\NotifyStudentAboutSelfEvaluation;
+use App\Mail\NotifyStudentAboutSelectionConfirmation;
 use App\Mail\NotifyInstructorAboutEvaluation;
 use \Illuminate\Support\Facades\URL;
 use Session;
@@ -242,6 +243,16 @@ class MailTemplateController extends Controller
             }
 
             Mail::to($validated["email"])->send(new NotifySelectStudent($selection->student, $selection->schoolclass, $mailtemplate));
+        }elseif($mailtemplate->mail_class == "NotifyStudentAboutSelectionConfirmation"){
+            $selection = Selection::latest()->first();
+
+            if(!$selection){
+                Session::flash('alert-warning', 'Não foi encontrado nenhum monitor para ser usado de exemplo.');
+                return back();
+            }
+
+            Mail::to($validated["email"])->send(new NotifyStudentAboutSelectionConfirmation($selection,
+            URL::signedRoute('selections.confirm', ['selection'=>$selection->id]), $mailtemplate));
         }elseif($mailtemplate->mail_class == "NotifyStudentAboutSelfEvaluation"){
             $selection = Selection::latest()->first();
 

@@ -11,6 +11,7 @@ use App\Models\InstructorEvaluation;
 use App\Models\SchoolTerm;
 use App\Services\SchoolTermLocator;
 use App\Models\Selection;
+use App\Enums\SelectionStatus;
 use Auth;
 use Gate;
 use Session;
@@ -64,7 +65,7 @@ class InstructorEvaluationController extends Controller
 
         $selections = Selection::whereHas("requisition.instructor", function($query){
                             $query->where("codpes",Auth::user()->codpes);
-                        })->where("sitatl","!=","Desligado")->get()
+                        })->whereIn("sitatl",[SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->get()
                         ->sortBy(["schoolclass.schoolterm.year", "schoolclass.schoolterm.period"])->reverse();
 
         return view("instructorevaluations.instructorIndex",compact("selections"));

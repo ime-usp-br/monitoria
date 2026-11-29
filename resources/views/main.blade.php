@@ -11,7 +11,32 @@
 
             <p>O Programa de Monitoria do IME-USP tem o objetivo de incentivar alunos com destacado desempenho acadêmico a obterem 
                     vivência em ensino-aprendizagem através da assistência supervisionada a alunos e docentes nas disciplinas da graduação, 
-                    fornecendo às turmas um canal acessível para atendimento de dúvidas.</p>
+                    fornecendo às turmas um canal acessível para atendimento de dúvidas.            </p>
+
+            @auth
+                @php
+                    $estudanteAutenticado = \App\Models\Student::where('codpes', Auth::user()->codpes)->first();
+                    $vagasPendentes = $estudanteAutenticado
+                        ? \App\Models\Selection::where('student_id', $estudanteAutenticado->id)
+                            ->where('sitatl', \App\Enums\SelectionStatus::AguardandoConfirmacao->value)
+                            ->get()
+                        : collect();
+                @endphp
+                @if($vagasPendentes->isNotEmpty())
+                    <div class="alert alert-info">
+                        <h5>Vagas aguardando sua confirmação</h5>
+                        <ul class="mb-0">
+                            @foreach($vagasPendentes as $vaga)
+                                <li>
+                                    {{ $vaga->schoolclass->coddis }} - {{ $vaga->schoolclass->nomdis }}
+                                    (turma {{ $vaga->schoolclass->codtur }})
+                                    — <a href="{{ route('selections.confirm', $vaga) }}">confirmar ou recusar</a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+            @endauth
 
             @php $schoolterm = app(\App\Services\SchoolTermLocator::class)->forStage('selecao'); @endphp
             @if($schoolterm)

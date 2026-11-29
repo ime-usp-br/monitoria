@@ -177,6 +177,8 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 ### 4.8 `requisitions`
 `id` PK; `instructor_id` FK→instructors (`restrict`); `school_class_id` FK→school_classes (`restrict`); `requested_number` (int); `priority` (string); `comments` (texto, adicionado depois). **Única: `(instructor_id, school_class_id)`.**
 
+> **Turmas multi-docente (`P0-C11`, `DEC-04`):** `SchoolClass::requisition` é um `hasOne` e **não** representa turmas com 2+ solicitações. Ao criar/preterir/desligar/reeleger, a `requisition_id` é resolvida explicitamente por `RequisitionResolver`: respeita `requisition_id` informado (validando que pertence à turma), prefere a solicitação do próprio docente ator e, caso contrário, a de maior `priority` (desempate pelo `id` mais recente).
+
 ### 4.9 `activities`
 `id` PK; `description` (única). Atividades padrão semeadas: `Atendimento a alunos`, `Correção de listas de exercícios`, `Fiscalização de provas`.
 
@@ -193,17 +195,13 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `student_id` FK→students (cascade); `requisition_id` FK→requisitions (cascade). **Única: `(student_id, requisition_id)`.**
 
 ### 4.14 `selections`
-`id` PK; `student_id` FK→students (`restrict`); `school_class_id` FK→school_classes (`restrict`); `enrollment_id` FK→enrollments (`restrict`); `requisition_id` FK→requisitions (`restrict`); `selecionado_sem_inscricao` (bool default 0); `codpescad` (int — codpes de quem cadastrou); `dtafimvin` (string nullable); `sitatl` (string nullable); `motdes` (string(512) nullable — motivo do desligamento).
+`id` PK; `student_id` FK→students (`restrict`); `school_class_id` FK→school_classes (`restrict`); `school_term_id` FK→school_terms (`restrict`, denormalizado da turma); `enrollment_id` FK→enrollments (`restrict`); `requisition_id` FK→requisitions (`restrict`); `selecionado_sem_inscricao` (bool default 0); `codpescad` (int — codpes de quem cadastrou); `dtafimvin` (string nullable); `sitatl` (string nullable); `motdes` (string(512) nullable — motivo do desligamento); `confirm_sent_at`, `confirmed_at` e `declined_at` (timestamps nullable); `vigente` (coluna gerada: `1` para `Aguardando Confirmação`/`Selecionado`/`Ativo`, `NULL` nos demais estados).
 
-Estados oficiais (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído` e `Desligado`. `Selection::status_enum` e `SelectionStatus::fromLegacy()` aceitam `Selecionado`→`Aguardando Confirmação` e `Concluido`→`Concluído`; a migration `normalize_legacy_statuses` já converteu `Concluido` para `Concluído`. `SelectionStatusMachine` define as transições e as regras de Preterir/Desligar/Reeleger.
+**Unicidade (`P0-C11`, `DEC-04`):** índices únicos `(student_id, school_term_id, vigente)` e `(student_id, school_class_id, vigente)`. MariaDB 10.5 não tem índice único parcial; como vários `NULL` são permitidos, a coluna gerada `vigente` garante **no máximo 1 monitoria vigente por aluno/semestre** e **1 por aluno/turma**. `Selection::booted()` preenche `school_term_id` a partir da turma quando ausente.
 
-> **[Alvo Fase 2 — DEC-03 / DEC-04]:** serão adicionadas as colunas
-> `confirm_sent_at`, `confirmed_at` e `declined_at`. A unicidade estrita
-> (máx. 1 monitoria vigente por aluno/semestre e por turma, considerando
-> `Aguardando Confirmação` e `Ativo`) é garantida no banco. Toda seleção vincula
-> explicitamente a **solicitação docente** correta em turmas multi-docente.
-> `selecionado_sem_inscricao = true` passa a registrar **autor e motivo**. Fica
-> proibido `DELETE CASCADE` em registros com histórico (`DEC-05`).
+Estados oficiais (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído` e `Desligado`. `Selection::status_enum` e `SelectionStatus::fromLegacy()` aceitam `Selecionado`→`Aguardando Confirmação` e `Concluido`→`Concluído`; a migration `normalize_legacy_statuses` já converteu `Concluido` para `Concluído`. `SelectionStatusMachine` define as transições e as regras de Preterir/Desligar/Reeleger. `Selection::isOverdueConfirmation()` usa `confirm_sent_at + 3 dias` como prazo **informativo**.
+
+> **Implementado no `P0-C11` (`DEC-03`/`DEC-04`):** colunas de confirmação, `school_term_id`, coluna gerada `vigente` e índices únicos; eleição nasce `Aguardando Confirmação` sem frequências; confirmação/recusa atômicas e auditadas; `school_class_id`/`school_term_id` explícitos. O registro formal de **autor e motivo** de `selecionado_sem_inscricao` e o bloqueio de re-seleção destrutiva são fechados no `P0-C12`.
 
 ### 4.15 `frequencies`
 `id` PK; `school_class_id` FK→school_classes (`restrict`); `student_id` FK→students (`restrict`); `month` (int); `registered` (bool default false). **Única: `(student_id, school_class_id, month)`.**
@@ -296,15 +294,20 @@ A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em long
 | POST | `/schoolrecords/download` | SchoolRecordController@download | schoolrecords.download |
 | RES | `/schoolRecords` | SchoolRecordController | schoolRecords |
 | POST | `/selections/selectunenrolled` | SelectionController@selectUnenrolled | selections.selectunenrolled |
+| GET | `/selections/{selection}/confirm` | SelectionController@confirmShow | selections.confirm |
+| POST | `/selections/{selection}/confirm` | SelectionController@confirmStore | selections.confirmStore |
+| POST | `/selections/{selection}/decline` | SelectionController@decline | selections.decline |
 | GET | `/selections/{schoolclass}/enrollments` | SelectionController@enrollments | selections.enrollments |
 | RES | `/selections` | SelectionController | selections |
 | GET | `/monitor/getimportschoolclassesjob` | MonitorController@getImportSchoolClassesJob | — |
 | GET | `/emails` | EmailController@index | emails.index |
 | GET | `/emails/selections` | EmailController@indexSelections | emails.indexSelections |
+| GET | `/emails/selectionConfirmations` | EmailController@indexSelectionConfirmations | emails.indexSelectionConfirmations |
 | GET | `/emails/attendanceRecords` | EmailController@indexAttendanceRecords | emails.indexAttendanceRecords |
 | GET | `/emails/selfEvaluations` | EmailController@indexSelfEvaluations | emails.indexSelfEvaluations |
 | GET | `/emails/instructorEvaluations` | EmailController@indexInstructorEvaluations | emails.indexInstructorEvaluations |
 | POST | `/emails/triggerSelections` | EmailController@triggerSelections | emails.triggerSelections |
+| POST | `/emails/triggerSelectionConfirmations` | EmailController@triggerSelectionConfirmations | emails.triggerSelectionConfirmations |
 | POST | `/emails/triggerAttendanceRecords` | EmailController@triggerAttendanceRecords | emails.triggerAttendanceRecords |
 | POST | `/emails/triggerSelfEvaluations` | EmailController@triggerSelfEvaluations | emails.triggerSelfEvaluations |
 | POST | `/emails/triggerInstructorEvaluations` | EmailController@triggerInstructorEvaluations | emails.triggerInstructorEvaluations |
@@ -470,7 +473,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | Método | Guarda | Comportamento normativo (`DEC-03`/`DEC-04`; alvo Fase 2) |
 |--------|--------|---------------|
 | `index` | `Selecionar monitor` | Exige período vigente. `Secretaria/Admin/Presidente`: todas as solicitações de turmas do período vigente, ordenadas por departamento. `Membro Comissão`: solicitações apenas do próprio departamento. O `Vice-Presidente` tem visão global de inscritos/históricos pelas telas de inscrição/histórico (`DEC-16`), mas **não** acessa a tela de seleção por não possuir `Selecionar monitor`; só o Presidente seleciona em todos os departamentos (`DEC-11`). |
-| `store` | `Selecionar monitor` | Dado `enrollment_id`: valida período da etapa, unicidade (outra turma) e escopo de departamento **antes** de abrir `DB::transaction`; só então repopula `Course` do Replicado e cria/atualiza a seleção. No estado atual (`P0-C09`) a seleção ainda nasce `Ativo` e cria frequências; o ciclo `Aguardando Confirmação` e a remoção da limpeza destrutiva entram no `P0-C11`/`P0-C12` (`DEC-03`). Guarda de papel por departamento via `DepartmentScope` (`Membro` apenas no próprio). |
+| `store` | `Selecionar monitor` | Dado `enrollment_id`: valida período da etapa, unicidade (outra turma) e escopo de departamento **antes** de abrir `DB::transaction`; resolve explicitamente a `requisition_id` (`RequisitionResolver`) e repopula `Course` do Replicado. A seleção nasce **`Aguardando Confirmação`**, com `school_term_id` e **sem frequências** (`DEC-03`). A limpeza destrutiva da seleção anterior é removida no `P0-C12`. Guarda de papel por departamento via `DepartmentScope` (`Membro` apenas no próprio). |
 | `destroy` | `Preterir monitor` | Autoriza (papel + `department_id`) antes de qualquer leitura destrutiva, aplica `DeletionGuard` e remove em `DB::transaction` com `selection.preterided`. A regra definitiva `Preterir só Aguardando Confirmação` é fechada no `P0-C12`. |
 | `enrollments` | `Selecionar monitor` | Lista inscrições de uma turma: já selecionados por último, alunos com seleção no período primeiro, recomendados primeiro. |
 | `selectUnenrolled` | implícita via papéis | Autoriza o departamento **antes** de qualquer escrita (inclusive `Student::updateOrCreate`), valida que não está inscrito na turma e não tem monitoria vigente em outra turma; `EnrollmentEligibility` exige histórico escolar, salvo dispensa excepcional da Secretaria (`dispensar histórico escolar`) com justificativa, registrada em `audit_logs` (`enrollment.history_waived`). Em `DB::transaction` cria `Enrollment` padrão, a seleção e as frequências. A formalização de `selecionado_sem_inscricao`/autor/motivo entra no `P0-C12` (`DEC-04`). |
@@ -505,11 +508,18 @@ Regras normativas:
 > escolar, e a dispensa de histórico é restrita à Secretaria, com justificativa
 > e auditoria.
 >
-> **[Alvo Fase 2 — DEC-03 / DEC-04 / DEC-05]:** `store` e
-> `selectUnenrolled` passam a criar `Selecionado` **sem frequências**; a
-> confirmação/recusa cria/invalida frequências; a limpeza destrutiva de seleção
-> anterior é removida; a unicidade e a exceção "não inscrito" passam a ser
-> registradas e auditadas.
+> **Implementado no `P0-C11` (`DEC-03`/`DEC-04`):** `store` e `selectUnenrolled`
+> criam `Aguardando Confirmação` **sem frequências**; confirmação (`POST
+> /selections/{selection}/confirm`) cria as frequências e recusa (`POST
+> /selections/{selection}/decline`) libera aluno/vaga — ambos transacionais,
+> auditados e restritos ao aluno dono (ou Secretaria/Admin); convocação em lote
+> grava `confirm_sent_at` e enfileira e-mail; pendentes não aparecem em
+> atestado/avaliação.
+>
+> **[Alvo Fase 2 — DEC-03 / DEC-04 / DEC-05]:** remover a limpeza destrutiva
+> de seleção anterior, separar **Preterir** (`Aguardando Confirmação`) de
+> **Desligar** (`Ativo`), registrar autor/motivo de "não inscrito" e formalizar
+> a reeleição como novo registro.
 
 ### 6.9 Frequência — `FrequencyController`
 
@@ -830,7 +840,7 @@ Todas montam corpo/assunto renderizando o **template armazenado na linha do banc
 | `NotifyInstructorAboutAttendanceRecord` | **todos os docentes atuais da turma** | `schoolclass`, `instructor`, `student`, `month`, `year`, `period`, `link` (assinado) — **retorna null (cancela o envio) se a seleção não for Ativo** (registra log) |
 | `NotifyStudentAboutSelfEvaluation` | aluno selecionado | `student`, `instructor`, `schoolclass`, `selection`, `link` (assinado) |
 | `NotifyInstructorAboutEvaluation` | **todos os docentes atuais da turma** | `student`, `instructor`, `schoolclass`, `selection`, `link` (assinado) |
-| `NotifyStudentAboutSelectionConfirmation` *(alvo Fase 2 — `DEC-03`)* | aluno `Selecionado` | `student`, `schoolclass`, `selection`, `link` (assinado para `/selections/{selection}/confirm`) |
+| `NotifyStudentAboutSelectionConfirmation` | aluno `Aguardando Confirmação` | `student`, `schoolclass`, `selection`, `link` (link autenticado para `/selections/{selection}/confirm`) |
 
 **Regras normativas (`DEC-13`):**
 
@@ -1045,11 +1055,12 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 
 ### 16.5 Seleção
 - [x] `SelectionStatus` cobre os 5 estados e `SelectionStatusMachine` define as transições permitidas/proibidas.
-- [ ] Eleição cria **Aguardando Confirmação** (`Selecionado`) **sem frequências**.
-- [ ] Confirmação do aluno dono autenticado → `Ativo` + frequências criadas.
-- [ ] Recusa → `Recusado`, libera vaga e aluno para outra disciplina.
+- [x] Eleição cria **Aguardando Confirmação** (`Selecionado`) **sem frequências**.
+- [x] Confirmação do aluno dono autenticado → `Ativo` + frequências criadas.
+- [x] Recusa → `Recusado`, libera vaga e aluno para outra disciplina.
+- [x] Unicidade estrita: máx. 1 monitoria vigente por aluno/semestre e por turma (coluna gerada `vigente` + `UNIQUE`).
+- [x] Turma multi-docente vincula a solicitação correta (`RequisitionResolver`).
 - [ ] Proibida re-seleção destrutiva por cima de monitoria ativa; reelegibilidade de desligado gera **novo registro**.
-- [ ] Unicidade estrita: máx. 1 monitoria vigente por aluno/semestre e por turma.
 - [ ] Bloqueio quando aluno já tem monitoria vigente em outra turma.
 - [ ] Membro Comissão só seleciona no próprio departamento; Presidente seleciona em todos.
 - [ ] `requested_number`/`priority` informativos, com alerta visual ao exceder.

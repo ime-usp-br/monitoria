@@ -22,6 +22,7 @@ class Selection extends Model
     protected $fillable = [
         'student_id',
         'school_class_id',
+        'school_term_id',
         'enrollment_id',
         'requisition_id',
         'selecionado_sem_inscricao',
@@ -29,15 +30,55 @@ class Selection extends Model
         'dtafimvin',# Data Fim Vinculo
         'sitatl',# Situação Atual - Aguardando Confirmação, Recusado, Ativo, Concluído e Desligado
         'motdes',# Motivo do Desligamento
+        'confirm_sent_at',
+        'confirmed_at',
+        'declined_at',
     ];
 
     protected $casts = [
         'dtafimvin' => 'date:d/m/Y',
+        'selecionado_sem_inscricao' => 'boolean',
+        'confirm_sent_at' => 'datetime',
+        'confirmed_at' => 'datetime',
+        'declined_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Selection $selection) {
+            if (! $selection->school_term_id && $selection->school_class_id) {
+                $selection->school_term_id = SchoolClass::whereKey($selection->school_class_id)
+                    ->value('school_term_id');
+            }
+        });
+    }
 
     public function getStatusEnumAttribute(): ?SelectionStatus
     {
         return SelectionStatus::fromLegacy($this->attributes['sitatl'] ?? null);
+    }
+
+    public function getVigenteAttribute(): ?int
+    {
+        if (array_key_exists('vigente', $this->attributes) && $this->attributes['vigente'] !== null) {
+            return (int) $this->attributes['vigente'];
+        }
+
+        return $this->status_enum?->isVigente() ? 1 : null;
+    }
+
+    public function isVigente(): bool
+    {
+        return $this->vigente === 1;
+    }
+
+    public function isOverdueConfirmation(): bool
+    {
+        if (! $this->confirm_sent_at || $this->status_enum !== SelectionStatus::AguardandoConfirmacao) {
+            return false;
+        }
+
+        return $this->confirm_sent_at->copy()->addDays(3)->isPast();
     }
 
     public function setDtafimvinAttribute($value)

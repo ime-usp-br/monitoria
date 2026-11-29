@@ -87,21 +87,22 @@ class SelectionScenarioTest extends ScenarioTestCase
             ->post('/selections', ['enrollment_id' => $enrollment->id])
             ->assertRedirect();
 
-        // previous selection and dependent records removed; new selection gets fresh frequencies
+        // Estado intermediário do P0-C11: eleição nasce Aguardando Confirmação,
+        // sem frequências. O P0-C12 passa a bloquear a re-seleção destrutiva.
         $this->assertDatabaseMissing('selections', ['id' => $previous->id]);
         $this->assertSame(0, SelfEvaluation::where('selection_id', $previous->id)->count());
         $this->assertSame(0, InstructorEvaluation::where('selection_id', $previous->id)->count());
-        $this->assertSame([3, 4, 5, 6], Frequency::where('student_id', $previous->student_id)
-            ->where('school_class_id', $previous->school_class_id)
-            ->pluck('month')->sort()->values()->all());
 
-        // new selection created
+        // new selection created as pending, with no frequencies
         $this->assertDatabaseHas('selections', [
             'student_id' => $enrollment->student_id,
             'school_class_id' => $enrollment->school_class_id,
-            'sitatl' => 'Ativo',
+            'sitatl' => 'Aguardando Confirmação',
             'codpescad' => $env['secretaria']->codpes,
         ]);
+        $this->assertSame(0, Frequency::where('student_id', $previous->student_id)
+            ->where('school_class_id', $previous->school_class_id)
+            ->count());
     }
 
     public function test_cen_selection_005_store_preenche_student_school_class_requisition_corretamente()
@@ -116,8 +117,9 @@ class SelectionScenarioTest extends ScenarioTestCase
         $selection = Selection::first();
         $this->assertSame($enrollment->student_id, $selection->student_id);
         $this->assertSame($enrollment->school_class_id, $selection->school_class_id);
+        $this->assertSame($env['term']->id, (int) $selection->school_term_id);
         $this->assertSame($enrollment->schoolclass->requisition->id, $selection->requisition_id);
-        $this->assertSame('Ativo', $selection->sitatl);
+        $this->assertSame('Aguardando Confirmação', $selection->sitatl);
     }
 
     public function test_cen_selection_006_store_repopula_o_curso_do_aluno_no_periodo()
@@ -173,10 +175,10 @@ class SelectionScenarioTest extends ScenarioTestCase
         $this->actingAs($env['membro_mat'])->from('/selections')
             ->post('/selections', ['enrollment_id' => $enrollmentMat->id])
             ->assertRedirect();
-        $this->assertDatabaseHas('selections', ['enrollment_id' => $enrollmentMat->id, 'sitatl' => 'Ativo']);
+        $this->assertDatabaseHas('selections', ['enrollment_id' => $enrollmentMat->id, 'sitatl' => 'Aguardando Confirmação']);
     }
 
-    public function test_cen_selection_009_store_cria_frequencias_para_meses_ativos_do_periodo()
+    public function test_cen_selection_009_store_cria_suspensao_e_confirmacao_cria_frequencias_do_periodo()
     {
         $env = $this->seedEnvironment();
         $enrollment = $env['enrollment'];
@@ -186,10 +188,19 @@ class SelectionScenarioTest extends ScenarioTestCase
             ->assertRedirect();
 
         $selection = Selection::first();
+        $this->assertSame(0, Frequency::where('student_id', $selection->student_id)
+            ->where('school_class_id', $selection->school_class_id)
+            ->count());
+
+        $this->actingAs($env['secretaria'])
+            ->post('/selections/'.$selection->id.'/confirm')
+            ->assertRedirect();
+
         $months = Frequency::where('student_id', $selection->student_id)
             ->where('school_class_id', $selection->school_class_id)
             ->pluck('month')->sort()->values()->all();
         $this->assertSame([3, 4, 5, 6], $months);
+        $this->assertSame('Ativo', $selection->fresh()->sitatl);
 
         // 2° Semestre -> months 8-11
         SchoolTerm::where('id', $env['term']->id)->update(['status' => SchoolTermStatus::Encerrado->value]);
@@ -203,7 +214,7 @@ class SelectionScenarioTest extends ScenarioTestCase
             'codtur' => '2026201',
             'instructors' => [$env['instructor']->id],
         ]);
-        $req2 = $this->createRequisition(['instructor_id' => $env['instructor']->id, 'school_class_id' => $class2->id]);
+        $this->createRequisition(['instructor_id' => $env['instructor']->id, 'school_class_id' => $class2->id]);
         $student2 = $this->createStudent(['nompes' => 'Outro Aluno']);
         $this->createSchoolRecord($student2, $term2);
         $enrollment2 = $this->createEnrollment(['student_id' => $student2->id, 'school_class_id' => $class2->id]);
@@ -213,6 +224,14 @@ class SelectionScenarioTest extends ScenarioTestCase
             ->assertRedirect();
 
         $selection2 = Selection::where('enrollment_id', $enrollment2->id)->first();
+        $this->assertSame(0, Frequency::where('student_id', $selection2->student_id)
+            ->where('school_class_id', $selection2->school_class_id)
+            ->count());
+
+        $this->actingAs($env['secretaria'])
+            ->post('/selections/'.$selection2->id.'/confirm')
+            ->assertRedirect();
+
         $months2 = Frequency::where('student_id', $selection2->student_id)
             ->where('school_class_id', $selection2->school_class_id)
             ->pluck('month')->sort()->values()->all();
@@ -359,12 +378,11 @@ class SelectionScenarioTest extends ScenarioTestCase
 
         $selection = Selection::where('student_id', $student->id)->where('school_class_id', $env['class']->id)->first();
         $this->assertNotNull($selection);
-        $this->assertSame('Ativo', $selection->sitatl);
+        $this->assertSame('Aguardando Confirmação', $selection->sitatl);
         $this->assertSame($env['secretaria']->codpes, $selection->codpescad);
+        $this->assertSame(1, (int) $selection->selecionado_sem_inscricao);
 
-        $months = Frequency::where('student_id', $student->id)->where('school_class_id', $env['class']->id)
-            ->pluck('month')->sort()->values()->all();
-        $this->assertSame([3, 4, 5, 6], $months);
+        $this->assertSame(0, Frequency::where('student_id', $student->id)->where('school_class_id', $env['class']->id)->count());
     }
 
     public function test_cen_selection_016_select_unenrolled_bloqueia_aluno_ja_inscrito_na_turma()

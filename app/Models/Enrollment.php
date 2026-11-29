@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\SchoolTermLocator;
+use App\Enums\SelectionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Student;
@@ -61,6 +62,6 @@ class Enrollment extends Model
         return $this->student->selections()->whereHas('schoolclass', function ($query) use ($schoolclass_id, $term){
             return $query->where('id', '!=', $schoolclass_id)
                          ->whereBelongsTo($term);
-        })->first() ? 1 : 0;
+        })->whereIn('sitatl', SelectionStatus::activeValues())->first() ? 1 : 0;
     }
 }

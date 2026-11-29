@@ -28,6 +28,7 @@ class SelectUnenrolledSelectionRequest extends FormRequest
             'codpes' => 'required|numeric',
             'dispensar_historico' => 'sometimes|bool',
             'motivo_dispensa' => 'nullable|max:512',
+            'requisition_id' => 'nullable|numeric|exists:App\Models\Requisition,id',
         ];
     }
 }

@@ -778,7 +778,7 @@ As jornadas abaixo estão implementadas e a suíte completa executa em cerca de 
 3. Cadastro de turma, instrutores e horários; importação do Replicado.
 4. Solicitação de monitor pelo docente, com atividades, recomendações e bolsas.
 5. Inscrição do aluno, envio de histórico e limite de inscrições (limite por disciplina `coddis`, histórico obrigatório no `store`; dispensa excepcional da Secretaria é apenas PHPUnit, pois exige justificativa auditada).
-6. Seleção de monitor pela comissão, incluindo bloqueios e escopo por departamento.
+6. Seleção de monitor pela comissão, incluindo bloqueios e escopo por departamento; a eleição nasce `Aguardando Confirmação` sem frequências e o aluno dono confirma (`/selections/{id}/confirm`, cria frequências) ou recusa (`/selections/{id}/decline`).
 7. Registro de frequência e regra do dia 20.
 8. Revogação/desligamento e alternância de voluntário.
 9. Autoavaliação e avaliação do docente por links assinados.
@@ -818,6 +818,7 @@ Regras:
 - **Exclusões (`P0-C06`):** `CEN-SCHOOLTERM-016`, `CEN-SCHOOLCLASS-007`, `CEN-REQUISITION-017`, `CEN-STUDENT-004`, `CEN-INSTRUCTOR-006` e `CEN-SELECTION-012` passam a apontar para os testes PHPUnit de `DeletionGuard`/`SelectionStatusMachine`; a confirmação por botão do modal `partials.deleteConfirm` é verificada em `DeletionGuardScenarioTest`, sem digitação de `EXCLUIR`.
 - **Períodos (`P0-C07`):** `CEN-SCHOOLTERM-004` e `CEN-SCHOOLTERM-011` apontam para os testes PHPUnit reescritos de duplicidade/transição; os cenários E2E de criação/edição usam apenas `Em Preparação`, `Em Andamento` e `Encerrado`, com o aviso de slot único.
 - **Janelas/escopo (`P0-C08`):** `CEN-SCHOOLCLASS-013` aponta para o teste PHPUnit de `SchoolTermLocator`; `CEN-SCHOOLTERM-020/021/022` validam 23:59:59 em `America/Sao_Paulo` e `SchoolClassTermScopeTest` cobre a mesma `codtur/coddis` em dois semestres.
+- **Ciclo de confirmação (`P0-C11`):** `CEN-SELECTION-009` passa a `test_cen_selection_009_confirmacao_cria_frequencias` (eleição sem frequências + confirmação do aluno dono); `CEN-SELECTION-015` verifica `Aguardando Confirmação`/`selecionado_sem_inscricao=1`; o teste complementar `test_selection_recusa_libera_aluno` cobre a recusa.
 
 ### 11.5 Cenários que não fazem sentido no navegador
 

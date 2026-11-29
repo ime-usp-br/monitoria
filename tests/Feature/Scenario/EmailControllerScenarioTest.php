@@ -118,7 +118,8 @@ class EmailControllerScenarioTest extends ScenarioTestCase
 
         $comClass = $this->createSchoolClass(['school_term_id' => $env['term']->id, 'coddis' => 'MAC0303', 'instructors' => [$env['instructor']->id]]);
         $this->createRequisition(['instructor_id' => $env['instructor']->id, 'school_class_id' => $comClass->id]);
-        $comEnrollment = $this->createEnrollment(['student_id' => $env['student']->id, 'school_class_id' => $comClass->id]);
+        $comStudent = $this->createStudent(['nompes' => 'Aluno Com Autoavaliacao']);
+        $comEnrollment = $this->createEnrollment(['student_id' => $comStudent->id, 'school_class_id' => $comClass->id]);
         $comSe = $this->createSelection(['enrollment_id' => $comEnrollment->id]);
         SelfEvaluation::create(['selection_id' => $comSe->id, 'student_amount' => 1, 'homework_amount' => 1, 'workload' => 1]);
 
@@ -137,7 +138,8 @@ class EmailControllerScenarioTest extends ScenarioTestCase
 
         $comClass = $this->createSchoolClass(['school_term_id' => $env['term']->id, 'coddis' => 'MAC0404', 'instructors' => [$env['instructor']->id]]);
         $this->createRequisition(['instructor_id' => $env['instructor']->id, 'school_class_id' => $comClass->id]);
-        $comEnrollment = $this->createEnrollment(['student_id' => $env['student']->id, 'school_class_id' => $comClass->id]);
+        $comStudent = $this->createStudent(['nompes' => 'Aluno Com Avaliacao']);
+        $comEnrollment = $this->createEnrollment(['student_id' => $comStudent->id, 'school_class_id' => $comClass->id]);
         $comIe = $this->createSelection(['enrollment_id' => $comEnrollment->id]);
         InstructorEvaluation::create(['selection_id' => $comIe->id, 'ease_of_contact' => 1, 'efficiency' => 1, 'reliability' => 1, 'overall' => 1]);
 

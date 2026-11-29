@@ -50,10 +50,11 @@ class CertificateController extends Controller
         if(Auth::user()->hasRole(["Secretaria", "Administrador"])){
             $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
                 $query->whereBelongsTo($schoolterm);
-            })->where("sitatl", "!=", "Desligado")->get()->sortBy("student.nompes");
+            })->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->get()->sortBy("student.nompes");
         }elseif(Auth::user()->hasRole("Aluno") or $hasSelection){
             $selections = Selection::whereBelongsTo(Student::where("codpes", Auth::user()->codpes)->first())
-                ->where("sitatl", "!=", "Desligado")->get()->sortBy(["schoolclass.schoolterm.year", "schoolclass.schoolterm.period"])->reverse();
+                ->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])
+                ->get()->sortBy(["schoolclass.schoolterm.year", "schoolclass.schoolterm.period"])->reverse();
         }
         
 
