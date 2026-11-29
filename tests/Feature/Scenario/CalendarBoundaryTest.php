@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Enums\SchoolTermStatus;
+use App\Enums\SelectionStatus;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermClosureService;
 use App\Support\CalendarWindow;
 use Carbon\Carbon;
 
@@ -125,5 +128,57 @@ class CalendarBoundaryTest extends ScenarioTestCase
 
         $this->assertTrue(CalendarWindow::isOpen('01/07/2026', '31/07/2026', $before));
         $this->assertFalse(CalendarWindow::isOpen('01/07/2026', '31/07/2026', $after));
+    }
+
+    /**
+     * CTN-001 — às 23:59:00 do último dia o período continua aberto e as
+     * seleções `Ativo` permanecem `Ativo`.
+     */
+    public function test_ctn_001_periodo_permanece_aberto_as_235900_do_ultimo_dia(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-20 12:00:00', 'America/Sao_Paulo'));
+
+        $env = $this->seedEnvironment();
+        $env['term']->finished_at = '20/12/2026';
+        $env['term']->save();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-20 23:59:00', 'America/Sao_Paulo'));
+
+        $closed = app(SchoolTermClosureService::class)->closeFinishedTerms();
+
+        $this->assertNotContains($env['term']->id, $closed);
+        $this->assertSame(SchoolTermStatus::EmAndamento->value, $env['term']->fresh()->status);
+        $this->assertSame(SelectionStatus::Ativo->value, $selection->fresh()->sitatl);
+
+        Carbon::setTestNow();
+    }
+
+    /**
+     * CTN-002 — às 00:00:00 do dia seguinte o período fica `Encerrado` e
+     * todas as seleções `Ativo` viram `Concluído` na mesma execução.
+     */
+    public function test_ctn_002_periodo_encerra_apos_235959_concluindo_selecoes(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-20 12:00:00', 'America/Sao_Paulo'));
+
+        $env = $this->seedEnvironment();
+        $env['term']->finished_at = '20/12/2026';
+        $env['term']->save();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-21 00:00:00', 'America/Sao_Paulo'));
+
+        $closed = app(SchoolTermClosureService::class)->closeFinishedTerms();
+
+        $this->assertContains($env['term']->id, $closed);
+        $this->assertSame(SchoolTermStatus::Encerrado->value, $env['term']->fresh()->status);
+        $this->assertSame(SelectionStatus::Concluido->value, $selection->fresh()->sitatl);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => \App\Services\AuditLogger::SELECTION_CONCLUDED,
+            'entity_id' => $selection->id,
+        ]);
+
+        Carbon::setTestNow();
     }
 }

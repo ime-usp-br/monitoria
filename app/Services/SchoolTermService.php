@@ -55,12 +55,37 @@ class SchoolTermService
 
         $attributes['status'] = $target->value;
 
-        return DB::transaction(function () use ($schoolTerm, $attributes) {
-            $before = $schoolTerm->getAttributes();
-            $schoolTerm->update($attributes);
-            app(AuditLogger::class)->schoolTermUpdated($schoolTerm, $before);
+        return DB::transaction(function () use ($schoolTerm, $attributes, $target, $justification) {
+            $locked = SchoolTerm::whereKey($schoolTerm->getKey())->lockForUpdate()->firstOrFail();
 
-            return $schoolTerm;
+            // FIS-001: o estado recebido do controlador pode estar obsoleto
+            // (TOCTOU entre a carga e a transação). Recalcula o estado corrente
+            // a partir da linha bloqueada e revalida as invariantes sob o lock,
+            // de modo que as cascatas sejam decididas pelo estado real.
+            $lockedCurrent = $locked->status_enum ?? $this->statusFrom(['status' => $locked->status]);
+
+            $this->assertTransitionAllowed($lockedCurrent, $target, $justification);
+            $this->assertSingleState($target, $locked->getKey());
+
+            $closure = app(SchoolTermClosureService::class);
+
+            // Reabertura: reconcilia seleções `Ativo` incompatíveis com o
+            // estado `Encerrado` antes de gravar o novo estado (INV-002).
+            if ($lockedCurrent === SchoolTermStatus::Encerrado && $target !== SchoolTermStatus::Encerrado) {
+                $closure->reconcileForReopen($locked);
+            }
+
+            $before = $locked->getAttributes();
+            $locked->update($attributes);
+            app(AuditLogger::class)->schoolTermUpdated($locked, $before);
+
+            // Encerramento manual pela tela executa a mesma cascata
+            // transacional do scheduler (RGN-002 / CTN-003).
+            if ($target === SchoolTermStatus::Encerrado && $lockedCurrent !== SchoolTermStatus::Encerrado) {
+                $closure->concludeActiveSelections($locked);
+            }
+
+            return $locked;
         });
     }
 

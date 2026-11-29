@@ -154,7 +154,9 @@ class KernelScenarioTest extends ScenarioTestCase
 
     private function finishTermToday(SchoolTerm $term): void
     {
-        $term->finished_at = now()->format('d/m/Y');
+        // O último dia é inclusivo (RGN-001): só fecha depois de 23:59:59.
+        // Por isso o período já vencido é posicionado no dia anterior.
+        $term->finished_at = now()->subDay()->format('d/m/Y');
         $term->save();
     }
 }
