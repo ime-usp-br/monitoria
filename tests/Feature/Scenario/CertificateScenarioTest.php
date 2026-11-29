@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Models\CertificateRequest;
+use App\Models\Frequency;
 use App\Models\Selection;
 use App\Models\Student;
 use App\Models\MailTemplate;
@@ -17,6 +19,12 @@ class CertificateScenarioTest extends ScenarioTestCase
         $activeSelection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
         $concludedSelection = $this->createSelection(['enrollment_id' => $env['enrollment']->id, 'sitatl' => 'Concluido']);
         $desligadoSelection = $this->createSelection(['enrollment_id' => $env['enrollment']->id, 'sitatl' => 'Desligado']);
+
+        $this->createFrequency([
+            'selection_id' => $concludedSelection->id,
+            'month' => 6,
+            'registered' => true,
+        ]);
 
         return compact('env', 'activeSelection', 'concludedSelection', 'desligadoSelection');
     }
@@ -72,7 +80,7 @@ class CertificateScenarioTest extends ScenarioTestCase
         $this->assertSessionHasWarningContaining('nenhuma monitoria');
     }
 
-    public function test_cen_certificate_005_make_verifica_propriedade_da_selecao()
+    public function test_cen_certificate_005_request_exige_propriedade_e_generate_exige_secretaria()
     {
         $fixture = $this->envWithSelections();
 
@@ -82,37 +90,47 @@ class CertificateScenarioTest extends ScenarioTestCase
         $otherEnrollment = $this->createEnrollment(['student_id' => $otherStudent->id, 'school_class_id' => $otherClass->id]);
         $otherSelection = $this->createSelection(['enrollment_id' => $otherEnrollment->id]);
 
-        // aluno não relacionado tenta emitir atestado de outrem
-        $this->actingAs($fixture['env']['aluno'])->get('/certificates/make/'.$otherSelection->id)->assertForbidden();
+        $this->makeCertificateTemplate();
+        config(['certificate.secretaria_email' => 'secretaria@ime.usp.br']);
+        Mail::fake();
 
-        // Secretaria pode emitir
+        $this->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$otherSelection->id.'/request')
+            ->assertForbidden();
+
+        $this->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$otherSelection->id.'/generate')
+            ->assertForbidden();
+
         $this->mockLaraTeX();
-        $this->actingAs($fixture['env']['secretaria'])->get('/certificates/make/'.$otherSelection->id)->assertOk();
+        $this->actingAs($fixture['env']['secretaria'])
+            ->post('/certificates/'.$otherSelection->id.'/generate')
+            ->assertOk();
     }
 
-    public function test_cen_certificate_006_make_para_selecao_concluido_renderiza_atestado()
+    public function test_cen_certificate_006_generate_para_selecao_concluido_renderiza_atestado()
     {
         $fixture = $this->envWithSelections();
         $concluded = $fixture['concludedSelection'];
 
         $this->mockLaraTeX();
 
-        $resp = $this->actingAs($fixture['env']['secretaria'])->get('/certificates/make/'.$concluded->id);
+        $resp = $this->actingAs($fixture['env']['secretaria'])->post('/certificates/'.$concluded->id.'/generate');
         $resp->assertOk();
     }
 
-    public function test_cen_certificate_007_make_para_selecao_ativo_renderiza_atestado()
+    public function test_cen_certificate_007_generate_para_selecao_ativo_renderiza_atestado()
     {
         $fixture = $this->envWithSelections();
         $active = $fixture['activeSelection'];
 
         $this->mockLaraTeX();
 
-        $resp = $this->actingAs($fixture['env']['secretaria'])->get('/certificates/make/'.$active->id);
+        $resp = $this->actingAs($fixture['env']['secretaria'])->post('/certificates/'.$active->id.'/generate');
         $resp->assertOk();
     }
 
-    public function test_cen_certificate_008_make_aluno_nao_baixa_atestado_e_notifica_secretaria()
+    public function test_cen_certificate_008_aluno_solicita_atestado_e_notifica_secretaria_com_protocolo()
     {
         $fixture = $this->envWithSelections();
         $concluded = $fixture['concludedSelection'];
@@ -122,17 +140,20 @@ class CertificateScenarioTest extends ScenarioTestCase
         config(['certificate.secretaria_email' => 'secretaria@ime.usp.br']);
         Mail::fake();
 
-        $resp = $this->from('/certificates')->actingAs($fixture['env']['aluno'])->get('/certificates/make/'.$concluded->id);
+        $resp = $this->from('/certificates')->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$concluded->id.'/request');
 
-        // o aluno não baixa mais o certificado com assinatura em foto
         $resp->assertRedirect('/certificates');
-        $this->assertEquals('Sua solicitação de Certificado de Monitoria foi registrada. A Secretaria de Monitoria será notificada e o certificado, após validação no USP ASSINA, será enviado a você por e-mail.', $this->app['session']->get('alert-info'));
+        $this->assertStringContainsString('Atestado de Monitoria', (string) $this->app['session']->get('alert-info'));
 
-        // a Secretaria é notificada da solicitação
         Mail::assertQueued(NotifyCertificateRequest::class, 1);
+
+        $request = CertificateRequest::where('selection_id', $concluded->id)->firstOrFail();
+        $this->assertSame(CertificateRequest::STATUS_ENVIADO, $request->status);
+        $this->assertMatchesRegularExpression('/^\d{8}-[A-Z0-9]{10}$/', $request->protocol);
     }
 
-    public function test_cen_certificate_009_make_aluno_sem_email_de_secretaria_configurado_nao_envia()
+    public function test_cen_certificate_009_email_de_secretaria_vazio_falha_explicitamente()
     {
         $fixture = $this->envWithSelections();
         $concluded = $fixture['concludedSelection'];
@@ -142,13 +163,16 @@ class CertificateScenarioTest extends ScenarioTestCase
         config(['certificate.secretaria_email' => '']);
         Mail::fake();
 
-        $resp = $this->from('/certificates')->actingAs($fixture['env']['aluno'])->get('/certificates/make/'.$concluded->id);
+        $resp = $this->from('/certificates')->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$concluded->id.'/request');
 
         $resp->assertRedirect('/certificates');
+        $this->assertSessionHasWarningContaining('CERTIFICATE_SECRETARIA_EMAIL');
         Mail::assertNothingQueued();
+        $this->assertSame(0, CertificateRequest::count());
     }
 
-    public function test_cen_certificate_010_make_aluno_sem_template_ativo_nao_envia_e_avisa()
+    public function test_cen_certificate_010_sem_template_ativo_nao_envia_e_avisa()
     {
         $fixture = $this->envWithSelections();
         $concluded = $fixture['concludedSelection'];
@@ -156,10 +180,50 @@ class CertificateScenarioTest extends ScenarioTestCase
         config(['certificate.secretaria_email' => 'secretaria@ime.usp.br']);
         Mail::fake();
 
-        $this->from('/certificates')->actingAs($fixture['env']['aluno'])->get('/certificates/make/'.$concluded->id)
+        $this->from('/certificates')->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$concluded->id.'/request')
             ->assertRedirect('/certificates');
         $this->assertSessionHasWarningContaining('modelo de e-mail ativo');
         Mail::assertNothingQueued();
+        $this->assertSame(0, CertificateRequest::count());
+    }
+
+    public function test_cen_certificate_011_concluido_sem_frequencia_registrada_nao_emite()
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection([
+            'enrollment_id' => $env['enrollment']->id,
+            'sitatl' => 'Concluido',
+        ]);
+
+        $this->makeCertificateTemplate();
+        config(['certificate.secretaria_email' => 'secretaria@ime.usp.br']);
+        Mail::fake();
+
+        $this->from('/certificates')->actingAs($env['aluno'])
+            ->post('/certificates/'.$selection->id.'/request')
+            ->assertRedirect('/certificates');
+
+        $this->assertSessionHasWarningContaining('frequência');
+        Mail::assertNothingQueued();
+        $this->assertSame(0, CertificateRequest::where('selection_id', $selection->id)->count());
+    }
+
+    public function test_cen_certificate_012_estados_inelegiveis_retornam_motivo_claro()
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection([
+            'enrollment_id' => $env['enrollment']->id,
+            'sitatl' => 'Desligado',
+        ]);
+
+        $this->mockLaraTeX();
+
+        $this->from('/certificates')->actingAs($env['secretaria'])
+            ->post('/certificates/'.$selection->id.'/generate')
+            ->assertRedirect('/certificates');
+
+        $this->assertSessionHasWarningContaining('Desligado');
     }
 
     protected function makeCertificateTemplate(): MailTemplate
@@ -172,8 +236,8 @@ class CertificateScenarioTest extends ScenarioTestCase
             'sending_date' => null,
             'sending_hour' => null,
             'active' => true,
-            'subject' => 'Solicitação de Certificado - {{ student.nompes }}',
-            'body' => '<p>Corpo do certificado</p>',
+            'subject' => 'Solicitação de Atestado - {{ student.nompes }}',
+            'body' => '<p>Corpo do atestado</p>',
         ]);
     }
 

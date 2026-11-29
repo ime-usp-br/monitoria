@@ -83,7 +83,7 @@
                     <b>$instructor->department->nomabvset</b> - Nome abreviado do departamento do docente que solicitou a vaga<br>
                 </div><br>
 
-                <label class="font-weight-bold">Variáveis disponíveis no e-mail enviado à Secretaria sobre a solicitação de Certificado de Monitoria:</label>
+                <label class="font-weight-bold">Variáveis disponíveis no e-mail enviado à Secretaria sobre a solicitação de Atestado de Monitoria:</label>
                 <div class="col-12">
                     <b>$student->nompes</b> - Nome do monitor<br>
                     <b>$student->codema</b> - E-mail do monitor<br>

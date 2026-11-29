@@ -136,6 +136,9 @@ responsabilidade da infraestrutura de cada ambiente.
 | `SENHAUNICA_DEV` | não | `no` em homolog/prod. |
 | `REPLICADO_*` | sim para integração | Sybase externo; não é o banco do projeto. |
 | `CERTIFICATE_SECRETARIA_EMAIL` | sim para atestados | Destino do pedido de atestado; se vazio, a solicitação falha explicitamente, sem falso sucesso (`DEC-02`, `TEC-10`). Não é segredo. |
+| `CERTIFICATE_COORDINATION_NAME` / `CERTIFICATE_COORDINATION_ROLE` | não | Nome e cargo exibidos no PDF do Atestado de Monitoria (substituem o nome fixo da coordenação). |
+| `CERTIFICATE_MIN_FREQUENCIES` | não | Mínimo de frequências `registered=true` para o Atestado de Conclusão; padrão `1`. |
+| `LATEX_PATH` | não | Padrão `scripts/pdflatex-safe.sh`; o wrapper executa `pdflatex -no-shell-escape` com `openin_any=p` e `openout_any=p`. |
 | `EXTERNAL_REPORT_TOKEN` | sim para relatório externo | **Segredo**. |
 | `SENTRY_LARAVEL_DSN` / `SENTRY_ENVIRONMENT` | não | Observabilidade; DSN é segredo. |
 | `BACKUP_DIR` | não | `storage/backups` no container. |
@@ -143,6 +146,12 @@ responsabilidade da infraestrutura de cada ambiente.
 
 `CONTAINER_ROLE` é definido pelo compose (`web` para `app`, `worker` para
 `worker`) e não deve ser configurado no Portainer.
+
+**Atestado (`P0-C14`):** o `pdflatex` nunca é chamado diretamente pelo código;
+`config/laratex.php` aponta para `scripts/pdflatex-safe.sh`, que adiciona
+`-no-shell-escape`, `-no-interaction`, `-halt-on-error` e restringe
+`openin_any`/`openout_any` a `p`. Os templates do atestado escapam todas as
+variáveis com `LatexEscaper` e validam `coddis`/`nomdis` por allowlist.
 
 **Validação no boot:** quando `APP_ENV=production` está declarado, a aplicação
 falha ao iniciar se `APP_DEBUG=true`, se `APP_KEY` estiver vazia ou se faltarem

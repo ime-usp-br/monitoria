@@ -1,6 +1,6 @@
 @extends('parent')
 
-@section('title', 'Emitir Declaração')
+@section('title', 'Atestado de Monitoria')
 
 @section('content')
 @parent
@@ -40,6 +40,7 @@
                             <th class="text-center" style="vertical-align: middle;">Semestre</th>
                         @endif
                         <th class="text-center" style="vertical-align: middle;">Observações</th>
+                        <th class="text-center" style="vertical-align: middle;">Protocolo</th>
                         <th></th>
                     </tr>
                     @foreach($selections as $selection)
@@ -65,7 +66,30 @@
                                 }
                             @endphp
                             <td class="text-left" style="max-width:600px;">{{ $label }}</td>
-                            <td class="text-center"><a href="{{ route('certificates.make',['selection'=>$selection->id]) }}" class="btn btn-outline-dark btn-sm">Emitir Atestado</a></td> 
+                            @php
+                                $lastRequest = $selection->certificateRequests()->latest('id')->first();
+                            @endphp
+                            <td class="text-center">
+                                @if($lastRequest)
+                                    {{ $lastRequest->protocol }}<br>
+                                    <small class="text-muted">{{ $lastRequest->status }}</small>
+                                @else
+                                    <span class="text-muted">—</span>
+                                @endif
+                            </td>
+                            <td class="text-center">
+                                @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))
+                                    <form method="POST" action="{{ route('certificates.generate', ['selection' => $selection->id]) }}">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-dark btn-sm">Gerar Atestado</button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('certificates.request', ['selection' => $selection->id]) }}">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-dark btn-sm">Solicitar Atestado</button>
+                                    </form>
+                                @endif
+                            </td>
                         </tr>
                     @endforeach
                 </table>

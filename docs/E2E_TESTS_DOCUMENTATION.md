@@ -821,6 +821,7 @@ Regras:
 - **Ciclo de confirmação (`P0-C11`):** `CEN-SELECTION-009` passa a `test_cen_selection_009_confirmacao_cria_frequencias` (eleição sem frequências + confirmação do aluno dono); `CEN-SELECTION-015` verifica `Aguardando Confirmação`/`selecionado_sem_inscricao=1`; o teste complementar `test_selection_recusa_libera_aluno` cobre a recusa.
 - **Preterir × Desligar (`P0-C12`):** `CEN-SELECTION-004` vira `test_cen_selection_004_store_nao_apaga_monitoria_vigente`; `CEN-TUTOR-007` vira `test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro`; `CEN-SELECTION-012` usa seleção `Aguardando Confirmação` (sem frequências).
 - **Frequência/retificação (`P0-C13`):** `CEN-FREQUENCY-006/010` validam o `PATCH` com `registered` explícito e a confirmação do estado alvo; o complemento PHPUnit `FrequencyRetroactiveTest` cobre retroativo em `Em Andamento`, bloqueio em `Encerrado`, auditoria antes/depois e acesso da Secretaria sem acrescentar novo `CEN-*` à matriz de 236.
+- **Atestado (`P0-C14`):** `CEN-CERTIFICATE-005/006/007` passam a exercitar `POST .../generate` e `POST .../request`; o aluno vê "Solicitar Atestado" e a Secretaria "Gerar Atestado"; o teste adicional `test_cen_certificate_008_aluno_solicita_atestado_com_protocolo` verifica o protocolo em `certificate_requests`.
 
 ### 11.5 Cenários que não fazem sentido no navegador
 
@@ -881,7 +882,8 @@ Esses 59 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
 - Upload: `set_input_files` com PDFs de fixture.
 - Download: `expect_download`, validar `suggested_filename` e, após adicionar `pypdf`, conferir o texto mínimo.
 - Atestados e relatórios usam LaraTeX/pdflatex e Python, já presentes na imagem da aplicação. O container `e2e` não precisa de TeX.
-- Validar também os casos de erro (arquivo não-PDF, acima do limite, caminho inexistente).
+- O Atestado de Monitoria é gerado por `POST /certificates/{selection}/generate` (Secretaria/Admin) e solicitado por `POST /certificates/{selection}/request` (aluno dono). O botão do aluno é **"Solicitar Atestado"**; o da Secretaria é **"Gerar Atestado"**. Os testes obtêm o `_token` do meta `csrf-token` e validam `%PDF`, `Content-Disposition` e o protocolo persistido em `certificate_requests`.
+- Validar também os casos de erro (arquivo não-PDF, acima do limite, caminho inexistente, e-mail da Secretaria vazio em `non-ui`).
 
 ### 12.3 Links assinados
 

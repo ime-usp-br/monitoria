@@ -245,9 +245,10 @@ Avaliações e registros de curso têm vínculo formal de integridade
 Tabela `audit_logs`: `id`; `actor_id` (FK→users, `restrict`, nullable); `actor_codpes` (string, `''` para ações de sistema); `action` (string, index); `entity_type` (classe do modelo); `entity_id` (unsignedBigInteger, nullable); `before`/`after` (JSON nullable, apenas campos relevantes); `ip`/`user_agent` (nullable); `created_at` (index). **Sem `updated_at`.**
 
 - O model `App\Models\AuditLog` tem `$timestamps = false`, `$guarded = []` e sobrescreve `save()`/`delete()` para lançar `RuntimeException` após a criação; a única porta de escrita é `AuditLog::record()`.
-- `App\Services\AuditLogger` expõe `selectionCreated`, `selectionConfirmed`, `selectionRefused`, `selectionPreterided`, `selectionDismissed`, `frequencyChanged`, `schoolTermCreated/Updated`, `requisitionChanged`, `rolesChanged`, `emptyRecordDeleted`, `historyDownloaded` e `reportDownloaded`. Os métodos resolvem o ator autenticado, o IP/User-Agent e filtram `before/after` para não gravar senha, token ou PII desnecessária.
+- `App\Services\AuditLogger` expõe `selectionCreated`, `selectionConfirmed`, `selectionRefused`, `selectionPreterided`, `selectionDismissed`, `frequencyChanged`, `schoolTermCreated/Updated`, `requisitionChanged`, `rolesChanged`, `emptyRecordDeleted`, `historyDownloaded`, `reportDownloaded` e `certificateRequested`. Os métodos resolvem o ator autenticado, o IP/User-Agent e filtram `before/after` para não gravar senha, token ou PII desnecessária.
 - A escrita ocorre na mesma transação da ação auditada; rollback remove o log junto com a operação.
 - O Gate `visualizar auditoria` permite Admin/Secretaria; a tela de consulta entra no `P1-C09`.
+- **`certificate_requests` (`P0-C14`):** registro imutável da solicitação de Atestado de Monitoria (`selection_id`, solicitante, `school_term_id`, `requested_at`, `protocol` único, `status`, `outbox_id`/`email_message_id` reservados para a caixa de saída). A criação e o `certificate.requested` ocorrem na mesma transação.
 
 A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em longo prazo; (2) anexos e dados operacionais temporários com substituição/limpeza programada e parametrizável, incluindo PDFs de histórico escolar antigos, logs técnicos (30 a 90 dias) e registros antigos de fila.
 
@@ -547,21 +548,17 @@ Atestado"** (via `POST`).
 | Método | Guarda | Comportamento atual |
 |--------|--------|---------------|
 | `index` | Papéis `Aluno`, `Secretaria`, `Admin`, ou qualquer usuário que já teve seleção | `Secretaria/Admin`: todas as seleções `Ativo`/`Concluído` do período. `Aluno`/monitor: suas próprias seleções `Ativo`/`Concluído`, da mais recente para a mais antiga. Situações `Desligado`, `Recusado` e `Aguardando Confirmação` não entram na listagem; se acessadas diretamente, retornam motivo claro. Se vazio → aviso "você não realizou nenhuma monitoria". |
-| `make` | Dono da seleção (ou Secretaria/Admin) | Se `SelectionStatus::Concluido` → LaTeX `certificates.completed`; se `Ativo` → `certificates.ongoing`. Baixa `atestado.pdf`. |
+| `request` (`POST certificates/{selection}/request`) | Dono da seleção (ou Secretaria/Admin) | Valida elegibilidade, exige `CERTIFICATE_SECRETARIA_EMAIL` e modelo Manual ativo, cria `certificate_requests` com protocolo único, enfileira o e-mail com PDF e grava `certificate.requested`. |
+| `generate` (`POST certificates/{selection}/generate`) | `Secretaria`/`Admin` | Valida elegibilidade e baixa o PDF (`certificates.completed` para `Concluído`; `certificates.ongoing` para `Ativo`) com nome `atestado_<codpes>.pdf`. Não há mais `GET /certificates/make`. |
 
-Modalidades e regras normativas:
+Modalidades e regras implementadas (`P0-C14`):
 
 - **Atestado de Vínculo em Andamento:** disponível para monitoria **Ativo**, declarando no texto que a monitoria está em andamento no semestre.
-- **Atestado de Conclusão:** disponível apenas para monitoria **Concluído** **e** com registro mínimo de frequência confirmada. Monitoria com zero presenças não emite atestado automático.
+- **Atestado de Conclusão:** disponível apenas para monitoria **Concluído** **e** com pelo menos `certificate.min_frequencies` (padrão 1) frequência `registered=true`; monitoria sem presença registrada retorna erro claro.
 - **Situações sem atestado:** *Desligado*, *Recusado* e *Aguardando Confirmação* retornam mensagem clara de motivo.
-- **Protocolo:** a solicitação registra quem pediu, data/hora, semestre de referência e confirmação real de entrega do e-mail à Secretaria com o PDF anexado. Conferência final, assinatura no **USP ASSINA** e envio do documento assinado permanecem na Secretaria.
-- **Falha explícita:** se `CERTIFICATE_SECRETARIA_EMAIL` não estiver configurado, a solicitação **falha explicitamente**, sem falso sucesso (`TEC-10`).
-- **PDF:** escape de todas as variáveis LaTeX (`TEC-04`); nome/cargo da coordenação configurável (sem nome fixo); remover imagem antiga de assinatura sem uso em `storage/app/images`; assinatura mantida no USP ASSINA (`DEC-16`).
-
-> **[Alvo Fase 2 — DEC-02 / TEC-04 / TEC-05 / TEC-10]:** trocar `GET
-> certificates/make` por `POST` com CSRF, adicionar protocolo de solicitação,
-> bloquear conclusão sem frequência mínima, padronizar o termo "Atestado de
-> Monitoria" e falhar explicitamente quando o e-mail da Secretaria estiver vazio.
+- **Protocolo:** cada solicitação grava `selection_id`, solicitante, `school_term_id`, data/hora, status (`pendente`/`enviado`/`erro`) e protocolo único `YYYYMMDD-XXXXXXXXXX`, exibido na listagem. Conferência final, assinatura no **USP ASSINA** e envio do documento assinado permanecem na Secretaria.
+- **Falha explícita:** `CERTIFICATE_SECRETARIA_EMAIL` vazio ou modelo de e-mail ausente retornam aviso e **não** criam solicitação nem exibem falso sucesso (`TEC-10`).
+- **PDF:** todos os valores interpolados passam por `LatexEscaper` (`TEC-04`), `SafeLatexValue` aplica allowlist a `coddis`/`nomdis`, o `pdflatex` roda via `scripts/pdflatex-safe.sh` com `-no-shell-escape` e `openin_any/openout_any=p`; nome/cargo da coordenação vêm de `config/certificate.php`; `ZaraSignature.png` foi removida (`DEC-16`).
 
 ### 6.12 Modelos de E-mail — `MailTemplateController`
 
@@ -710,6 +707,8 @@ SelectionController@store
 ```
 A eleição nasce `Aguardando Confirmação` **sem frequências**: a confirmação (`sitatl=Ativo`) chama `Frequency::createFromSelection(months ativos)`, a recusa (`Recusado`) libera aluno e vaga. Não existe limpeza destrutiva: re-selecionar monitoria vigente é bloqueado (sem apagar frequências/avaliações) e reeleger após desligamento/recusa cria um **novo registro**.
 
+**Atestado no ciclo (`P0-C14`):** ao final do semestre, a Secretaria/Admin gera o PDF por `POST certificates/{selection}/generate`; o aluno solicita por `POST certificates/{selection}/request`, que cria protocolo em `certificate_requests` e notifica a Secretaria por e-mail com o PDF anexado. Conclusão exige frequência registrada; falhas de configuração ou de LaTeX são explícitas.
+
 ### 7.3 Desligamento, Preterição e remanejamento
 ```
 TutorController@revoke (Secretaria/Admin)
@@ -830,6 +829,7 @@ Todas montam corpo/assunto renderizando o **template armazenado na linha do banc
 - **Caixa de saída:** cada envio gera um registro de histórico com destinatário, tipo, data/hora, status e detalhe do erro, permitindo consulta e reenvio seletivo pela Secretaria.
 - **Destinatários:** avisos de frequência/avaliação vão a **todos os docentes vinculados à turma** e somente para monitorias **Ativas**.
 - **Modelos:** no máximo 1 ativo por finalidade/frequência; validação dos `placeholders` no salvamento; dia 31 ajustado para o último dia do mês.
+- **Atestado (`NotifyCertificateRequest`):** enfileirado apenas por `CertificateService::request()`; o destinatário é `CERTIFICATE_SECRETARIA_EMAIL`, o PDF é gerado pelos templates escapados e cada tentativa fica registrada em `certificate_requests` com status `pendente`/`enviado`/`erro`.
 
 ### 11.2 Frequências de envio
 Catálogo central (`App\Enums\MailSendingFrequency`): `Única`, `Mensal`, `Inicio do período de avaliação`, `Final do período de avaliação` e `Manual`. `fromLegacy()` aceita as variantes acentuadas (`Início`/`Fim`) usadas em textos antigos.
@@ -852,7 +852,7 @@ ou mailer `array`/`log`; produção usa exclusivamente o SMTP configurado.
 
 ## 12. Relatórios e Geração em LaTeX
 
-- `config/laratex.php`: `binPath=/usr/bin/pdflatex`, `tempPath=app/`.
+- `config/laratex.php`: `binPath=scripts/pdflatex-safe.sh` (wrapper que força `-no-shell-escape`, `openin_any=p` e `openout_any=p`), `tempPath=app/`; `LARATEX_PATH` permite sobrescrever em ambientes com wrapper equivalente. O wrapper entra no diretório do `.tex` e passa o arquivo relativo, então os templates referenciam assets como `images/...` e `graphs/...` (relativos a `storage/app`), compatíveis com o modo paranoid.
 - **Script Python de gráficos** (`app/Scripts/Python/create_graphs.py`) conecta-se via credenciais do env (`DB_HOST/PORT/USERNAME/PASSWORD/DATABASE`), lê `school_terms`, `selections`, `school_classes`, `departments`, `courses` e gera dois gráficos em `storage/app/graphs/`:
   1. `monitorias_por_departamento.jpg` — barras empilhadas de monitorias por departamento ao longo dos semestres.
   2. `monitorias_pie_{ano}{sem}.jpg` — pizza de monitores por tipo de curso (Pós-Graduação vs Graduação) e localização (IME vs fora).

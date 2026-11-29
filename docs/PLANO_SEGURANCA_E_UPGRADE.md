@@ -885,6 +885,7 @@ Antes de considerar o upgrade concluído:
 - [ ] Teste com Replicado real em staging.
 - [x] PHPUnit e E2E executados contra MariaDB 10.5 (mesma linha da produção 10.5.21).
 - [ ] Geração real de PDF e envio real de e-mail validados.
+- [x] LaTeX do Atestado de Monitoria escapado (`LatexEscaper`/allowlist) e `pdflatex -no-shell-escape` via wrapper (`P0-C14`; `TEC-04`).
 - [x] SEC-01 e SEC-02 corrigidos e com testes de regressão.
 - [x] SEC-03 a SEC-14 corrigidos ou aceitos formalmente com prazo (SEC-08 em transição; SEC-12 fork pendente).
 - [x] Cookies `Secure`/`HttpOnly`/`SameSite` e HSTS configurados; CSP enforce em produção.

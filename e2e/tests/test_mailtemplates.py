@@ -12,7 +12,7 @@ def test_admin_lista_modelos_de_email(page_as):
 
     expect(page.get_by_role("heading", name="E-mails")).to_be_visible()
     expect(page.locator("body")).to_contain_text("Notificar aluno selecionado")
-    expect(page.locator("body")).to_contain_text("Solicitação de certificado")
+    expect(page.locator("body")).to_contain_text("Solicitação de atestado")
 
 
 @pytest.mark.p1

@@ -22,6 +22,7 @@ class AuditLogger
     public const SELECTION_PRETERIDED = 'selection.preterided';
     public const SELECTION_DISMISSED = 'selection.dismissed';
     public const FREQUENCY_CHANGED = 'frequency.changed';
+    public const CERTIFICATE_REQUESTED = 'certificate.requested';
     public const SCHOOL_TERM_CREATED = 'school_term.created';
     public const SCHOOL_TERM_UPDATED = 'school_term.updated';
     public const REQUISITION_CHANGED = 'requisition.changed';
@@ -126,6 +127,23 @@ class AuditLogger
             $identity + [
                 'month' => $after['month'] ?? $frequency->month,
                 'registered' => $after['registered'] ?? null,
+            ],
+            $actor
+        );
+    }
+
+    public function certificateRequested(\App\Models\CertificateRequest $certificateRequest, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::CERTIFICATE_REQUESTED,
+            \App\Models\CertificateRequest::class,
+            $certificateRequest->getKey(),
+            null,
+            [
+                'selection_id' => $certificateRequest->selection_id,
+                'school_term_id' => $certificateRequest->school_term_id,
+                'protocol' => $certificateRequest->protocol,
+                'status' => $certificateRequest->status,
             ],
             $actor
         );

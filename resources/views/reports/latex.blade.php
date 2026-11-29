@@ -26,12 +26,12 @@
   
 \begin{minipage}{0.3\textwidth}
 \begin{figure}[H]
- \includegraphics[scale=0.2]{{!! base_path() . "/storage/app/images/logo_ime.jpg" !!}}
+ \includegraphics[scale=0.2]{{!! 'images/logo_ime.jpg' !!}}
 \end{figure}
 \end{minipage} \hfill
 \begin{minipage}{0.2\textwidth}
 \begin{figure}[H]
- \includegraphics[scale=0.55]{{!! base_path() . "/storage/app/images/logo_usp.jpg" !!}}
+ \includegraphics[scale=0.55]{{!! 'images/logo_usp.jpg' !!}}
 \end{figure}
 \end{minipage}\\[8cm]
      
@@ -197,7 +197,7 @@ Foram selecionados {!! $schoolterm->schoolclasses()->withCount('selections')->wh
 
     @if(\Storage::disk("local")->has("graphs/monitorias_pie_".$schoolterm->year.$schoolterm->period[0].".jpg"))
         \begin{figure}[H]
-        \includegraphics[scale=0.6]{{!! base_path() . "/storage/app/graphs/monitorias_pie_".$schoolterm->year.$schoolterm->period[0].".jpg" !!}}
+        \includegraphics[scale=0.6]{{!! 'graphs/monitorias_pie_'.$schoolterm->year.$schoolterm->period[0].'.jpg' !!}}
         \end{figure}
     @endif
 @endif
@@ -207,7 +207,7 @@ Foram selecionados {!! $schoolterm->schoolclasses()->withCount('selections')->wh
 
 A figura abaixo mostra a relação de monitorias dos departamentos ao longo do tempo.
     \begin{figure}[H]
-    \includegraphics[scale=0.6]{{!! base_path() . "/storage/app/graphs/monitorias_por_departamento.jpg" !!}}
+    \includegraphics[scale=0.6]{{!! 'graphs/monitorias_por_departamento.jpg' !!}}
     \end{figure}
 @endif
 

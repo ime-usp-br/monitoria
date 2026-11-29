@@ -2,6 +2,7 @@
 
 @section('styles')
   @parent
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="stylesheet" href="{{ asset('css/listmenu_v.css').'?version=2' }}" />
 @endsection
 
@@ -137,7 +138,7 @@
           @endcan
           @if($hasSelection or Auth::user()->can("Emitir Atestado"))
               <li>
-                  <a href="{{ route('certificates.index') }}">Emitir Atestado</a>
+                  <a href="{{ route('certificates.index') }}">Atestado de Monitoria</a>
               </li>
           @endif
       </ul>

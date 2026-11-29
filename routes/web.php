@@ -109,7 +109,8 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::get('/tutors', [TutorController::class, 'index'])->name('tutors.index');
 
     Route::get('/certificates', [CertificateController::class, 'index'])->name('certificates.index');
-    Route::get('/certificates/make/{selection}', [CertificateController::class, 'make'])->name('certificates.make');
+    Route::post('/certificates/{selection}/request', [CertificateController::class, 'request'])->name('certificates.request');
+    Route::post('/certificates/{selection}/generate', [CertificateController::class, 'generate'])->name('certificates.generate');
 
     Route::post('/mailtemplates/test', [MailTemplateController::class, 'test'])->name('mailtemplates.test');
     Route::get('/mailtemplates/activate/{mailtemplate}', [MailTemplateController::class, 'activate'])->name('mailtemplates.activate');

@@ -31,25 +31,25 @@
   
 \begin{minipage}{0.55\textwidth}
 \begin{figure}[H]
- \includegraphics[width=8cm]{{!! base_path() . "/storage/app/images/logo_ime_completo.png" !!}}
+ \includegraphics[width=8cm]{{!! 'images/logo_ime_completo.png' !!}}
 \end{figure}
 \end{minipage} \hfill
 \begin{minipage}{0.2\textwidth}
 \begin{figure}[H]
- \includegraphics[scale=0.45]{{!! base_path() . "/storage/app/images/logo_usp.jpg" !!}}
+ \includegraphics[scale=0.45]{{!! 'images/logo_usp.jpg' !!}}
 \end{figure}
 \end{minipage}\\[2cm]
      
    {\fontsize{40}{48} \textbf{ATESTADO}}\\[5cm]
 
    \end{center}
-   \hspace{2cm} Atestamos para os devidos fins que \textbf{{!! $selection->student->nompes !!}}
+   \hspace{2cm} Atestamos para os devidos fins que \textbf{{!! \App\Services\LatexEscaper::escape($selection->student->nompes) !!}}
    é {!! $selection->student->getSexo() == "F" ? "aluna-monitora" : "aluno-monitor" !!}
   do Instituto de Matemática, Estatística e Ciência da Computação da Universidade de São Paulo, sem vínculo
-  empregatício, até o final do {!! $selection->schoolclass->schoolterm->period !!} de {!! $selection->schoolclass->schoolterm->year !!}, 
-  junto à disciplina “\textbf{{!! $selection->schoolclass->coddis !!} - {!! $selection->schoolclass->nomdis !!}}”, sob a responsabilidade 
+  empregatício, até o final do {!! \App\Services\LatexEscaper::escape($selection->schoolclass->schoolterm->period) !!} de {!! \App\Services\LatexEscaper::escape((string) $selection->schoolclass->schoolterm->year) !!}, 
+  junto à disciplina “\textbf{{!! \App\Services\LatexEscaper::escape($selection->schoolclass->coddis) !!} - {!! \App\Services\LatexEscaper::escape($selection->schoolclass->nomdis) !!}}”, sob a responsabilidade 
   {!! $selection->requisition->instructor->getPronounTreatment() == "Prof. Dr. " ? "do" : "da" !!}
-  {!! $selection->requisition->instructor->getPronounTreatment() . $selection->requisition->instructor->nompes !!}.
+  {!! \App\Services\LatexEscaper::escape($selection->requisition->instructor->getPronounTreatment() . $selection->requisition->instructor->nompes) !!}.
   \\[3cm]
 \begin{flushright}
   @php
@@ -60,14 +60,14 @@
 
 \vspace{3cm}
 \begin{flushright}
-  {\normalsize Profa. Dra. Elisabeti Kira}\\
-  {\small Presidente da Comissão de Monitoria}
+  {\normalsize {!! \App\Services\LatexEscaper::escape(config("certificate.coordination_name")) !!}}\\
+  {\small {!! \App\Services\LatexEscaper::escape(config("certificate.coordination_role")) !!}}
 \end{flushright}
 \vspace{1.5cm}
 
 \vfill
 \begin{figure}[H]
- \includegraphics[scale=0.4]{{!! base_path() . "/storage/app/images/footer.png" !!}}
+ \includegraphics[scale=0.4]{{!! 'images/footer.png' !!}}
 \end{figure}
 \thispagestyle{empty}
 \pagebreak

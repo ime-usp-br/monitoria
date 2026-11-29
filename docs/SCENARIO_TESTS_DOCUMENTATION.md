@@ -978,27 +978,32 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele acessa `certificates.index`
 - **Então** é exibido o aviso "você não realizou nenhuma monitoria"
 
-### CEN-CERTIFICATE-005 — Make verifica propriedade da seleção
-- **Dado** uma seleção de outro aluno e um usuário `Aluno` não relacionado
-- **Quando** ele acessa `certificates.make/{selection}`
-- **Então** o acesso é negado (a menos que seja Secretaria/Admin)
+### CEN-CERTIFICATE-005 — Solicitação/geração verificam propriedade e papel
+- **Dado** uma seleção de outro aluno e um `Aluno` não relacionado
+- **Quando** ele envia `POST certificates/{selection}/request` ou `POST certificates/{selection}/generate`
+- **Então** o acesso é negado
+- **Dado** `Secretaria`/`Admin`
+- **Quando** envia `POST certificates/{selection}/generate`
+- **Então** o PDF é gerado
 
-### CEN-CERTIFICATE-006 — Atestado de Conclusão exige Concluido e frequência mínima (`DEC-02`)
-- **Dado** uma seleção com `sitatl="Concluido"` legítima e **ao menos uma frequência confirmada**
-- **Quando** o usuário autorizado solicita o **Atestado de Monitoria** (botão "Solicitar Atestado", via `POST`)
+### CEN-CERTIFICATE-006 — Atestado de Conclusão exige Concluído e frequência mínima (`DEC-02`)
+- **Dado** uma seleção com `sitatl="Concluído"` legítima e **ao menos uma frequência `registered=true`**
+- **Quando** `Secretaria`/`Admin` envia `POST certificates/{selection}/generate`
 - **Então** o template LaTeX de conclusão é renderizado
-- **E** o arquivo `atestado.pdf` é baixado
-- **E** o **protocolo de solicitação** registra autor, data/hora, semestre de referência e a confirmação real de entrega do e-mail à Secretaria com o PDF anexado
-- **Dado** uma seleção `Concluido` com **zero presenças registradas**
-- **Então** a emissão automática é bloqueada com mensagem clara
-- **E** a falha é explícita se `CERTIFICATE_SECRETARIA_EMAIL` não estiver configurado (nunca falso sucesso)
-- **[Alvo Fase 2 — DEC-02 / TEC-05 / TEC-10]:** o código atual ainda usa `GET certificates/make` e não exige frequência mínima; o cenário passa a valer após a Fase 2.
+- **E** o arquivo `atestado_<codpes>.pdf` é baixado
+- **Dado** o aluno dono
+- **Quando** envia `POST certificates/{selection}/request`
+- **Então** um `certificate_requests` é criado com protocolo único, autor, data/hora e `school_term_id`
+- **E** o e-mail é enfileirado para `CERTIFICATE_SECRETARIA_EMAIL` com o PDF anexado
+- **Dado** uma seleção `Concluído` com **zero presenças registradas**
+- **Então** a emissão/solicitação é bloqueada com mensagem clara
+- **E** a falha é explícita se `CERTIFICATE_SECRETARIA_EMAIL` estiver vazio ou não houver modelo Manual ativo (nunca falso sucesso)
 
 ### CEN-CERTIFICATE-007 — Atestado de Vínculo em Andamento para Ativo (`DEC-02`)
 - **Dado** uma seleção com `sitatl="Ativo"` legítima
-- **Quando** o usuário autorizado solicita o Atestado de Monitoria
+- **Quando** `Secretaria`/`Admin` gera o Atestado de Monitoria
 - **Então** o template LaTeX de vínculo em andamento é renderizado, declarando que a monitoria está em curso
-- **E** o arquivo `atestado.pdf` é baixado
+- **E** o arquivo `atestado_<codpes>.pdf` é baixado
 - **Dado** seleção `Desligado`, `Recusado` ou `Aguardando Confirmação`
 - **Então** não há emissão, com mensagem de motivo
 

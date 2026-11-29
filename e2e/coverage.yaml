@@ -967,21 +967,21 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_certificates.py
-    nodeid: "tests/test_certificates.py::test_cen_certificate_005_make_exige_propriedade[chromium]"
+    nodeid: "tests/test_certificates.py::test_cen_certificate_005_request_exige_propriedade[chromium]"
     status: implemented
   - cen: CEN-CERTIFICATE-006
     module: CERTIFICATE
     type: ui
     priority: p0
     test: tests/test_certificates.py
-    nodeid: "tests/test_certificates.py::test_cen_certificate_006_make_concluido_gera_pdf[chromium]"
+    nodeid: "tests/test_certificates.py::test_cen_certificate_006_generate_concluido_gera_pdf[chromium]"
     status: implemented
   - cen: CEN-CERTIFICATE-007
     module: CERTIFICATE
     type: ui
     priority: p0
     test: tests/test_certificates.py
-    nodeid: "tests/test_certificates.py::test_cen_certificate_007_make_ativo_gera_pdf[chromium]"
+    nodeid: "tests/test_certificates.py::test_cen_certificate_007_generate_ativo_gera_pdf[chromium]"
     status: implemented
   - cen: CEN-SELFEVAL-001
     module: SELFEVAL

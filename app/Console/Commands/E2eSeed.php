@@ -446,6 +446,22 @@ class E2eSeed extends Command
         );
         $this->manifest['frequencies']['futura_'.$futureMonth] = $future->id;
 
+        // Atestado de Conclusão exige ao menos uma frequência registrada.
+        $concludedData = $this->manifest['selections']['concluido'];
+        $concludedClass = SchoolClass::findOrFail($concludedData['school_class_id']);
+        $concludedMonths = $concludedClass->schoolterm->period === '1° Semestre' ? [3, 4, 5, 6] : [8, 9, 10, 11];
+        Frequency::updateOrCreate(
+            [
+                'student_id' => $concludedData['student_id'],
+                'school_class_id' => $concludedData['school_class_id'],
+                'month' => $concludedMonths[0],
+            ],
+            [
+                'school_term_id' => $concludedClass->school_term_id,
+                'registered' => true,
+            ]
+        );
+
         $this->manifest['urls'] = [
             'frequency_signed' => URL::signedRoute('frequencies.show', [
                 'schoolclass' => $active['school_class_id'],
@@ -497,7 +513,7 @@ class E2eSeed extends Command
             'NotifyStudentAboutSelectionConfirmation' => 'Convocar aluno para confirmar vaga',
             'NotifyStudentAboutSelfEvaluation' => 'Autoavaliação do monitor',
             'NotifyInstructorAboutEvaluation' => 'Avaliação do docente',
-            'NotifyCertificateRequest' => 'Solicitação de certificado',
+            'NotifyCertificateRequest' => 'Solicitação de atestado',
         ];
 
         $this->manifest['mail_templates'] = [];

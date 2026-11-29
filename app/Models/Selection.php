@@ -114,6 +114,11 @@ class Selection extends Model
         return $this->belongsTo(Requisition::class);
     }
 
+    public function certificateRequests()
+    {
+        return $this->hasMany(CertificateRequest::class);
+    }
+
     public function selfevaluation()
     {
         return $this->hasOne(SelfEvaluation::class);

@@ -1,7 +1,15 @@
+import re
+
 import pytest
 from playwright.sync_api import expect
 
+from support.db import fetch_one
 from support.manifest import BASE_URL
+
+
+def _csrf(page):
+    page.goto(f"{BASE_URL}/")
+    return page.locator('meta[name="csrf-token"]').first.get_attribute("content")
 
 
 @pytest.mark.p0
@@ -12,7 +20,7 @@ def test_admin_lista_atestados_do_periodo_aberto(page_as):
     expect(page.get_by_role("heading", name="Atestado de Monitoria")).to_be_visible()
     table = page.locator("table")
     expect(table).to_contain_text("Aluno Monitor Ativo E2E")
-    expect(table.get_by_role("link", name="Emitir Atestado").first).to_be_visible()
+    expect(table.get_by_role("button", name="Gerar Atestado").first).to_be_visible()
 
 
 @pytest.mark.p1
@@ -60,16 +68,31 @@ def test_cen_certificate_004_aluno_sem_monitoria_avisa(page_as):
 
 
 @pytest.mark.p0
-def test_cen_certificate_005_make_exige_propriedade(page_as, manifest):
+def test_cen_certificate_005_request_exige_propriedade(page_as, manifest):
     page = page_as("aluno_com_historico")
-    response = page.goto(f"{BASE_URL}/certificates/make/{manifest['selections']['ativo']['id']}")
+    token = _csrf(page)
+
+    response = page.request.post(
+        f"{BASE_URL}/certificates/{manifest['selections']['ativo']['id']}/request",
+        form={"_token": token},
+    )
+    assert response.status == 403
+
+    response = page.request.post(
+        f"{BASE_URL}/certificates/{manifest['selections']['ativo']['id']}/generate",
+        form={"_token": token},
+    )
     assert response.status == 403
 
 
 @pytest.mark.p0
-def test_cen_certificate_006_make_concluido_gera_pdf(page_as, manifest):
+def test_cen_certificate_006_generate_concluido_gera_pdf(page_as, manifest):
     page = page_as("admin")
-    response = page.request.get(f"{BASE_URL}/certificates/make/{manifest['selections']['concluido']['id']}")
+    token = _csrf(page)
+    response = page.request.post(
+        f"{BASE_URL}/certificates/{manifest['selections']['concluido']['id']}/generate",
+        form={"_token": token},
+    )
     assert response.status == 200
     assert "pdf" in (response.headers.get("content-type") or "")
     assert response.body().startswith(b"%PDF")
@@ -77,10 +100,39 @@ def test_cen_certificate_006_make_concluido_gera_pdf(page_as, manifest):
 
 
 @pytest.mark.p0
-def test_cen_certificate_007_make_ativo_gera_pdf(page_as, manifest):
+def test_cen_certificate_007_generate_ativo_gera_pdf(page_as, manifest):
     page = page_as("admin")
-    response = page.request.get(f"{BASE_URL}/certificates/make/{manifest['selections']['ativo']['id']}")
+    token = _csrf(page)
+    response = page.request.post(
+        f"{BASE_URL}/certificates/{manifest['selections']['ativo']['id']}/generate",
+        form={"_token": token},
+    )
     assert response.status == 200
     assert "pdf" in (response.headers.get("content-type") or "")
     assert response.body().startswith(b"%PDF")
     assert "atestado_160002.pdf" in (response.headers.get("content-disposition") or "")
+
+
+@pytest.mark.p0
+def test_cen_certificate_008_aluno_solicita_atestado_com_protocolo(page_as, manifest):
+    page = page_as("aluno_concluido")
+    page.goto(f"{BASE_URL}/certificates")
+    expect(page.get_by_role("button", name="Solicitar Atestado").first).to_be_visible()
+
+    token = page.locator('meta[name="csrf-token"]').first.get_attribute("content")
+    response = page.request.post(
+        f"{BASE_URL}/certificates/{manifest['selections']['concluido']['id']}/request",
+        form={"_token": token},
+    )
+    assert response.status == 200
+
+    row = fetch_one(
+        "select protocol, status from certificate_requests where selection_id = %s order by id desc limit 1",
+        (manifest["selections"]["concluido"]["id"],),
+    )
+    assert row is not None
+    assert re.match(r"^\d{8}-[A-Z0-9]{10}$", row["protocol"])
+    assert row["status"] == "enviado"
+
+    page.goto(f"{BASE_URL}/certificates")
+    expect(page.locator("body")).to_contain_text(row["protocol"])

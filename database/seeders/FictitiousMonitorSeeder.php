@@ -11,8 +11,11 @@ use App\Models\Requisition;
 use App\Models\Student;
 use App\Models\Enrollment;
 use App\Models\Selection;
+use App\Models\Frequency;
+use App\Models\CertificateRequest;
 use App\Models\ClassSchedule;
 use App\Models\MailTemplate;
+use App\Enums\SelectionStatus;
 use App\Services\SchoolTermLocator;
 
 class FictitiousMonitorSeeder extends Seeder
@@ -36,22 +39,22 @@ class FictitiousMonitorSeeder extends Seeder
     public function run()
     {
         MailTemplate::firstOrCreate(['mail_class' => 'NotifyCertificateRequest'], [
-            'name' => 'Notificação de solicitação de certificado de monitoria',
-            'description' => 'E-mail enviado à Secretaria sobre solicitação de certificado de monitoria',
+            'name' => 'Notificação de solicitação de atestado de monitoria',
+            'description' => 'E-mail enviado à Secretaria sobre solicitação de atestado de monitoria',
             'mail_class' => 'NotifyCertificateRequest',
             'sending_frequency' => 'Manual',
             'sending_date' => null,
             'sending_hour' => null,
             'active' => true,
-            'subject' => '[Sistema de Monitoria] Solicitação de Certificado de Monitoria - {{ $student->nompes }}',
+            'subject' => '[Sistema de Monitoria] Solicitação de Atestado de Monitoria - {{ $student->nompes }}',
             'body' => '<div>Olá,</div>
 <div>&nbsp;</div>
 <div>
-<div>O aluno-monitor <strong>{{ $student->nompes }}</strong> (Nº USP {{ $student->codpes }}) solicitou o Certificado de Monitoria da disciplina <strong>{{ $schoolclass->coddis }} - {{ $schoolclass->nomdis }}</strong>, referente ao <strong>{{ $schoolterm->period }}</strong> de <strong>{{ $schoolterm->year }}</strong>.</div>
+<div>O aluno-monitor <strong>{{ $student->nompes }}</strong> (Nº USP {{ $student->codpes }}) solicitou o Atestado de Monitoria da disciplina <strong>{{ $schoolclass->coddis }} - {{ $schoolclass->nomdis }}</strong>, referente ao <strong>{{ $schoolterm->period }}</strong> de <strong>{{ $schoolterm->year }}</strong>.</div>
 </div>
 <div>&nbsp;</div>
 <div>
-<div>Segue em anexo o certificado gerado pelo Sistema de Monitoria. Encaminhe-o ao USP ASSINA para validação e posterior envio ao aluno.</div>
+<div>Segue em anexo o atestado gerado pelo Sistema de Monitoria. Encaminhe-o ao USP ASSINA para validação e posterior envio ao aluno.</div>
 </div>
 <div>&nbsp;</div>
 <div>
@@ -126,7 +129,7 @@ class FictitiousMonitorSeeder extends Seeder
             [
                 'requested_number' => 1,
                 'priority' => '1',
-                'comments' => 'Solicitação fictícia para teste do certificado.',
+                'comments' => 'Solicitação fictícia para teste do atestado.',
             ]
         );
 
@@ -144,7 +147,7 @@ class FictitiousMonitorSeeder extends Seeder
                 'disponibilidade_diurno' => 1,
                 'disponibilidade_noturno' => 0,
                 'preferencia_horario' => 'Manhã',
-                'observacoes' => 'Inscrição fictícia para teste do certificado.',
+                'observacoes' => 'Inscrição fictícia para teste do atestado.',
             ]
         );
 
@@ -158,8 +161,34 @@ class FictitiousMonitorSeeder extends Seeder
             [
                 'selecionado_sem_inscricao' => 0,
                 'codpescad' => 1,
-                'sitatl' => 'Concluido',
+                'sitatl' => SelectionStatus::Concluido->value,
                 'motdes' => null,
+            ]
+        );
+
+        foreach ($schoolterm->period === '1° Semestre' ? [3, 4, 5, 6] : [8, 9, 10, 11] as $month) {
+            Frequency::updateOrCreate(
+                [
+                    'student_id' => $student->id,
+                    'school_class_id' => $schoolclass->id,
+                    'month' => $month,
+                ],
+                [
+                    'school_term_id' => $schoolterm->id,
+                    'registered' => true,
+                ]
+            );
+        }
+
+        CertificateRequest::updateOrCreate(
+            ['selection_id' => $selection->id],
+            [
+                'requested_by_user_id' => null,
+                'requested_codpes' => (string) $student->codpes,
+                'school_term_id' => $schoolterm->id,
+                'requested_at' => now(),
+                'status' => CertificateRequest::STATUS_ENVIADO,
+                'protocol' => 'EXEMPLO-'.$selection->id,
             ]
         );
 

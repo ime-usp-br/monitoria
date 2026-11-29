@@ -4,20 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Enums\SelectionStatus;
 use App\Http\Requests\IndexCertificateRequest;
-use Illuminate\Http\Request;
 use App\Models\Selection;
 use App\Models\Student;
 use App\Models\SchoolTerm;
+use App\Services\CertificateService;
 use App\Services\SchoolTermLocator;
-use App\Models\MailTemplate;
-use App\Mail\NotifyCertificateRequest;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Ismaelw\LaraTeX\LaraTeX;
 use Auth;
 use Session;
 
 class CertificateController extends Controller
 {
+    public function __construct(private CertificateService $certificateService)
+    {
+    }
+
     public function index(IndexCertificateRequest $request)
     {
         if(Auth::check()){
@@ -56,7 +59,6 @@ class CertificateController extends Controller
                 ->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])
                 ->get()->sortBy(["schoolclass.schoolterm.year", "schoolclass.schoolterm.period"])->reverse();
         }
-        
 
         if($selections->isEmpty()){
             Session::flash("alert-warning", "Você não realizou nenhuma monitoria.");
@@ -66,52 +68,66 @@ class CertificateController extends Controller
         return view('certificates.index', compact(['selections','schoolterm']));
     }
 
-    public function make(Selection $selection)
+    public function request(Request $request, Selection $selection)
     {
-        $isSecretariaAdmin = false;
+        $this->authorizeRequest($selection);
 
-        if(Auth::check()){
-            if(!Auth::user()->hasRole(["Secretaria", "Administrador"])){
-                if($selection->student_id != (Student::where("codpes", Auth::user()->codpes)->first()->id ?? "")){
-                    abort(403);
-                }
-            }else{
-                $isSecretariaAdmin = true;
-            }
-        }else{
-            return redirect("login");
+        try {
+            $certificateRequest = $this->certificateService->request($selection, Auth::user());
+        } catch (ValidationException $exception) {
+            Session::flash('alert-warning', $exception->errors()['certificate'][0] ?? 'Não foi possível solicitar o Atestado de Monitoria.');
+            return back();
         }
 
-        $status = SelectionStatus::fromLegacy($selection->sitatl);
+        Session::flash(
+            'alert-info',
+            'Sua solicitação de Atestado de Monitoria foi registrada. Protocolo: '.$certificateRequest->protocol
+            .'. A Secretaria de Monitoria será notificada e o atestado, após validação no USP ASSINA, será enviado a você por e-mail.'
+        );
 
-        if($status === SelectionStatus::Concluido || $status === SelectionStatus::Ativo){
-            // Para a Secretaria/Administrador, que encaminha ao USP ASSINA,
-            // o certificado é gerado normalmente (sem assinatura em foto).
-            if($isSecretariaAdmin){
-                $template = $status === SelectionStatus::Concluido ? "certificates.completed" : "certificates.ongoing";
-                return (new LaraTeX($template))->with([
-                    'selection' => $selection,
-                ])->download('atestado_' . $selection->student->codpes . '.pdf');
-            }
+        return back();
+    }
 
-            // Para o aluno, o certificado não vai mais direto ao aluno com a
-            // assinatura em foto: o sistema avisa a Secretaria da solicitação,
-            // que encaminha ao USP ASSINA para validação e posterior envio.
+    public function generate(Selection $selection)
+    {
+        $this->authorizeGenerate();
 
-            $mailtemplate = MailTemplate::where("mail_class", "NotifyCertificateRequest")->where("active", true)->where("sending_frequency", "Manual")->first();
-
-            if(!$mailtemplate){
-                Session::flash('alert-warning', 'Não foi encontrado nenhum modelo de e-mail ativo com frequência manual para notificar a Secretaria sobre a solicitação de certificado.');
-                return back();
-            }
-
-            $secretariaEmail = config('certificate.secretaria_email');
-            if($secretariaEmail){
-                Mail::to($secretariaEmail)->send(new NotifyCertificateRequest($selection, $mailtemplate));
-            }
-
-            Session::flash('alert-info', 'Sua solicitação de Certificado de Monitoria foi registrada. A Secretaria de Monitoria será notificada e o certificado, após validação no USP ASSINA, será enviado a você por e-mail.');
+        try {
+            $template = $this->certificateService->templateFor($selection);
+            $filename = $this->certificateService->filenameFor($selection);
+        } catch (ValidationException $exception) {
+            Session::flash('alert-warning', $exception->errors()['certificate'][0] ?? 'Não foi possível gerar o Atestado de Monitoria.');
             return back();
+        }
+
+        return (new LaraTeX($template))->with([
+            'selection' => $selection,
+        ])->download($filename);
+    }
+
+    private function authorizeRequest(Selection $selection): void
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+
+        $user = Auth::user();
+
+        if ($user->hasRole(["Secretaria", "Administrador"])) {
+            return;
+        }
+
+        $studentId = Student::where("codpes", $user->codpes)->value("id");
+
+        if ($studentId === null || (int) $selection->student_id !== (int) $studentId) {
+            abort(403);
+        }
+    }
+
+    private function authorizeGenerate(): void
+    {
+        if (! Auth::check() || ! Auth::user()->hasRole(["Secretaria", "Administrador"])) {
+            abort(403);
         }
     }
 }

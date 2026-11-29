@@ -67,7 +67,8 @@ RUN mkdir -p storage/framework/cache/data \
              storage/app/public \
              bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache public \
-    && chmod -R u+rwX storage bootstrap/cache public
+    && chmod -R u+rwX storage bootstrap/cache public \
+    && chmod +x scripts/*.sh
 
 EXPOSE 9000
 CMD ["php-fpm"]
