@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Znck\Eloquent\Traits\BelongsToThrough;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Student;
@@ -17,7 +18,7 @@ use Carbon\Carbon;
 class Selection extends Model
 {
     use HasFactory;
-    use \Znck\Eloquent\Traits\BelongsToThrough;
+    use BelongsToThrough;
 
     public const MOTIVO_SEM_INSCRICAO = 'eleicao_sem_inscricao';
 

@@ -34,11 +34,7 @@
 !/storage/app/images
 !/storage/app/images/**
 
-# Arquivos Docker/CI/docs da raiz (o diretório docker/ é necessário)
-/docker-compose*.yml
-/Dockerfile
-/Dockerfile.*
-/docs
+# Arquivos Docker/CI/docs da raiz (o diretório docker/ é necessário)/docs
 /README.md
 /supervisor.conf.example
 /e2e

@@ -36,6 +36,9 @@ jobs:
       - name: Build da imagem de teste
         run: docker compose -f docker-compose.test.yml build test
 
+      - name: PHPStan/Larastan (nível 5 + baseline)
+        run: docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
       - name: PHPUnit (stack isolada)
         run: docker compose -f docker-compose.test.yml run --rm test
 
@@ -50,7 +53,7 @@ jobs:
 
       - name: npm ci + npm audit
         run: |
-          docker run --rm -v "$PWD":/app -w /app node:22-alpine sh -c '
+          docker run --rm -v "$PWD":/app -w /app node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a sh -c '
             npm ci --no-audit --no-fund &&
             npm audit
           '

@@ -97,9 +97,9 @@ class KernelScenarioTest extends ScenarioTestCase
         MailTemplate::create(['name' => 'T', 'description' => 'd', 'mail_class' => 'NotifySelectStudent', 'sending_frequency' => 'Única', 'sending_date' => '01/01/2026', 'sending_hour' => '08:00', 'active' => true, 'subject' => 's', 'body' => 'b']);
 
         // executa o schedule:run para garantir que o agendamento não quebra
-        $this->artisan('schedule:run');
+        $this->artisan('schedule:run')->assertExitCode(0);
 
-        $this->assertTrue(true);
+        $this->assertDatabaseHas('mail_templates', ['name' => 'T']);
     }
 
     public function test_cen_kernel_002_disparo_mensal_agenda_monthly_on()

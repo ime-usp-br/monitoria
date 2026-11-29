@@ -38,6 +38,12 @@ class FictitiousMonitorSeeder extends Seeder
      */
     public function run()
     {
+        if (app()->environment('production')) {
+            $this->command?->error('FictitiousMonitorSeeder não pode ser executado em produção: ele cria dados fictícios de monitoria.');
+
+            return;
+        }
+
         MailTemplate::firstOrCreate(['mail_class' => 'NotifyCertificateRequest'], [
             'name' => 'Notificação de solicitação de atestado de monitoria',
             'description' => 'E-mail enviado à Secretaria sobre solicitação de atestado de monitoria',

@@ -4,6 +4,7 @@ namespace Tests\Feature\Scenario;
 
 use App\Models\Enrollment;
 use App\Models\Frequency;
+use Carbon\Carbon;
 
 class TutorScenarioTest extends ScenarioTestCase
 {
@@ -87,50 +88,53 @@ class TutorScenarioTest extends ScenarioTestCase
 
     public function test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro_nao_registrado()
     {
-        $fixture = $this->envWithSelection();
-        $selection = $fixture['selection'];
-        $currentMonth = (int) date('m');
-        $futureMonth = $currentMonth < 12 ? $currentMonth + 1 : null;
+        Carbon::setTestNow(Carbon::create(2026, 8, 15, 12, 0));
 
-        $current = Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $currentMonth, 'registered' => false]);
-        $future = $futureMonth !== null
-            ? Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $futureMonth, 'registered' => false])
-            : null;
-        $past = null;
-        if ($currentMonth > 1) {
+        try {
+            $fixture = $this->envWithSelection();
+            $selection = $fixture['selection'];
+            $currentMonth = (int) now()->month;
+            $futureMonth = $currentMonth + 1;
+
+            $current = Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $currentMonth, 'registered' => false]);
+            $future = Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $futureMonth, 'registered' => false]);
             $past = Frequency::create(['student_id' => $selection->student_id, 'school_class_id' => $selection->school_class_id, 'month' => $currentMonth - 1, 'registered' => true]);
-        }
 
-        $this->from('/tutors')->actingAs($fixture['env']['secretaria'])
-            ->patch('/tutors/revoke/'.$selection->id, ['motdes' => 'motivo'])
-            ->assertRedirect();
+            $this->from('/tutors')->actingAs($fixture['env']['secretaria'])
+                ->patch('/tutors/revoke/'.$selection->id, ['motdes' => 'motivo'])
+                ->assertRedirect();
 
-        $remaining = Frequency::where('student_id', $selection->student_id)
-            ->where('school_class_id', $selection->school_class_id)
-            ->pluck('id')->all();
+            $remaining = Frequency::where('student_id', $selection->student_id)
+                ->where('school_class_id', $selection->school_class_id)
+                ->pluck('id')->all();
 
-        $this->assertContains($current->id, $remaining);
-        if ($past !== null) {
+            $this->assertContains($current->id, $remaining);
             $this->assertContains($past->id, $remaining);
-        }
-        if ($future !== null) {
             $this->assertNotContains($future->id, $remaining);
+        } finally {
+            Carbon::setTestNow();
         }
     }
 
     public function test_cen_tutor_008_revoke_define_desligado_com_motivo_e_data_de_fim()
     {
-        $fixture = $this->envWithSelection();
-        $selection = $fixture['selection'];
+        Carbon::setTestNow(Carbon::create(2026, 8, 15, 12, 0));
 
-        $this->from('/tutors')->actingAs($fixture['env']['secretaria'])
-            ->patch('/tutors/revoke/'.$selection->id, ['motdes' => 'não compareceu'])
-            ->assertRedirect();
+        try {
+            $fixture = $this->envWithSelection();
+            $selection = $fixture['selection'];
 
-        $selection->refresh();
-        $this->assertSame('Desligado', $selection->sitatl);
-        $this->assertSame('não compareceu', $selection->motdes);
-        $this->assertSame(date('d/m/Y'), $selection->dtafimvin);
+            $this->from('/tutors')->actingAs($fixture['env']['secretaria'])
+                ->patch('/tutors/revoke/'.$selection->id, ['motdes' => 'não compareceu'])
+                ->assertRedirect();
+
+            $selection->refresh();
+            $this->assertSame('Desligado', $selection->sitatl);
+            $this->assertSame('não compareceu', $selection->motdes);
+            $this->assertSame('15/08/2026', $selection->dtafimvin);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_cen_tutor_009_turn_into_volunteer_exige_secretaria_admin_e_selecao_ativa()

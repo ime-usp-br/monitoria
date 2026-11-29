@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Znck\Eloquent\Traits\BelongsToThrough;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Selection;
@@ -12,7 +13,7 @@ use App\Models\SchoolTerm;
 class SelfEvaluation extends Model
 {
     use HasFactory;
-    use \Znck\Eloquent\Traits\BelongsToThrough;
+    use BelongsToThrough;
 
 
     protected $fillable = [

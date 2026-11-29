@@ -33,8 +33,7 @@ def test_link_assinado_registra_frequencia(page_as, manifest):
         (month for month in months if month < today.month or (month == today.month and today.day >= 20)),
         None,
     )
-    if target is None:
-        pytest.skip("Nenhum mês passado/liberado para registrar frequência neste período.")
+    assert target is not None, "Fixture deve oferecer mês passado ou dia >= 20 para registrar frequência"
 
     before = fetch_one(
         "select registered from frequencies where student_id = %s and school_class_id = %s and month = %s",
@@ -117,8 +116,7 @@ def test_cen_frequency_008_update_bloqueado_para_mes_futuro(anonymous_page, mani
     }
     assert future, "Fixture de frequência futura ausente"
     month, _ = next(iter(future.items()))
-    if month <= clock.now().month:
-        pytest.skip("Mês futuro não disponível no calendário atual")
+    assert month > clock.now().month, "Fixture futura deve ser posterior ao mês congelado do E2E"
 
     anonymous_page.goto(manifest["urls"]["frequency_signed"])
     row = anonymous_page.locator("tr", has=anonymous_page.get_by_role("cell", name=str(month), exact=True))

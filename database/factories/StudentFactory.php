@@ -6,15 +6,12 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 
 class StudentFactory extends Factory
 {
-    /**
-     * Define the model's default state.
-     *
-     * @return array
-     */
     public function definition()
     {
         return [
-            //
+            'codpes' => $this->faker->unique()->numerify('1#######'),
+            'nompes' => $this->faker->unique()->name(),
+            'codema' => $this->faker->unique()->safeEmail(),
         ];
     }
 }

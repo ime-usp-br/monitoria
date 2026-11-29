@@ -10,10 +10,6 @@ class ComposeSchedulerTest extends TestCase
 {
     public function test_compose_tem_servico_scheduler_com_role_e_stop_grace_period()
     {
-        if (! is_file(base_path('docker-compose.yml'))) {
-            $this->markTestSkipped('docker-compose.yml não é copiado para a imagem de teste; validado por make prod-check/CI no host.');
-        }
-
         $compose = Yaml::parseFile(base_path('docker-compose.yml'));
 
         $this->assertArrayHasKey('scheduler', $compose['services']);
@@ -38,10 +34,6 @@ class ComposeSchedulerTest extends TestCase
 
     public function test_check_deploy_contract_passa_e_falha_sem_scheduler()
     {
-        if (! is_file(base_path('docker-compose.yml'))) {
-            $this->markTestSkipped('docker-compose.yml não é copiado para a imagem de teste; validado por make prod-check/CI no host.');
-        }
-
         $script = base_path('scripts/check-deploy-contract.sh');
 
         $ok = new Process(['bash', $script, 'docker-compose.yml'], base_path());

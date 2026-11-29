@@ -374,6 +374,8 @@ docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpstan analy
   ícones e limites/feedback de formulário).
 - **CI:** Larastan antes do PHPUnit e imagem Node fixada por digest (`TEC-06`).
 
+**Resultado do `P1-C11`:** 515 testes PHPUnit passando (2.530 asserções), PHPStan nível 5 sem erros fora da baseline e 218 testes Playwright passando; sem `skip` em fluxos P0.
+
 ## Testes E2E (Playwright)
 
 A suíte E2E usa Playwright + pytest em um stack Docker descartável, com banco MariaDB 10.5 dedicado (compatível com o dump de produção), `senhaunica-faker` e Mailpit. A execução oficial é **somente em Chromium** (`DEC-25`).

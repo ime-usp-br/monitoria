@@ -287,17 +287,6 @@ class SchoolClassScenarioTest extends ScenarioTestCase
         $this->assertDatabaseHas('departments', ['nomabvset' => 'MAP']);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('replicado_dependent_provider')]
-    public function test_replicado_dependent_cases_append_nothing()
-    {
-        $this->assertTrue(true);
-    }
-
-    public static function replicado_dependent_provider(): array
-    {
-        return [[]];
-    }
-
     // ------------------------------------------------------------------
 
     protected function storePayload(SchoolTerm $term): array
