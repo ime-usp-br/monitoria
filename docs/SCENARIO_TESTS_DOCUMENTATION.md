@@ -212,26 +212,32 @@ Para todos os cenários, assumir disponíveis:
 - **Então** internamente a data de início é armazenada como `startOfDay` (2026-02-01 00:00:00) e a de fim como `endOfDay` (2026-02-28 23:59:59)
 - **E** os accessors retornam os valores no formato `d/m/Y`
 
-### CEN-SCHOOLTERM-020 — Auxiliar de período de solicitação
+### CEN-SCHOOLTERM-020 — Auxiliar de período de solicitação (último dia inclusivo)
 - **Dado** um período com `start_date_requisitions=01/02/2026` e `end_date_requisitions=28/02/2026`
 - **Quando** a hora atual é 15/02/2026
 - **Então** `isRequisitionPeriod()` retorna `true`
-- **Quando** a hora atual é 01/03/2026
-- **Então** `isRequisitionPeriod()` retorna `false`
+- **Quando** a hora atual é 28/02/2026 23:59:59 (`America/Sao_Paulo`)
+- **Então** `isRequisitionPeriod()` e `getSchoolTermInRequisitionPeriod()` ainda retornam o período
+- **Quando** a hora atual é 01/03/2026 00:00:00
+- **Então** retornam `false`/`null`
 
-### CEN-SCHOOLTERM-021 — Auxiliar de período de inscrição
+### CEN-SCHOOLTERM-021 — Auxiliar de período de inscrição (último dia inclusivo)
 - **Dado** um período com `start_date_enrollments=01/03/2026` e `end_date_enrollments=31/03/2026`
 - **Quando** a hora atual é 10/03/2026
 - **Então** `isEnrollmentPeriod()` retorna `true`
-- **Quando** a hora atual é 01/04/2026
-- **Então** `isEnrollmentPeriod()` retorna `false`
+- **Quando** a hora atual é 31/03/2026 23:59:59
+- **Então** `isEnrollmentPeriod()` e `getSchoolTermInEnrollmentPeriod()` ainda retornam o período
+- **Quando** a hora atual é 01/04/2026 00:00:00
+- **Então** retornam `false`/`null`
 
-### CEN-SCHOOLTERM-022 — Auxiliar de período de avaliação
+### CEN-SCHOOLTERM-022 — Auxiliar de período de avaliação (último dia inclusivo)
 - **Dado** um período com `start_date_evaluations=01/07/2026` e `end_date_evaluations=31/07/2026`
 - **Quando** a hora atual é 15/07/2026
 - **Então** `isInEvaluationPeriod()` (instância) retorna `true`
-- **Quando** a hora atual é 01/08/2026
-- **Então** `isInEvaluationPeriod()` retorna `false`
+- **Quando** a hora atual é 31/07/2026 23:59:59
+- **Então** instância e `isEvaluationPeriod()` estático retornam `true`
+- **Quando** a hora atual é 01/08/2026 00:00:00
+- **Então** retornam `false`
 
 ---
 
@@ -321,11 +327,11 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `Secretaria` ou `Admin` acessa `schoolclasses.index`
 - **Então** todas as turmas do período são listadas
 
-### CEN-SCHOOLCLASS-013 — Index seleciona período Em Andamento/Em Preparação ou o mais recente
+### CEN-SCHOOLCLASS-013 — Index seleciona período da etapa via SchoolTermLocator
 - **Dado** um período Em Andamento (ou Em Preparação) existente
 - **Quando** `schoolclasses.index` é acessado sem `periodoId`
-- **Então** o período correspondente à etapa é selecionado
-- **Dado** que não há período Em Andamento/Em Preparação, mas há períodos antigos
+- **Então** `SchoolTermLocator::forStage('turmas')` seleciona Em Preparação e, na ausência, Em Andamento
+- **Dado** que não há período Em Preparação/Em Andamento, mas há períodos antigos
 - **Quando** `schoolclasses.index` é acessado sem `periodoId`
 - **Então** o período mais recente é selecionado
 
@@ -672,12 +678,15 @@ Para todos os cenários, assumir disponíveis:
 
 ## 8. Cenários — Seleção de Monitores (`Selection`)
 
-### CEN-SELECTION-001 — Index exige período vigente e permissão Selecionar monitor
-- **Dado** que não existe período vigente
+### CEN-SELECTION-001 — Index exige período da etapa e permissão Selecionar monitor
+- **Dado** que não existe período Em Preparação nem Em Andamento
 - **Quando** um usuário com `Selecionar monitor` acessa `selections.index`
-- **Então** o acesso é bloqueado (período vigente exigido)
+- **Então** o acesso é bloqueado (período da etapa exigido)
+- **Dado** um período apenas Em Preparação
+- **Quando** o usuário acessa `selections.index`
+- **Então** a tela abre normalmente (a etapa de seleção aceita Em Preparação, sem singleton global)
 - **Dado** um usuário sem a permissão `Selecionar monitor`
-- **Quando** ele acessa `selections.index` com período vigente
+- **Quando** ele acessa `selections.index` com período válido
 - **Então** o acesso é negado
 
 ### CEN-SELECTION-002 — Index da Secretaria/Admin/Presidente lista solicitações de todas as turmas do período vigente
@@ -1675,8 +1684,10 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | Auditoria (`AuditLogScenarioTest`, `AuditLogTest`) | §4.23 (schema imutável, `AuditLogger`), §5.1 (serviço transversal), §15 (Gate `visualizar auditoria`) |
 | Integridade referencial (`ReferentialIntegrityTest`) | §4.4–§4.22 (FKs `restrict`, unique de avaliações/cursos, exceção de bolsas), `database/diagnostics/orphans.sql` |
 | Exclusão de cadastros (`DeletionGuardScenarioTest`) | §5.1 (`DeletionGuard`), §6.1–§6.8 (`destroy` reais), §7.1/§7.3 (bloqueio por histórico), modal `partials.deleteConfirm` |
+| Fronteiras de calendário (`CalendarBoundaryTest`) | §3.1 (23:59:59 em `America/Sao_Paulo`), §7, §8 (`CalendarWindow`) |
+| Escopo de turma por período (`SchoolClassTermScopeTest`) | §4.4 (unique com `school_term_id`), §6.2 (`store`/`import`/`search` escopados), §7 (`SchoolTermLocator`) |
 
-**Totais:** 22 grupos de cenários, **236 cenários** (distribuídos por: 22 Período Letivo, 16 Turma, 6 Docente, 18 Solicitação, 4 Aluno, 7 Histórico, 16 Inscrição, 18 Seleção, 11 Frequência, 11 Monitor, 7 Atestado, 15 Autoavaliação, 10 Aval. Docente, 13 Modelo de E-mail, 16 Disparo de E-mails, 10 Usuário, 7 Relatório, 2 Jobs, 8 Kernel, 10 Comandos, 9 Replicado).
+**Totais:** 25 grupos de cenários, **236 cenários** (distribuídos por: 22 Período Letivo, 16 Turma, 6 Docente, 18 Solicitação, 4 Aluno, 7 Histórico, 16 Inscrição, 18 Seleção, 11 Frequência, 11 Monitor, 7 Atestado, 15 Autoavaliação, 10 Aval. Docente, 13 Modelo de E-mail, 16 Disparo de E-mails, 10 Usuário, 7 Relatório, 2 Jobs, 8 Kernel, 10 Comandos, 9 Replicado).
 
 ---
 

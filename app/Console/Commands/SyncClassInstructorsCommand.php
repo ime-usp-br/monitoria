@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use App\Models\Instructor;
 use App\Models\Department;
 use Carbon\Carbon;
@@ -105,7 +106,7 @@ class SyncClassInstructorsCommand extends Command
             return SchoolTerm::find($schoolTermId);
         }
 
-        return SchoolTerm::getOpenSchoolTerm();
+        return app(SchoolTermLocator::class)->forStage('turmas');
     }
 
     /**

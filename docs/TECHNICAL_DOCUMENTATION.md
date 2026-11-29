@@ -131,15 +131,13 @@ As janelas de datas continuam controlando o acesso:
   A migration `normalize_legacy_statuses` normaliza os dados existentes e tem
   `down()` reversível. `SchoolTerm::status_enum` expõe o Enum sem quebrar a
   coluna legada `status`.
-- **Datas civis inclusivas:** todas as janelas valem **até 23:59:59 do último dia**, no fuso `America/Sao_Paulo`, exibido claramente na interface (`DEC-07`).
-- **Proibição de sobrescrita silenciosa:** o formulário de cadastro deve **rejeitar** um `(ano, semestre)` que já exista. Alterações em período existente só pela função **Editar**, com confirmação e registro em auditoria. O código atual usa `updateOrCreate` no `store`, o que sobrescreve silenciosamente; isso será corrigido na Fase 2.
-- **Edital com link público e compartilhável:** o download do Edital passa a ser um **link `GET` direto, estável e compartilhável pelo identificador do semestre** (`DEC-23`).
+- **Datas civis inclusivas (`P0-C08`):** todas as janelas valem **até 23:59:59 do último dia**, no fuso `America/Sao_Paulo`; `CalendarWindow` centraliza `endOfDayInclusive`, `isOpen` e `timezone`, usado por `SchoolTerm` e pelos helpers de turma.
+- **Sem singleton de período (`P0-C08`):** `SchoolTermLocator` resolve o período por etapa (`turmas`/`solicitacao`/`inscricao`/`selecao` = Em Preparação com fallback Em Andamento; `frequencia`/`desligamento`/`avaliacao` = Em Andamento; `encerrado`/`atestado`/`relatorio` = Encerrado/`periodoId`), com memoização por instância, e substitui os usos de `getOpenSchoolTerm()`.
+- **Proibição de sobrescrita silenciosa:** o formulário de cadastro **rejeita** um `(ano, semestre)` que já exista (`P0-C07`). Alterações em período existente só pela função **Editar**, com confirmação e registro em auditoria.
+- **Edital com link público e compartilhável:** o download do Edital passa a ser um **link `GET` direto, estável e compartilhável pelo identificador do semestre** (`DEC-23`, planejado para `P1-C01`).
 - **Mutators:** os campos de data de `SchoolTerm` são armazenados/recuperados no formato `d/m/Y`; datas de início usam `startOfDay` e datas de fim `endOfDay`, e os accessors retornam `d/m/Y`.
 
-> **[Alvo Fase 2 — DEC-07 / DEC-23]:** fazer o `store` rejeitar
-> duplicidade em vez de `updateOrCreate`; trocar o download de edital de `POST`
-> com caminho de pasta por `GET` estável por semestre; aplicar validações de
-> janela com 23:59:59 em `America/Sao_Paulo`.
+> **Implementado (`P0-C07`/`P0-C08`):** duplicidade rejeitada sem `updateOrCreate`, janelas inclusivas até 23:59:59 em `America/Sao_Paulo` e resolução explícita de período por etapa. O link `GET` estável do edital permanece no `P1-C01`.
 
 ---
 
@@ -163,7 +161,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `codset` (única); `nomabvset`; `nomset`; `sglund`; `nomund`.
 
 ### 4.4 `school_classes`
-`id` PK; `school_term_id` FK→school_terms (`restrict`); `department_id` FK→departments (`restrict`); `codtur`; `tiptur` nullable; `nomdis` nullable; `coddis`; `dtainitur` nullable; `dtafimtur` nullable. **Única: `(codtur, coddis)`.**
+`id` PK; `school_term_id` FK→school_terms (`restrict`); `department_id` FK→departments (`restrict`); `codtur`; `tiptur` nullable; `nomdis` nullable; `coddis`; `dtainitur` nullable; `dtafimtur` nullable. **Única: `(codtur, coddis, school_term_id)`** desde o `P0-C08`, permitindo a mesma turma em semestres distintos.
 
 ### 4.5 `instructors`
 `id` PK; `department_id` FK→departments (`restrict`); `codpes`; `nompes`; `codema`. **Única: `(codpes, nompes)`.**
@@ -393,13 +391,13 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 
 | Método | Permissão | Comportamento |
 |--------|-----------|---------------|
-| `index` | `visualizar turma` | Seleciona o período (dado `periodoId` ou período vigente, senão o mais recente). **Escopo por papel:** `Docente` (não Membro) → turmas em que é instrutor; `Membro Comissão` (não Secretaria) → turmas do próprio departamento; senão todas as turmas do período. |
+| `index` | `visualizar turma` | Seleciona o período (`periodoId`, etapa `turmas` via `SchoolTermLocator`, senão o mais recente). **Escopo por papel:** `Docente` (não Membro) → turmas em que é instrutor; `Membro Comissão` (não Secretaria) → turmas do próprio departamento; senão todas as turmas do período. |
 | `create` | `criar turma` | Associa nova turma ao período escolhido; popula departamentos do Replicado (`Department::getFromReplicadoByInstitute(config('monitoria.unidade'))`). |
-| `store` | `criar turma` | Busca turma por `(codtur, coddis)`; se não existir, cria e anexa instrutores (`Instructor::firstOrCreate(getFromReplicadoByCodpes)`) e horários. Se a turma existe **sem instrutores**, anexa instrutores + horários e atualiza. Se existe com instrutores → aviso "já cadastrada". |
+| `store` | `criar turma` | Busca turma por `(codtur, coddis)` **escopada ao `school_term_id`**; se não existir no período, cria e anexa instrutores (`Instructor::firstOrCreate(getFromReplicadoByCodpes)`) e horários. Se existe no período **sem instrutores**, anexa instrutores + horários e atualiza; com instrutores → aviso "já cadastrada". A mesma `codtur/coddis` em outro período não é reaproveitada. |
 | `edit` | `editar turma` | Formulário de edição. |
 | `update` | `editar turma` | Desanexa e reanexa instrutores (usando `Pessoa::obterNome`) e horários; atualiza a turma. |
 | `destroy` | `deletar turma` | `DeletionGuard` bloqueia se houver inscrições, solicitações, seleções ou frequências. Turma vazia: desanexa instrutores/horários, audita e exclui em transação (`DEC-05`, sem cascata destrutiva). |
-| `import` | `importar turmas do replicado` | Se `IS_SUPERVISOR_CONFIG=true`, despacha o job `ProcessGetSchoolClassesFromReplicado`; senão, importa de forma síncrona via `SchoolClass::getFromReplicadoBySchoolTerm`. |
+| `import` | `importar turmas do replicado` | Se `IS_SUPERVISOR_CONFIG=true`, despacha o job `ProcessGetSchoolClassesFromReplicado`; senão, importa de forma síncrona via `SchoolClass::getFromReplicadoBySchoolTerm`. Em ambos os caminhos, a busca por `(codtur, coddis)` usa `whereBelongsTo($schoolTerm)`. |
 | `search` | `visualizar turma` | Filtra turmas de um período por `coddis`. |
 | `enrollments` | `visualizar inscrição` | Renderiza a view de inscrições da turma. |
 | `electedTutors` | `registrar frequencia` | Renderiza a view de monitores eleitos de uma turma. |
@@ -696,6 +694,8 @@ Esses controllers de recurso existem, mas **todos os métodos são stubs vazios*
 8. **Fechamento:** na data final, o agendador transforma `Ativo` → `Concluído`, com recuperação de atrasos; Admin/Secretaria podem **Desligar** um monitor a qualquer momento (motivo + data de fim, preservando histórico).
 9. **Pós-período:** **Atestado de Monitoria** para `Ativo` (vínculo em andamento) e `Concluído` (com frequência mínima); relatórios agregados em LaTeX, com cache por semestre.
 
+> **Resolução de período (`P0-C08`):** cada etapa consulta `SchoolTermLocator` com a etapa correta em vez de um singleton global; todas as janelas usam `CalendarWindow` e são inclusivas até 23:59:59 em `America/Sao_Paulo`.
+
 ### 7.2 Eleição de um monitor (criação de seleção)
 ```
 SelectionController@store (alvo Fase 2)
@@ -757,7 +757,7 @@ Se a inscrição do aluno está associada a uma `Selection` (ou seja, foi seleci
    - `Mensal`: quando `now.day == sending_date` e `now == sending_hour` (dia 31 ajustado para o último dia válido do mês).
    - `Inicio do período de avaliação`: para cada período com `start_date_evaluations >= now - sending_date`, envia em `start_date_evaluations + sending_date` dias.
    - `Final do período de avaliação`: para cada período com `end_date_evaluations >= now + sending_date`, envia em `end_date_evaluations - sending_date` dias.
-2. **Fechamento automático do período**: `ScheduledTasks::closeFinishedTerms()` percorre os períodos vencidos e, na data final às 23:59, transforma as seleções `Ativo` em `Concluído`.
+2. **Fechamento automático do período**: `ScheduledTasks::closeFinishedTerms()` percorre os períodos vencidos e, na data final às 23:59, transforma as seleções `Ativo` em `Concluído`. As consultas usam `SchoolClass::whereInOpenSchoolTerm()` (agora estritamente `Em Andamento`) e as janelas de avaliação usam `CalendarWindow` até 23:59:59 do último dia.
 
 `sendEmail(MailTemplate)` despacha por `mail_class` (as mesmas classes de e-mail do EmailController) usando os mesmos filtros de consulta; e-mails de frequência incluem URLs assinadas para as rotas de exibição.
 

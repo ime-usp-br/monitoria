@@ -11,6 +11,7 @@ use App\Models\Selection;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use Auth;
 use Session;
 
@@ -31,11 +32,7 @@ class FrequencyController extends Controller
             return redirect("login");
         }
 
-        $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-        if(!$schoolterm){
-            $schoolterm = SchoolTerm::getLatest();
-        }
+        $schoolterm = app(SchoolTermLocator::class)->forStage('frequencia');
     
 
         if(!$schoolterm){

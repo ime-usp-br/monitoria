@@ -9,6 +9,7 @@ use App\Http\Requests\CreateInstructorEvaluationRequest;
 use Illuminate\Support\Facades\Hash;
 use App\Models\InstructorEvaluation;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use App\Models\Selection;
 use Auth;
 use Gate;
@@ -36,11 +37,7 @@ class InstructorEvaluationController extends Controller
         if(isset($validated['periodoId'])){
             $schoolterm = SchoolTerm::find($validated['periodoId']);
         }else{
-            $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-            if(!$schoolterm){
-                $schoolterm = SchoolTerm::getLatest();
-            }
+            $schoolterm = app(SchoolTermLocator::class)->forStage('avaliacao');
         }
 
         if(!$schoolterm){

@@ -16,14 +16,22 @@ use App\Models\Student;
 
 class SelectionScenarioTest extends ScenarioTestCase
 {
-    public function test_cen_selection_001_index_exige_periodo_aberto_e_permissao()
+    public function test_cen_selection_001_index_exige_periodo_da_etapa_e_permissao()
     {
         $secretaria = $this->secretaria();
 
-        // sem período aberto
+        // sem período Em Preparação/Em Andamento
         $this->createClosedTerm();
         $this->from('/selections')->actingAs($secretaria)->get('/selections')->assertRedirect();
         $this->assertSessionHasWarningContaining('aberto');
+
+        // Em Preparação é aceito pela etapa de seleção (sem singleton global)
+        SchoolTerm::create(array_merge($this->openTermAttributes(), [
+            'year' => (int) now()->format('Y') + 1,
+            'period' => '2° Semestre',
+            'status' => SchoolTermStatus::EmPreparacao->value,
+        ]));
+        $this->actingAs($secretaria)->get('/selections')->assertOk();
 
         // sem permissão
         $this->createOpenTerm();

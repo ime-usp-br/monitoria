@@ -9,6 +9,7 @@ use App\Http\Requests\CreateSelfEvaluationRequest;
 use Illuminate\Support\Facades\Hash;
 use App\Models\SelfEvaluation;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use App\Models\Selection;
 use App\Models\Student;
 use Auth;
@@ -37,11 +38,7 @@ class SelfEvaluationController extends Controller
         if(isset($validated['periodoId'])){
             $schoolterm = SchoolTerm::find($validated['periodoId']);
         }else{
-            $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-            if(!$schoolterm){
-                $schoolterm = SchoolTerm::getLatest();
-            }
+            $schoolterm = app(SchoolTermLocator::class)->forStage('avaliacao');
         }
 
         if(!$schoolterm){

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use App\Models\Selection;
 use App\Models\Student;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use App\Models\MailTemplate;
 use App\Mail\NotifyCertificateRequest;
 use Illuminate\Support\Facades\Mail;
@@ -35,11 +36,10 @@ class CertificateController extends Controller
         if(isset($validated['periodoId'])){
             $schoolterm = SchoolTerm::find($validated['periodoId']);
         }else{
-            $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-            if(!$schoolterm){
-                $schoolterm = SchoolTerm::getLatest();
-            }
+            $locator = app(SchoolTermLocator::class);
+            $schoolterm = $locator->forStage('andamento')
+                ?? $locator->forStage('encerrado')
+                ?? SchoolTerm::getLatest();
         }
 
         if(!$schoolterm){

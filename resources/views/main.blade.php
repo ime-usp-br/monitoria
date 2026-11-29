@@ -13,7 +13,7 @@
                     vivência em ensino-aprendizagem através da assistência supervisionada a alunos e docentes nas disciplinas da graduação, 
                     fornecendo às turmas um canal acessível para atendimento de dúvidas.</p>
 
-            @php $schoolterm = App\Models\SchoolTerm::getOpenSchoolTerm(); @endphp
+            @php $schoolterm = app(\App\Services\SchoolTermLocator::class)->forStage('selecao'); @endphp
             @if($schoolterm)
                 <form method="POST" action="{{ route('schoolterms.download') }}" target="_blank">
                     @csrf

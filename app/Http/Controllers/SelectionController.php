@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\SchoolTermStatus;
 use App\Http\Requests\StoreSelectionRequest;
 use App\Http\Requests\UpdateSelectionRequest;
 use App\Http\Requests\SelectUnenrolledSelectionRequest;
@@ -19,6 +18,7 @@ use App\Models\Frequency;
 use App\Models\Course;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
+use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\DB;
 use Session;
 
@@ -35,7 +35,7 @@ class SelectionController extends Controller
             abort(403);
         }
 
-        $schoolterm = SchoolTerm::getOpenSchoolTerm();
+        $schoolterm = app(SchoolTermLocator::class)->forStage('selecao');
 
         if(!$schoolterm){
             Session::flash('alert-warning', 'Não foi encontrado um periodo letivo com status em aberto.');
@@ -102,7 +102,7 @@ class SelectionController extends Controller
             Course::updateOrCreate(["student_id"=>$inscricao->student->id,"schoolterm_id"=>$inscricao->schoolclass->schoolterm->id],$course);
         }
 
-        $schoolterm = SchoolTerm::getOpenSchoolTerm();
+        $schoolterm = app(SchoolTermLocator::class)->forStage('selecao');
 
         if(!$schoolterm){
             Session::flash('alert-warning', 'Não foi encontrado um periodo letivo com status em aberto.');
@@ -110,7 +110,7 @@ class SelectionController extends Controller
         }
 
         if($inscricao->student->selections()
-                              ->whereHas('schoolclass.schoolterm', function ($query) {return $query->whereIn('status', SchoolTermStatus::openValues());})
+                              ->whereHas('schoolclass', function ($query) use ($schoolterm) { return $query->whereBelongsTo($schoolterm); })
                               ->where('school_class_id', '!=', $inscricao->schoolclass->id)->exists()){
             Session::flash('alert-warning', 'Aluno já foi eleito monitor de outra turma.');
             return back();

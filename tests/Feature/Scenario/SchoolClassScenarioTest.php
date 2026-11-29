@@ -237,21 +237,21 @@ class SchoolClassScenarioTest extends ScenarioTestCase
         $this->assertCount(2, $respAdmin->viewData('turmas'));
     }
 
-    public function test_cen_schoolclass_013_index_seleciona_periodo_aberto_ou_mais_recente()
+    public function test_cen_schoolclass_013_index_seleciona_periodo_da_etapa_sem_singleton()
     {
         $env = $this->seedEnvironment();
         $resp = $this->actingAs($env['secretaria'])->get('/schoolclasses');
         $this->assertSame($env['term']->id, $resp->viewData('schoolterm')->id);
 
         SchoolTerm::where('id', $env['term']->id)->update(['status' => 'Encerrado']);
-        $newer = SchoolTerm::create(array_merge($this->openTermAttributes(), [
+        $preparacao = SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => (int) now()->format('Y') + 1,
             'period' => '2° Semestre',
-            'status' => 'Encerrado',
+            'status' => 'Em Preparação',
         ]));
 
         $resp = $this->actingAs($env['secretaria'])->get('/schoolclasses');
-        $this->assertSame($newer->id, $resp->viewData('schoolterm')->id);
+        $this->assertSame($preparacao->id, $resp->viewData('schoolterm')->id);
     }
 
     public function test_cen_schoolclass_014_busca_de_turmas_por_coddis()

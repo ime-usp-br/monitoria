@@ -18,6 +18,7 @@ use App\Models\Student;
 use App\Models\Frequency;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
+use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\IndexSchoolClassRequest;
@@ -44,7 +45,7 @@ class SchoolClassController extends Controller
         if(isset($validated['periodoId'])){
             $schoolterm = SchoolTerm::find($validated['periodoId']);
         }else{
-            $schoolterm = SchoolTerm::getOpenSchoolTerm();
+            $schoolterm = app(SchoolTermLocator::class)->forStage('turmas');
 
             if(!$schoolterm){
                 $schoolterm = SchoolTerm::getLatest();
@@ -107,7 +108,8 @@ class SchoolClassController extends Controller
 
         $validated = $request->validated();
         $schoolTerm = SchoolTerm::find($validated["periodoId"]);
-        $schoolclass = SchoolClass::where(array_intersect_key($validated, array_flip(array('codtur', 'coddis'))))->first();
+        $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
+            ->where(array_intersect_key($validated, array_flip(array('codtur', 'coddis'))))->first();
 
         if(!$schoolclass){
             $schoolclass = new SchoolClass;
@@ -259,7 +261,8 @@ class SchoolClassController extends Controller
             $turmas = SchoolClass::getFromReplicadoBySchoolTerm($schoolTerm);
 
             foreach($turmas as $turma){
-                $schoolclass = SchoolClass::where(array_intersect_key($turma, array_flip(array('codtur', 'coddis'))))->first();
+                $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
+                    ->where(array_intersect_key($turma, array_flip(array('codtur', 'coddis'))))->first();
     
                 if(!$schoolclass){
                     $schoolclass = new SchoolClass;

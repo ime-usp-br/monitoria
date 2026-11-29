@@ -52,7 +52,8 @@ class ProcessGetSchoolClassesFromReplicado implements ShouldQueue
         $n = 0;
 
         foreach($turmas as $turma){
-            $schoolclass = SchoolClass::where(array_intersect_key($turma, array_flip(array('codtur', 'coddis'))))->first();
+            $schoolclass = SchoolClass::whereBelongsTo($this->schoolterm)
+                ->where(array_intersect_key($turma, array_flip(array('codtur', 'coddis'))))->first();
 
             if(!$schoolclass){
                 $schoolclass = new SchoolClass;

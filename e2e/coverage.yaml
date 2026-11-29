@@ -255,11 +255,12 @@ scenarios:
     status: implemented
   - cen: CEN-SCHOOLCLASS-013
     module: SCHOOLCLASS
-    type: hibrido
+    type: non-ui
     priority: p1
-    test: tests/test_schoolclasses.py
-    nodeid: "tests/test_schoolclasses.py::test_cen_schoolclass_013_index_seleciona_periodo_aberto[chromium]"
+    test: tests/Feature/Scenario/SchoolClassScenarioTest.php
+    nodeid: "tests/Feature/Scenario/SchoolClassScenarioTest.php::test_cen_schoolclass_013_index_seleciona_periodo_da_etapa_sem_singleton"
     status: implemented
+    justification: "Seleção de período por etapa (Em Preparação com fallback Em Andamento) via SchoolTermLocator; a cobertura de mesma codtur em dois semestres está em SchoolClassTermScopeTest."
   - cen: CEN-SCHOOLCLASS-014
     module: SCHOOLCLASS
     type: hibrido

@@ -322,8 +322,13 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         Carbon::setTestNow('2026-02-15 12:00:00');
         $this->assertSame(1, SchoolTerm::isRequisitionPeriod());
 
-        Carbon::setTestNow('2026-03-01 12:00:00');
+        Carbon::setTestNow('2026-02-28 23:59:59');
+        $this->assertSame(1, SchoolTerm::isRequisitionPeriod());
+        $this->assertNotNull(SchoolTerm::getSchoolTermInRequisitionPeriod());
+
+        Carbon::setTestNow('2026-03-01 00:00:00');
         $this->assertSame(0, SchoolTerm::isRequisitionPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInRequisitionPeriod());
 
         Carbon::setTestNow();
     }
@@ -339,8 +344,13 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         Carbon::setTestNow('2026-03-10 12:00:00');
         $this->assertSame(1, SchoolTerm::isEnrollmentPeriod());
 
-        Carbon::setTestNow('2026-04-01 12:00:00');
+        Carbon::setTestNow('2026-03-31 23:59:59');
+        $this->assertSame(1, SchoolTerm::isEnrollmentPeriod());
+        $this->assertNotNull(SchoolTerm::getSchoolTermInEnrollmentPeriod());
+
+        Carbon::setTestNow('2026-04-01 00:00:00');
         $this->assertSame(0, SchoolTerm::isEnrollmentPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEnrollmentPeriod());
 
         Carbon::setTestNow();
     }
@@ -357,8 +367,15 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         $this->assertSame(1, $term->isInEvaluationPeriod());
         $this->assertSame(1, $term->fresh()->isInEvaluationPeriod());
 
-        Carbon::setTestNow('2026-08-01 12:00:00');
+        Carbon::setTestNow('2026-07-31 23:59:59');
+        $this->assertSame(1, $term->fresh()->isInEvaluationPeriod());
+        $this->assertSame(1, SchoolTerm::isEvaluationPeriod());
+        $this->assertNotNull(SchoolTerm::getSchoolTermInEvaluationPeriod());
+
+        Carbon::setTestNow('2026-08-01 00:00:00');
         $this->assertSame(0, $term->fresh()->isInEvaluationPeriod());
+        $this->assertSame(0, SchoolTerm::isEvaluationPeriod());
+        $this->assertNull(SchoolTerm::getSchoolTermInEvaluationPeriod());
 
         Carbon::setTestNow();
     }

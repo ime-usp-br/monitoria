@@ -14,6 +14,7 @@ use App\Models\Requisition;
 use App\Models\SchoolClass;
 use App\Models\SchoolRecord;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use App\Models\Scholarship;
 use App\Models\Selection;
 use App\Models\Student;
@@ -228,7 +229,7 @@ abstract class ScenarioTestCase extends TestCase
 
     protected function createSchoolClass(array $attributes = []): SchoolClass
     {
-        $term = $attributes['school_term_id'] ?? (SchoolTerm::getOpenSchoolTerm() ?? $this->createOpenTerm())->id;
+        $term = $attributes['school_term_id'] ?? (app(SchoolTermLocator::class)->forStage('turmas') ?? $this->createOpenTerm())->id;
 
         $class = SchoolClass::create(array_merge([
             'school_term_id' => $term,

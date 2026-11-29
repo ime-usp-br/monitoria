@@ -14,6 +14,7 @@ use App\Models\Recommendation;
 use App\Models\Student;
 use App\Models\Scholarship;
 use App\Services\AuditLogger;
+use App\Services\SchoolTermLocator;
 use App\Services\DeletionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,13 +34,13 @@ class RequisitionController extends Controller
             return redirect('/login');
         }elseif(!Auth::user()->hasRole('Docente')){
             abort(403);
-        }elseif(!SchoolTerm::getOpenSchoolTerm()){
+        }elseif(!app(SchoolTermLocator::class)->forStage('solicitacao')){
             Session::flash('alert-warning', 'Período letivo fechado');
             return redirect('/');
         }elseif(!SchoolTerm::isRequisitionPeriod()){
             Session::flash('alert-warning', 'Período de solicitação de monitores encerrado');
             return redirect('/');
-        }elseif(SchoolTerm::getOpenSchoolTerm()->id != SchoolTerm::getSchoolTermInRequisitionPeriod()->id){
+        }elseif(app(SchoolTermLocator::class)->forStage('solicitacao')->id != SchoolTerm::getSchoolTermInRequisitionPeriod()->id){
             Session::flash('alert-warning', 'Período letivo aberto é diferente do periodo letivo com solicitação de monitores abertas, favor informar a secretaria de monitoria.');
             return redirect('/');
         } 

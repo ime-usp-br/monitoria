@@ -13,6 +13,7 @@ use App\Models\Enrollment;
 use App\Models\Selection;
 use App\Models\ClassSchedule;
 use App\Models\MailTemplate;
+use App\Services\SchoolTermLocator;
 
 class FictitiousMonitorSeeder extends Seeder
 {
@@ -68,7 +69,7 @@ class FictitiousMonitorSeeder extends Seeder
             ]
         );
 
-        $schoolterm = SchoolTerm::getOpenSchoolTerm() ?? SchoolTerm::getLatest();
+        $schoolterm = app(SchoolTermLocator::class)->forStage('andamento') ?? SchoolTerm::getLatest();
 
         if(!$schoolterm){
             $schoolterm = SchoolTerm::create([
@@ -106,9 +107,8 @@ class FictitiousMonitorSeeder extends Seeder
         );
 
         $schoolclass = SchoolClass::updateOrCreate(
-            ['codtur' => $codtur, 'coddis' => 'MAC0110'],
+            ['codtur' => $codtur, 'coddis' => 'MAC0110', 'school_term_id' => $schoolterm->id],
             [
-                'school_term_id' => $schoolterm->id,
                 'department_id' => $department->id,
                 'tiptur' => 'Teoria',
                 'nomdis' => 'Introdução à Computação',

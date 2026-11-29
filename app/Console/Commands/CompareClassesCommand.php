@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Exception;
@@ -116,7 +117,7 @@ class CompareClassesCommand extends Command
             return SchoolTerm::find($schoolTermId);
         }
 
-        return SchoolTerm::getOpenSchoolTerm();
+        return app(SchoolTermLocator::class)->forStage('turmas');
     }
 
     /**

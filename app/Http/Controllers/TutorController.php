@@ -7,6 +7,7 @@ use App\Http\Requests\RevokeTutoringRequest;
 use Illuminate\Http\Request;
 use App\Models\Student;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use App\Models\Selection;
 use App\Models\Instructor;
 use App\Models\Frequency;
@@ -23,11 +24,10 @@ class TutorController extends Controller
         if(isset($validated['periodoId'])){
             $schoolterm = SchoolTerm::find($validated['periodoId']);
         }else{
-            $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-            if(!$schoolterm){
-                $schoolterm = SchoolTerm::getLatest();
-            }
+            $locator = app(SchoolTermLocator::class);
+            $schoolterm = $locator->forStage('desligamento')
+                ?? $locator->forStage('encerrado')
+                ?? SchoolTerm::getLatest();
         }
 
         if(!$schoolterm){

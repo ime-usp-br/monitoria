@@ -21,6 +21,7 @@ use App\Models\MailTemplate;
 use App\Models\SchoolTerm;
 use App\Models\Frequency;
 use App\Models\Selection;
+use App\Services\SchoolTermLocator;
 use Session;
 
 class EmailController extends Controller
@@ -40,11 +41,7 @@ class EmailController extends Controller
             abort(403);
         }
 
-        $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-        if(!$schoolterm){
-            $schoolterm = SchoolTerm::getLatest();
-        }
+        $schoolterm = app(SchoolTermLocator::class)->forStage('selecao');
 
         if(!$schoolterm){
             Session::flash('alert-warning', 'Não foi encontrado um periodo letivo.');
@@ -62,11 +59,7 @@ class EmailController extends Controller
             abort(403);
         }
 
-        $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-        if(!$schoolterm){
-            $schoolterm = SchoolTerm::getLatest();
-        }
+        $schoolterm = app(SchoolTermLocator::class)->forStage('frequencia');
 
         if(!$schoolterm){
             Session::flash('alert-warning', 'Não foi encontrado um periodo letivo.');
@@ -125,11 +118,7 @@ class EmailController extends Controller
             abort(403);
         }
 
-        $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-        if(!$schoolterm){
-            $schoolterm = SchoolTerm::getLatest();
-        }
+        $schoolterm = app(SchoolTermLocator::class)->forStage('avaliacao');
 
         if(!$schoolterm){
             Session::flash('alert-warning', 'Não foi encontrado um periodo letivo.');
@@ -149,11 +138,7 @@ class EmailController extends Controller
             abort(403);
         }
 
-        $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-        if(!$schoolterm){
-            $schoolterm = SchoolTerm::getLatest();
-        }
+        $schoolterm = app(SchoolTermLocator::class)->forStage('avaliacao');
 
         if(!$schoolterm){
             Session::flash('alert-warning', 'Não foi encontrado um periodo letivo.');

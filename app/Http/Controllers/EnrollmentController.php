@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Scholarship;
 use App\Models\Selection;
+use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\Gate;
 use Auth;
 use Session;
@@ -33,10 +34,10 @@ class EnrollmentController extends Controller
         }elseif(!SchoolTerm::isEnrollmentPeriod()){
             Session::flash('alert-warning', 'Período de inscrições encerrado');
             return redirect('/');
-        }elseif(!SchoolTerm::getOpenSchoolTerm()){
+        }elseif(!app(SchoolTermLocator::class)->forStage('inscricao')){
             Session::flash('alert-warning', 'Período letivo fechado');
             return redirect('/');
-        }elseif(SchoolTerm::getOpenSchoolTerm()->id != SchoolTerm::getSchoolTermInEnrollmentPeriod()->id){
+        }elseif(app(SchoolTermLocator::class)->forStage('inscricao')->id != SchoolTerm::getSchoolTermInEnrollmentPeriod()->id){
             Session::flash('alert-warning', 'Período letivo aberto é diferente do periodo letivo com inscrições abertas, favor informar a secretaria de monitoria.');
             return redirect('/');
         }                                 
@@ -281,11 +282,7 @@ class EnrollmentController extends Controller
         if(isset($validated['periodoId'])){
             $schoolterm = SchoolTerm::find($validated['periodoId']);
         }else{
-            $schoolterm = SchoolTerm::getOpenSchoolTerm();
-
-            if(!$schoolterm){
-                $schoolterm = SchoolTerm::getLatest();
-            }
+            $schoolterm = app(SchoolTermLocator::class)->forStage('inscricao');
         }
 
         if(!$schoolterm){

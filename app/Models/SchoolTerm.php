@@ -10,6 +10,7 @@ use App\Models\SchoolRecord;
 use App\Models\Course;
 use App\Models\Selection;
 use App\Enums\SchoolTermStatus;
+use App\Support\CalendarWindow;
 use Carbon\Carbon;
 
 class SchoolTerm extends Model
@@ -169,44 +170,43 @@ class SchoolTerm extends Model
 
     public static function isRequisitionPeriod()
     {
-        return SchoolTerm::where('start_date_requisitions', '<=', now())
-            ->where('end_date_requisitions', '>=', now())->first() ? 1 : 0;
+        return SchoolTerm::where('start_date_requisitions', '<=', CalendarWindow::now())
+            ->where('end_date_requisitions', '>=', CalendarWindow::now()->startOfDay())->first() ? 1 : 0;
     }
 
     public static function isEnrollmentPeriod()
     {
-        return SchoolTerm::where('start_date_enrollments', '<=', now())
-            ->where('end_date_enrollments', '>=', now())->first() ? 1 : 0;
+        return SchoolTerm::where('start_date_enrollments', '<=', CalendarWindow::now())
+            ->where('end_date_enrollments', '>=', CalendarWindow::now()->startOfDay())->first() ? 1 : 0;
     }
 
     public static function isEvaluationPeriod()
     {
-        return SchoolTerm::where('start_date_evaluations', '<=', now())
-            ->where('end_date_evaluations', '>=', now())->first() ? 1 : 0;
+        return SchoolTerm::where('start_date_evaluations', '<=', CalendarWindow::now())
+            ->where('end_date_evaluations', '>=', CalendarWindow::now()->startOfDay())->first() ? 1 : 0;
     }
 
     public function isInEvaluationPeriod()
     {
-        return (Carbon::createFromFormat('d/m/Y', $this->start_date_evaluations) <= now() and
-                Carbon::createFromFormat('d/m/Y', $this->end_date_evaluations) >= now()) ? 1 : 0;
+        return CalendarWindow::isOpen($this->start_date_evaluations, $this->end_date_evaluations) ? 1 : 0;
     }
 
     public static function getSchoolTermInRequisitionPeriod()
     {
-        return SchoolTerm::where('start_date_requisitions', '<=', now())
-        ->where('end_date_requisitions', '>=', now())->first();
+        return SchoolTerm::where('start_date_requisitions', '<=', CalendarWindow::now())
+        ->where('end_date_requisitions', '>=', CalendarWindow::now()->startOfDay())->first();
     }
 
     public static function getSchoolTermInEnrollmentPeriod()
     {
-        return SchoolTerm::where('start_date_enrollments', '<=', now())
-        ->where('end_date_enrollments', '>=', now())->first();
+        return SchoolTerm::where('start_date_enrollments', '<=', CalendarWindow::now())
+        ->where('end_date_enrollments', '>=', CalendarWindow::now()->startOfDay())->first();
     }
 
     public static function getSchoolTermInEvaluationPeriod()
     {
-        return SchoolTerm::where('start_date_evaluations', '<=', now())
-        ->where('end_date_evaluations', '>=', now())->first();
+        return SchoolTerm::where('start_date_evaluations', '<=', CalendarWindow::now())
+        ->where('end_date_evaluations', '>=', CalendarWindow::now()->startOfDay())->first();
     }
 
     public static function getOpenSchoolTerm()

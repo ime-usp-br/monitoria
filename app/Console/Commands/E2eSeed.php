@@ -16,6 +16,7 @@ use App\Models\Scholarship;
 use App\Models\SchoolClass;
 use App\Models\SchoolRecord;
 use App\Models\SchoolTerm;
+use App\Services\SchoolTermLocator;
 use App\Models\Selection;
 use App\Models\SelfEvaluation;
 use App\Models\Student;
@@ -252,7 +253,7 @@ class E2eSeed extends Command
 
     private function seedClasses(array $departments): void
     {
-        $open = SchoolTerm::getOpenSchoolTerm();
+        $open = app(SchoolTermLocator::class)->forStage('andamento');
         $closed = SchoolTerm::where('status', 'Encerrado')->orderByDesc('year')->first();
         $mac = $departments['MAC'];
         $mae = $departments['MAE'];
@@ -275,9 +276,8 @@ class E2eSeed extends Command
         $this->manifest['classes'] = [];
         foreach ($classes as $key => [$term, $department, $coddis, $codtur, $nomdis, $tiptur, $instructorCodpes]) {
             $class = SchoolClass::updateOrCreate(
-                ['codtur' => $codtur, 'coddis' => $coddis],
+                ['codtur' => $codtur, 'coddis' => $coddis, 'school_term_id' => $term->id],
                 [
-                    'school_term_id' => $term->id,
                     'department_id' => $department->id,
                     'nomdis' => $nomdis,
                     'tiptur' => $tiptur,
@@ -332,7 +332,7 @@ class E2eSeed extends Command
 
     private function seedStudentsAndEnrollments(): void
     {
-        $open = SchoolTerm::getOpenSchoolTerm();
+        $open = app(SchoolTermLocator::class)->forStage('andamento');
         $closed = SchoolTerm::where('status', 'Encerrado')->orderByDesc('year')->first();
 
         $recordPath = $this->writePdf('historico_e2e.pdf');
@@ -385,7 +385,7 @@ class E2eSeed extends Command
 
     private function seedSelectionsAndFrequencies(): void
     {
-        $open = SchoolTerm::getOpenSchoolTerm();
+        $open = app(SchoolTermLocator::class)->forStage('andamento');
         $admin = User::where('codpes', 10001)->firstOrFail();
 
         $definitions = [

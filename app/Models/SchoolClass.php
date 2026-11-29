@@ -93,7 +93,7 @@ class SchoolClass extends Model
     {
         return SchoolClass::whereHas('schoolterm', function($query){
             $query->where('start_date_enrollments', '<=', now())
-            ->where('end_date_enrollments', '>=', now());
+            ->where('end_date_enrollments', '>=', now()->startOfDay());
         });
     }
 
@@ -101,14 +101,14 @@ class SchoolClass extends Model
     {
         return SchoolClass::whereHas('schoolterm', function($query){
             $query->where('start_date_requisitions', '<=', now())
-            ->where('end_date_requisitions', '>=', now());
+            ->where('end_date_requisitions', '>=', now()->startOfDay());
         });
     }
 
     public static function whereInOpenSchoolTerm()
     {
         return SchoolClass::whereHas('schoolterm', function($query){
-            $query->whereIn('status', SchoolTermStatus::openValues());
+            $query->where('status', SchoolTermStatus::EmAndamento->value);
         });
     }
 
