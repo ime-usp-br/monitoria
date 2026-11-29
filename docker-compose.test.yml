@@ -38,7 +38,6 @@ x-test-environment: &test-environment
   QUEUE_CONNECTION: sync
   FILESYSTEM_DRIVER: local
   MAIL_MAILER: array
-  BROADCAST_DRIVER: log
 
   RUN_MIGRATIONS: "false"
   RUN_SEEDERS: "false"

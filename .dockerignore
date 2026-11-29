@@ -34,10 +34,11 @@
 !/storage/app/images
 !/storage/app/images/**
 
-# Arquivos Docker/CI/docs da raiz (o diretório docker/ é necessário)/docs
-/README.md
+# Arquivos auxiliares da raiz. `docs/` e `README.md` são necessários para
+# DocsConsistencyTest; do E2E o teste só precisa da matriz de cobertura.
 /supervisor.conf.example
-/e2e
+/e2e/*
+!/e2e/coverage.yaml
 /tmp
 /backups
 /.deploy-backup

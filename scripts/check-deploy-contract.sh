@@ -205,6 +205,35 @@ else
     pass "DB_HOST do .env.example é domínio"
 fi
 
+# Resíduos de serviços inexistentes (DEC-17/DEC-25).
+residual_env='^(AWS_|PUSHER_|MIX_PUSHER_|MEMCACHED_HOST)'
+if grep -qE "$residual_env" .env.example; then
+    fail ".env.example ainda contém variáveis residuais AWS_/PUSHER_/MEMCACHED_*"
+else
+    pass ".env.example sem variáveis residuais AWS_/PUSHER_/MEMCACHED_*"
+fi
+
+for compose in docker-compose.yml docker-compose.e2e.yml docker-compose.test.yml; do
+    [[ -f "$compose" ]] || continue
+    if grep -qE '(AWS_|PUSHER_|MIX_PUSHER_|MEMCACHED_HOST)' "$compose"; then
+        fail "$compose ainda contém variáveis residuais AWS_/PUSHER_/MEMCACHED_*"
+    else
+        pass "$compose sem variáveis residuais AWS_/PUSHER_/MEMCACHED_*"
+    fi
+done
+
+if [[ -f config/broadcasting.php ]]; then
+    fail "config/broadcasting.php deveria ter sido removido (broadcast morto)"
+else
+    pass "config/broadcasting.php removido"
+fi
+
+if grep -qE "'table'[[:space:]]*=>[[:space:]]*'password_resets'" config/auth.php; then
+    fail "config/auth.php ainda referencia password_resets"
+else
+    pass "config/auth.php sem password_resets"
+fi
+
 pass "placeholders do .env.example não contêm segredos reais"
 
 if [[ "$FAIL" -ne 0 ]]; then

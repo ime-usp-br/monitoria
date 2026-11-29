@@ -243,13 +243,13 @@ Avaliações e registros de curso têm vínculo formal de integridade
 (`DEC-05`).
 
 ### 4.22 Tabelas de apoio (framework)
-`password_resets`, `failed_jobs`, `jobs`, `personal_access_tokens`, `queue_monitor` (romanzipp) e as tabelas de permissão do Spatie (`permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`).
+`failed_jobs`, `jobs`, `personal_access_tokens`, `queue_monitor` (romanzipp) e as tabelas de permissão do Spatie (`permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`). A tabela `password_resets` foi removida (`DEC-25`).
 
 > **Exceção de cascata (`DEC-05`):** `model_has_scholarships.scholarship_id` mantém
 > `ON DELETE CASCADE` apenas em relação ao catálogo de bolsas; não é histórico
 > acadêmico e a remoção do vínculo acompanha a extinção da bolsa.
 
-> **[Alvo Fase 2 — DEC-25]:** remover a tabela sem uso `password_resets`.
+> **Implementado no `P2-C03` (`DEC-25`):** a tabela sem uso `password_resets` foi removida pela migration `2026_11_29_000014_drop_unused_password_resets_table`.
 
 ### 4.23 Trilha de auditoria (`DEC-05`) — implementada
 
@@ -262,6 +262,15 @@ Tabela `audit_logs`: `id`; `actor_id` (FK→users, `restrict`, nullable); `actor
 - **`certificate_requests` (`P0-C14`):** registro imutável da solicitação de Atestado de Monitoria (`selection_id`, solicitante, `school_term_id`, `requested_at`, `protocol` único, `status`, `outbox_id`/`email_message_id` reservados para a caixa de saída). A criação e o `certificate.requested` ocorrem na mesma transação.
 
 A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em longo prazo; (2) anexos e dados operacionais temporários com substituição/limpeza programada e parametrizável, incluindo PDFs de histórico escolar antigos, logs técnicos (30 a 90 dias) e registros antigos de fila.
+
+### 4.24 Nomes legados funcionais mantidos (`DEC-25`)
+
+- A coluna `schoolterm_id` (sem underscore entre `school` e `term`) é mantida
+  em `courses` e `school_records` por compatibilidade com o banco em produção.
+  Não há renomeação cosmética; consultas e índices usam exatamente esse nome.
+- A rota `/schoolRecords` (camel case) é mantida para os fluxos de histórico
+  escolar. Renomeá-la quebraria links e favoritos em uso; a documentação usa
+  o nome real da rota, não uma forma "corrigida" inexistente.
 
 ---
 
@@ -360,8 +369,9 @@ O sistema permanece um **monólito Laravel padrão**. A organização cirúrgica
 
 Textos soltos de situação são substituídos por **Enums/constantes centralizadas** para: estados da monitoria (`Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído`, `Desligado`), estados do período letivo (`Em Preparação`, `Em Andamento`, `Encerrado`) e frequências de envio de e-mail.
 
-> **[Alvo Fase 2 — DEC-19]:** extrair os 5 serviços, remover consultas SQL dos templates e
-> centralizar os estados em Enums, mantendo a estrutura padrão do Laravel.
+> **Implementado (`P1-C06`, `DEC-19`):** os 5 serviços foram extraídos, os
+> templates LaTeX recebem apenas DTOs (sem SQL/Eloquent) e os estados foram
+> centralizados em Enums.
 
 ### 5.2 Decisões transversais de desempenho, privacidade, idioma e limpeza
 
@@ -398,12 +408,11 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 - **Segurança de rotas (`TEC-05`, `TEC-06`):** mutações de estado usam `POST`/`PATCH` com CSRF (nunca `GET`); o parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos; `TRUSTED_PROXIES` restrito ao proxy real (default apenas loopback), com `Permissions-Policy` e `Cache-Control: no-store` em telas autenticadas com dados pessoais.
 
 > **Implementado (`P1-C07`, `DEC-16`/`DEC-17`/`TEC-06`/`TEC-10`):** escopo departamental para Membro de Comissão em inscritos/históricos (visão global preservada para Presidente/Vice/Secretaria/Admin), remoção de telefone e de `getSexo`/`sexpes`, aviso nos 5 campos livres, `/privacidade`, `userinfo` removido do CSP, `Permissions-Policy`/`Cache-Control: no-store` e `TRUSTED_PROXIES` padrão loopback.
-- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user` e o canal de broadcast morto foram removidos no `P2-C01`. A importação legada web **já foi removida** (`DEC-09`). A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). A tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` saem no `P2-C03`. Nomes legados funcionais (`schoolterm_id`, `/schoolRecords`) são mantidos. O suporte E2E (`E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider`) vive em `tests/Support/E2e/` e só é registrado em `testing` + `E2E_MODE=true` (`P2-C02`). A suíte E2E roda apenas em **Chromium**.
+- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user` e o canal de broadcast morto foram removidos no `P2-C01`. A importação legada web **já foi removida** (`DEC-09`). A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). A tabela sem uso `password_resets`, as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` e os drivers `s3`/`mailgun`/`postmark`/`ses` foram removidos no `P2-C03`. Nomes legados funcionais (`schoolterm_id`, `/schoolRecords`) são mantidos. O suporte E2E (`E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider`) vive em `tests/Support/E2e/` e só é registrado em `testing` + `E2E_MODE=true` (`P2-C02`). A suíte E2E roda apenas em **Chromium**.
 - **Tema visual (`DEC-24`):** o `laravel-usp-theme` é consumido do espelho institucional `ime-usp-br/laravel-usp-theme`, com commit `ee57f53` travado no `composer.json`/`composer.lock` (`P2-C02`).
 - **Banco (`DEC-18`):** MariaDB 10.5 mantido até o DevOps disponibilizar novo servidor; nomes de colunas/rotas legados não são renomeados (`DEC-25`).
 
-> **[Alvo Fase 2 — DEC-22 / DEC-25]:**
-> revisão final de acessibilidade/idioma e limpeza dos resíduos de configuração.
+> **Implementado (`P2-C03`, `DEC-22`/`DEC-25`):** revisão final de acessibilidade/idioma concluída e resíduos de configuração (`password_resets`, `AWS_*`, `PUSHER_*`, `MEMCACHED_*`, drivers `s3`/`mailgun`/`postmark`/`ses` e broadcast) removidos.
 
 ---
 
@@ -569,8 +578,8 @@ Regras normativas:
 | `revoke` | `Secretaria/Admin` | Bloqueia se a seleção não for `Ativo`. Em `DB::transaction`, exclui **apenas** frequências de meses estritamente futuros (`month > mês atual`) e não registradas, preservando o mês corrente, os meses passados, as frequências registradas e as avaliações; define `sitatl=Desligado`, `motdes` (do request validado), `dtafimvin=hoje` e registra `selection.dismissed` na auditoria (`DEC-03`). |
 | `turnIntoVolunteer` / `turnIntoNonVolunteer` | `Secretaria/Admin` | Bloqueia se não `Ativo`. Altera o flag `voluntario` da inscrição vinculada em `DB::transaction`. |
 
-> **[Alvo Fase 2 — DEC-11 / DEC-12B]:** desligamento e alternância de
-> voluntário ficam habilitados apenas para monitorias **Ativas**; a alteração de
+> **Implementado (`P1-C01`/`P1-C02`, `DEC-11`/`DEC-12B`):** desligamento e alternância de
+> voluntário são habilitados apenas para monitorias **Ativas**; a alteração de
 > bolsista/voluntário após a seleção passa a ser **exclusiva da Secretaria**
 > (o aluno só altera enquanto não selecionado). O remanejamento entre turmas usa
 > *Preterir/Desligar + Nova Eleição*. No desligamento, preservar o mês corrente,
@@ -1011,7 +1020,7 @@ Configuração: `config/replicado.php` lê `REPLICADO_HOST/PORT/DATABASE/...`,
 
 Todos os 47 Form Requests foram inspecionados. **Nenhum realiza autorização em `authorize()` (retornam literal `true`/`false`).** Regras de validação principais:
 
-**SchoolTerm** (`Store`/`Update`): `year` numérico; `period` em `1° Semestre,2° Semestre`; `status` atualmente aceita o legado `Aberto,Fechado` (alvo Fase 2: `Em Preparação,Em Andamento,Encerrado` — `DEC-07B`); `max_enrollments` numérico >0; `public_notice` PDF ≤1000KB (`sometimes` no update); todas as datas `date_format:d/m/Y` com restrições `before` pareadas.
+**SchoolTerm** (`Store`/`Update`): `year` numérico; `period` em `1° Semestre,2° Semestre`; `status` usa os 3 estados canônicos `Em Preparação,Em Andamento,Encerrado` (`DEC-07B`); o mapeamento legado `Aberto`/`Fechado` é aceito apenas na leitura de registros históricos; `max_enrollments` numérico >0; `public_notice` PDF ≤1000KB (`sometimes` no update); todas as datas `date_format:d/m/Y` com restrições `before` pareadas.
 
 **SchoolClass** (`Store`): `periodoId` numérico; `department_id` numérico; `codtur` numérico; `coddis`,`nomdis`,`tiptur` obrigatórias; `dtainitur`/`dtafimtur` `d/m/Y` com `before`; `horarios.*` array com `diasmnocp in seg,ter,qua,qui,sex,sab,dom`, `horent`/`horsai` `H:i` em ordem; `instrutores.*.codpes` numérico. (`Update` omite codtur/coddis/nomdis/periodoId/department_id.)
 

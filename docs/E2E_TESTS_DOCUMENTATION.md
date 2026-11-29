@@ -233,7 +233,6 @@ O serviço `seed` é o único responsável pelo schema: ele valida `APP_ENV=test
   `testing` com `E2E_MODE=true`; a imagem de produção usa `--no-dev` e não
   autolocaliza `Tests\` (`DEC-24`).
 - `SENTRY_LARAVEL_DSN` vazio; nenhum envio de erro para fora.
-- `BROADCAST_DRIVER=log`.
 - Comunicação de rede apenas entre containers da stack; nenhuma chamada a `replicado.ime.usp.br`, `dev.uspdigital.usp.br` ou CDNs de terceiros durante os testes (ver seção 10.6).
 - Credenciais fixas e fictícias; nunca reutilizar senhas reais.
 - `LOG_AS_ADMINISTRATOR` deve apontar para o `codpes` do usuário administrador de fixture ou ficar vazio; não usar o valor do `.env` de desenvolvimento.

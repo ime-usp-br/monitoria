@@ -138,7 +138,6 @@ responsabilidade da infraestrutura de cada ambiente.
 | `SESSION_ENCRYPT` | não | `true`. Cookie seguro é automático com `APP_ENV=production`. |
 | `QUEUE_CONNECTION` | não | `database`; o worker usa a mesma conexão. |
 | `QUEUE_RETRY_AFTER` | não | `3900`; deve ser **estritamente maior** que o `--timeout=3600` do worker. |
-| `BROADCAST_DRIVER` | não | `log`. |
 | `FILESYSTEM_DRIVER` | não | `local`; mídia em `storage/app`. |
 | `REDIS_URL` / `REDIS_HOST` / `REDIS_PORT` | não | Só se houver Redis externo. A stack não sobe Redis. |
 | `MAIL_*` | não | SMTP por ambiente. Em desenvolvimento/teste use Mailpit (`MAIL_HOST=mailpit`, `MAIL_PORT=1025`) ou mailer `array`/`log`; não existe `MAIL_DEV_TEST` nem redirecionamento global de e-mail. |

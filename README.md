@@ -31,6 +31,9 @@ O edital de cada período letivo fica em um **link `GET` estável e
 compartilhável por semestre** (`/schoolterms/{schoolterm}/edital`), sem `POST`
 com caminho de pasta e sem expor o caminho interno do storage (`DEC-23`).
 
+Nomes internos legados que já funcionam são preservados de propósito: a coluna
+`schoolterm_id` e a rota `/schoolRecords` não são renomeadas (`DEC-25`).
+
 <br />
 
 ## Deploy (dev, homologação e produção)

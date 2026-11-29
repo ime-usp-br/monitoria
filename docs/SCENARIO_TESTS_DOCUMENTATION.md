@@ -287,7 +287,7 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um `Docente`
 - **Quando** ele tenta alterar a lista de professores da turma
 - **Então** a operação é negada; a alteração é exclusiva da Secretaria/Admin ou da sincronização do Replicado (`DEC-11`)
-- **[Alvo Fase 2 — DEC-11]:** hoje o `update` ainda desanexa/reanexa instrutores para qualquer usuário com `editar turma`; a restrição ao Docente entra na Fase 2.
+- **Implementado (`P1-C02`):** o `update` só desanexa/reanexa instrutores para Secretaria/Admin; Docente que tenta alterar a lista recebe 403.
 
 ### CEN-SCHOOLCLASS-006 — Update omite campos imutáveis na validação
 - **Dado** a atualização de uma turma existente
@@ -992,7 +992,7 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** `tutors.revoke` é executado
 - **Então** as frequências não registradas de **meses posteriores ao mês atual** são excluídas
 - **E** as frequências do mês atual e dos meses passados são preservadas
-- **[Alvo Fase 2 — DEC-03]:** o código atual usa `mês >= mês atual` e também remove o mês corrente; a regra normativa preserva o mês corrente e apaga apenas meses futuros.
+- **Implementado (`P0-C12`, `DEC-03`):** o revoke preserva o mês corrente e os meses passados, apagando apenas frequências futuras não registradas.
 
 ### CEN-TUTOR-008 — Revoke define Desligado com motivo e data de fim
 - **Dado** uma seleção `Ativo` válida e um `motdes` informado no request validado

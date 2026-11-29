@@ -322,7 +322,7 @@ scenarios:
     type: non-ui
     priority: p2
     test: tests/Feature/Scenario/InstructorScenarioTest.php
-    nodeid: "tests/Feature/Scenario/InstructorScenarioTest.php::test_cen_instructor_006_metodos_crud_de_docente_sao_stubs_vazios"
+    nodeid: "tests/Feature/Scenario/InstructorScenarioTest.php::test_cen_instructor_006_metodos_crud_sem_uso_foram_removidos_e_destroy_e_protegido"
     status: implemented
     justification: "Regra de controller/DeletionGuard; a exclusão vazia auditada é verificada em DeletionGuardScenarioTest."
   - cen: CEN-REQUISITION-001
@@ -482,7 +482,7 @@ scenarios:
     type: non-ui
     priority: p2
     test: tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php
-    nodeid: "tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php::test_cen_student_004_metodos_de_criacao_edicao_sao_stubs"
+    nodeid: "tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php::test_cen_student_004_metodos_crud_sem_uso_foram_removidos_e_destroy_e_protegido"
     status: implemented
     justification: "Regra de controller/DeletionGuard; a exclusão vazia auditada é verificada em DeletionGuardScenarioTest."
   - cen: CEN-SCHOOLRECORD-001
@@ -1411,7 +1411,7 @@ scenarios:
     type: non-ui
     priority: p2
     test: tests/Feature/Scenario/UserScenarioTest.php
-    nodeid: "tests/Feature/Scenario/UserScenarioTest.php::test_cen_user_007_metodos_remanescentes_sao_stubs"
+    nodeid: "tests/Feature/Scenario/UserScenarioTest.php::test_cen_user_007_metodos_remanescentes_foram_removidos"
     status: implemented
     justification: "Regra de modelo/helper sem interação de navegador distinta; verificado por teste de cenário PHPUnit no nível de modelo."
   - cen: CEN-USER-008
