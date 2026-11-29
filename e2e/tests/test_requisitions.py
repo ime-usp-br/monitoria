@@ -250,10 +250,17 @@ def test_cen_requisition_015_update_ressincroniza_bolsas(page_as, manifest, temp
 
 
 @pytest.mark.p1
-def test_cen_requisition_016_edit_exige_turma_propria(page_as, manifest):
+def test_cen_requisition_016_docente_propria_e_secretaria_gerencia(page_as, manifest):
     page = page_as("membro_comissao")
     response = page.goto(f"{BASE_URL}/requisitions/{manifest['requisitions']['mae_a']['id']}/edit")
     assert response.status == 403
+
+    page = page_as("secretaria")
+    page.goto(f"{BASE_URL}/requisitions")
+    expect(page.locator("body")).to_contain_text("Transferir")
+    response = page.goto(f"{BASE_URL}/requisitions/{manifest['requisitions']['mae_a']['id']}/edit")
+    assert response.status == 200
+    expect(page.get_by_role("heading", name="Transferir docente responsável")).to_be_visible()
 
 
 @pytest.mark.p1

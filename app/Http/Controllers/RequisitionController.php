@@ -13,11 +13,12 @@ use App\Models\Activity;
 use App\Models\Recommendation;
 use App\Models\Student;
 use App\Models\Scholarship;
-use App\Services\AuditLogger;
 use App\Services\SchoolTermLocator;
-use App\Services\DeletionGuard;
+use App\Services\RequisitionManagementService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Auth;
 use Session;
 
@@ -28,30 +29,66 @@ class RequisitionController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function index()
+    public function index(Request $request)
     {
-        if(!Auth::user()){
+        $user = Auth::user();
+
+        if(!$user){
             return redirect('/login');
-        }elseif(!Auth::user()->hasRole('Docente')){
+        }
+
+        $manager = app(RequisitionManagementService::class)->canManage($user);
+        $isDocente = $user->hasRole('Docente');
+        $isMembro = $user->hasRole('Membro Comissão');
+
+        if(!$manager && !$isDocente && !$isMembro){
             abort(403);
-        }elseif(!app(SchoolTermLocator::class)->forStage('solicitacao')){
-            Session::flash('alert-warning', 'Período letivo fechado');
-            return redirect('/');
-        }elseif(!SchoolTerm::isRequisitionPeriod()){
-            Session::flash('alert-warning', 'Período de solicitação de monitores encerrado');
-            return redirect('/');
-        }elseif(app(SchoolTermLocator::class)->forStage('solicitacao')->id != SchoolTerm::getSchoolTermInRequisitionPeriod()->id){
-            Session::flash('alert-warning', 'Período letivo aberto é diferente do periodo letivo com solicitação de monitores abertas, favor informar a secretaria de monitoria.');
-            return redirect('/');
-        } 
+        }
 
-        $turmas = SchoolClass::whereInRequisitionPeriod()->whereHas('instructors', function($query) { 
-            $query->where('instructors.codpes', Auth::user()->codpes); 
-        })->get();
+        // Docente mantém as janelas do fluxo de solicitação; Secretaria/Admin
+        // consultam qualquer período selecionado para dar autonomia (DEC-12B).
+        if(!$manager && $isDocente && !$isMembro){
+            if(!app(SchoolTermLocator::class)->forStage('solicitacao')){
+                Session::flash('alert-warning', 'Período letivo fechado');
+                return redirect('/');
+            }
+            if(!SchoolTerm::isRequisitionPeriod()){
+                Session::flash('alert-warning', 'Período de solicitação de monitores encerrado');
+                return redirect('/');
+            }
+            if(app(SchoolTermLocator::class)->forStage('solicitacao')->id != SchoolTerm::getSchoolTermInRequisitionPeriod()->id){
+                Session::flash('alert-warning', 'Período letivo aberto é diferente do periodo letivo com solicitação de monitores abertas, favor informar a secretaria de monitoria.');
+                return redirect('/');
+            }
+        }
 
-        $schoolterms = SchoolTerm::all();
+        $schoolterm = $request->filled('periodoId')
+            ? SchoolTerm::findOrFail($request->integer('periodoId'))
+            : (app(SchoolTermLocator::class)->forStage('solicitacao') ?? SchoolTerm::getLatest());
 
-        return view('requisitions.index', compact(['turmas', 'schoolterms']));
+        if(!$schoolterm){
+            Session::flash('alert-warning', 'Não foi encontrado um periodo letivo.');
+            return back();
+        }
+
+        $query = SchoolClass::whereBelongsTo($schoolterm);
+
+        if(!$manager && $isDocente && $isMembro){
+            $instructor = Instructor::where('codpes', $user->codpes)->first();
+            $query->where('department_id', $instructor?->department_id);
+        }elseif(!$manager && $isDocente){
+            $query->whereHas('instructors', function($query) use ($user){
+                $query->where('instructors.codpes', $user->codpes);
+            });
+        }elseif(!$manager && $isMembro){
+            $instructor = Instructor::where('codpes', $user->codpes)->first();
+            $query->where('department_id', $instructor?->department_id);
+        }
+
+        $turmas = $query->get();
+        $schoolterms = SchoolTerm::orderByDesc('year')->orderByDesc('period')->get();
+
+        return view('requisitions.index', compact(['turmas', 'schoolterms', 'schoolterm']));
     }
 
     /**
@@ -166,13 +203,18 @@ class RequisitionController extends Controller
         $this->authorize('update', $requisition);
 
         $turma = $requisition->schoolclass;
-        if($turma->isRequisitionPeriod()){
-            return view('requisitions.edit', compact('turma'));
-        }else{
+        $manager = app(RequisitionManagementService::class)->canManage(Auth::user());
+
+        if(!$manager && !$turma->isRequisitionPeriod()){
             Session::flash('alert-warning', 'Período de solicitação de monitores encerrado');
             return redirect('/requisitions');
         }
-        
+
+        $instructors = $manager
+            ? Instructor::where('department_id', $turma->department_id)->orderBy('nompes')->get()
+            : collect();
+
+        return view('requisitions.edit', compact('turma', 'instructors', 'manager'));
     }
 
     /**
@@ -190,74 +232,59 @@ class RequisitionController extends Controller
 
         $this->authorize("update", $requisition);
 
-        if(!$requisition->schoolclass->isRequisitionPeriod()){
+        $manager = app(RequisitionManagementService::class)->canManage(Auth::user());
+
+        if(!$manager && !$requisition->schoolclass->isRequisitionPeriod()){
             Session::flash("alert-warning", "Período de solicitação de monitores encerrado");
             return redirect("/requisitions");
         }
 
-        $validated = $request->validated();
-
-        $activities = $validated['activities'];
-        unset($validated['activities']);
-
-        $recommendations = array_key_exists('recommendations', $validated) ? $validated['recommendations'] : [];
-        unset($validated['recommendations']);
-
-        $scholarships = array_key_exists('scholarships', $validated) ? $validated['scholarships'] : [];
-        unset($validated['scholarships']);
-
-        DB::transaction(function () use ($requisition, $validated, $activities, $recommendations, $scholarships) {
-            $requisition->activities()->detach();
-            foreach($activities as $act){
-                $requisition->activities()->attach(Activity::firstOrCreate(['description'=>$act]));
-            }
-
-            $requisition->recommendations()->delete();
-            foreach($recommendations as $recommendation){
-                Recommendation::create([
-                    'student_id'=>Student::updateOrCreate(["codpes"=>$recommendation["codpes"]],Student::getFromReplicadoByCodpes($recommendation['codpes']))->id,
-                    'requisition_id'=>$requisition->id
-                ]);
-            }
-
-            $requisition->others_scholarships()->detach();
-            foreach($scholarships as $scholarship_id){
-                $requisition->others_scholarships()->attach(Scholarship::find($scholarship_id));
-            }
-
-            $requisition->update($validated);
-        });
+        app(RequisitionManagementService::class)->update(
+            $requisition,
+            $request->validated(),
+            Auth::user()
+        );
 
         return redirect('/requisitions');
     }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Models\Requisition  $requisition
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(Requisition $requisition, DeletionGuard $guard)
+    public function destroy(Requisition $requisition)
     {
         if(!Gate::allows('deletar solicitação de monitor')){
             abort(403);
         }
 
-        $decision = $guard->canDelete($requisition);
+        $decision = app(RequisitionManagementService::class)->delete($requisition, Auth::user());
 
         if(!$decision['allowed']){
             Session::flash('alert-warning', $decision['reason']);
             return back();
         }
 
-        DB::transaction(function () use ($requisition) {
-            $requisition->activities()->detach();
-            $requisition->others_scholarships()->detach();
-            app(AuditLogger::class)->emptyRecordDeleted($requisition);
-            $requisition->delete();
-        });
-
         Session::flash('alert-success', 'Solicitação vazia excluída.');
         return redirect('/requisitions');
+    }
+
+    /**
+     * Transfere o docente responsável pela solicitação (Secretaria/Admin).
+     */
+    public function transfer(Request $request, Requisition $requisition)
+    {
+        $validated = $request->validate([
+            'instructor_id' => 'required|numeric|exists:App\Models\Instructor,id',
+        ]);
+
+        try {
+            app(RequisitionManagementService::class)->transferInstructor(
+                $requisition,
+                (int) $validated['instructor_id'],
+                Auth::user()
+            );
+        } catch (ValidationException $exception) {
+            Session::flash('alert-warning', collect($exception->errors())->flatten()->first());
+            return back();
+        }
+
+        Session::flash('alert-success', 'Docente responsável transferido com auditoria.');
+        return back();
     }
 }

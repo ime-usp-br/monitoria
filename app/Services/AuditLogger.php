@@ -183,7 +183,7 @@ class AuditLogger
      */
     public function requisitionChanged(Requisition $requisition, array $before, ?User $actor = null): AuditLog
     {
-        $fields = ['instructor_id', 'school_class_id', 'requested_number', 'priority'];
+        $fields = ['instructor_id', 'school_class_id', 'requested_number', 'priority', 'comments'];
 
         return $this->record(
             self::REQUISITION_CHANGED,
@@ -191,6 +191,35 @@ class AuditLogger
             $requisition->getKey(),
             Arr::only($before, $fields),
             Arr::only($requisition->getAttributes(), $fields),
+            $actor
+        );
+    }
+
+    /**
+     * Edição/transferência completa da solicitação, incluindo atividades,
+     * indicações e bolsas (DEC-12B).
+     *
+     * @param  array<string, mixed>  $before
+     */
+    public function requisitionManaged(Requisition $requisition, array $before, ?User $actor = null): AuditLog
+    {
+        $after = [
+            'instructor_id' => $requisition->instructor_id,
+            'school_class_id' => $requisition->school_class_id,
+            'requested_number' => $requisition->requested_number,
+            'priority' => $requisition->priority,
+            'comments' => $requisition->comments,
+            'activities' => $requisition->activities()->pluck('description')->sort()->values()->all(),
+            'recommendations' => $requisition->recommendations()->with('student')->get()->pluck('student.codpes')->filter()->values()->all(),
+            'scholarships' => $requisition->others_scholarships()->pluck('scholarships.id')->sort()->values()->all(),
+        ];
+
+        return $this->record(
+            self::REQUISITION_CHANGED,
+            Requisition::class,
+            $requisition->getKey(),
+            $before,
+            $after,
             $actor
         );
     }

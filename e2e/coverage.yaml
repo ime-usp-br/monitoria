@@ -439,7 +439,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_requisitions.py
-    nodeid: "tests/test_requisitions.py::test_cen_requisition_016_edit_exige_turma_propria[chromium]"
+    nodeid: "tests/test_requisitions.py::test_cen_requisition_016_docente_propria_e_secretaria_gerencia[chromium]"
     status: implemented
   - cen: CEN-REQUISITION-017
     module: REQUISITION

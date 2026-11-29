@@ -12,14 +12,18 @@ class RequisitionPolicy
 
     public function view(User $user, Requisition $requisition): bool
     {
+        if ($user->hasAnyRole(['Administrador', 'Secretaria'])) {
+            return $user->hasPermissionTo('gerenciar solicitação de monitor');
+        }
+
         return $user->hasRole('Administrador')
             || $this->owns($user, $requisition);
     }
 
     public function update(User $user, Requisition $requisition): bool
     {
-        if ($user->hasRole('Administrador')) {
-            return true;
+        if ($user->hasAnyRole(['Administrador', 'Secretaria'])) {
+            return $user->hasPermissionTo('gerenciar solicitação de monitor');
         }
 
         return $user->hasPermissionTo('editar solicitação de monitor')

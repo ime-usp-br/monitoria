@@ -66,6 +66,7 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::get('/instructors/search', [InstructorController::class, 'search'])->name('instructors.search');
     Route::resource('instructors', InstructorController::class);
 
+    Route::patch('/requisitions/{requisition}/transfer', [RequisitionController::class, 'transfer'])->name('requisitions.transfer');
     Route::resource('requisitions', RequisitionController::class);
 
     Route::get('/students/selfevaluations', [SelfEvaluationController::class, 'studentIndex'])->name('selfevaluations.studentIndex');

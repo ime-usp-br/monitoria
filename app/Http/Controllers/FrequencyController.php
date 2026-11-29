@@ -54,8 +54,10 @@ class FrequencyController extends Controller
             });
 
         if(!$isSecretariaAdmin){
-            $query->whereHas("requisition.instructor", function($query) use ($user){
-                $query->where("codpes", $user->codpes);
+            // Após troca de carga didática, o docente novo precisa ver a
+            // frequência: a fonte é a lista atual de docentes da turma.
+            $query->whereHas("schoolclass.instructors", function($query) use ($user){
+                $query->where("instructors.codpes", $user->codpes);
             });
         }
 

@@ -435,17 +435,19 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 
 | Método | Guarda | Comportamento |
 |--------|--------|---------------|
-| `index` | Deve ser `Docente`; período vigente da etapa (`Em Preparação`/`Em Andamento`); período de solicitação ativo; período vigente == período em solicitação | Lista as turmas do docente no período de solicitação (turmas em que é instrutor). |
+| `index` | `Docente` (janela de solicitação), `Membro Comissão` (próprio departamento) ou `Secretaria`/`Admin` com `gerenciar solicitação de monitor` | Docente vê apenas turmas em que é instrutor e mantém as validações de janela/período; Secretaria/Admin veem todas as turmas do período selecionado (`periodoId`, com fallback para o período da etapa) inclusive fora da janela; Membro vê o próprio departamento. |
 | `create` | `criar solicitação de monitor`; a turma deve ter `isInstructor(codpes do usuário)` e estar no período de solicitação | Exibe formulário. |
 | `store` | `criar solicitação de monitor` | Valida em `store` as mesmas pré-condições do `create` (usuário é instrutor da turma e a turma está no período de solicitação) **antes** de escrever; define `instructor_id` = instrutor do usuário autenticado e, dentro de `DB::transaction`, cria a solicitação, anexa atividades (`Activity::firstOrCreate`), cria recomendações (atualizando/criando alunos a partir do Replicado por `codpes`) e anexa `others_scholarships`. |
-| `edit` | `editar solicitação de monitor`; turma própria + período de solicitação | Formulário de edição. |
-| `update` | `editar solicitação de monitor` | Em `DB::transaction`: desanexa/reanexa atividades; exclui e recria recomendações; desanexa/reanexa bolsas; atualiza a solicitação. |
-| `destroy` | `deletar solicitação de monitor` | `DeletionGuard` bloqueia solicitação com seleções (qualquer estado) ou recomendações; solicitação vazia desanexa atividades/bolsas, audita e exclui. |
+| `edit` | `editar solicitação de monitor`; Docente dono + janela de solicitação, ou Secretaria/Admin (`gerenciar`) | Formulário de edição; para gestores inclui transferência de responsável e exclusão com impacto. |
+| `update` | `editar solicitação de monitor`; Docente dono ou Secretaria/Admin | `RequisitionManagementService@update` em `DB::transaction`: `sync` de atividades, exclusão/recriação de recomendações, `sync` de bolsas e atualização de `requested_number`/`priority`/`comments`; audita `requisition.changed` com snapshot completo. Gestores não ficam presos à janela de solicitação. |
+| `transfer` (`PATCH requisitions/{requisition}/transfer`) | `gerenciar solicitação de monitor` (Secretaria/Admin) | `RequisitionManagementService@transferInstructor` troca `instructor_id` para docente do mesmo departamento (ou que já ministra a turma), garante o vínculo `school_class.instructors` e audita antes/depois. Docente recebe 403. |
+| `destroy` | `deletar solicitação de monitor` (Secretaria/Admin) | `RequisitionManagementService@delete` usa `DeletionGuard`: bloqueia qualquer solicitação com seleções (qualquer estado) ou recomendações, orientando `Preterir`/`Desligar`; solicitação vazia desanexa atividades/bolsas, audita `record.deleted_empty` e exclui. |
 
-> **Implementado no `P0-C06` (`DEC-12B` / `DEC-05`):** `destroy` usa
-> `DeletionGuard` e auditoria. A exclusão física só é permitida para
-> solicitação sem monitorias ou recomendações vinculadas; caso contrário, a UI
-> informa o motivo do bloqueio.
+> **Implementado no `P0-C06`/`P1-C02` (`DEC-12B` / `DEC-05`):**
+> `destroy` usa `DeletionGuard` e auditoria; a Secretaria/Admin ganhou
+> autonomia para **editar, transferir o docente responsável e excluir**
+> solicitações vazias pela interface, sempre em transação e com auditoria. A
+> exclusão física continua proibida quando há histórico.
 
 ### 6.5 Alunos — `StudentController`
 
@@ -527,7 +529,7 @@ Regras normativas:
 
 | Método | Guarda | Comportamento implementado (`P0-C13`) |
 |--------|--------|---------------|
-| `index` | `Docente` ou `Secretaria`/`Admin` com `registrar frequencia` | Lista seleções `Ativo` do período `Em Andamento`. Docente vê apenas as turmas que ministra; Secretaria/Admin veem todas. |
+| `index` | `Docente` ou `Secretaria`/`Admin` com `registrar frequencia` | Lista seleções `Ativo` do período `Em Andamento`. Docente vê as turmas em que é **docente atual** (`schoolclass.instructors`), inclusive após troca de carga didática; Secretaria/Admin veem todas. |
 | `show` | URL assinada OU docente atual da turma OU Secretaria/Admin com `registrar frequencia`, e o tutor pertence à turma | Exibe os registros de frequência mensal do tutor, o estado do período e o aviso de retificação. |
 | `confirm` (`GET frequencies/{frequency}`) | URL assinada OU docente/Secretaria | Abre a confirmação com o **estado solicitado explícito** (`registered=1/0`). |
 | `update` (`PATCH frequencies/{frequency}`) | URL assinada OU docente atual da turma OU Secretaria/Admin | `UpdateFrequencyRequest` exige `registered` booleano e grava exatamente o valor desejado (idempotente, sem toggle). Bloqueia seleção não `Ativo`, período `Encerrado`, mês fora do semestre e mês futuro/antes do dia 20. Cada alteração grava `frequency.changed` com `before`/`after` via `AuditLogger::frequencyChanged`. |
@@ -733,12 +735,19 @@ TutorController@revoke (Secretaria/Admin)
 ```
 **Preterir** (`SelectionController@destroy`) só é permitido em `Aguardando Confirmação`, com confirmação explícita, antes de existir frequência/avaliação e sob `DeletionGuard`; a remoção gera auditoria. Após `Ativo`, a saída é sempre **Desligar**. Remanejamento de turma usa Preterir/Desligar + Nova Eleição, gerando novo registro quando necessário.
 
+**Troca de docente responsável (`P1-C02`):** a Secretaria/Admin usa
+`PATCH requisitions/{id}/transfer`; a solicitação e seu histórico permanecem
+ligados à turma, o novo docente é incluído em `school_class.instructors` e a
+frequência/listagem passam a considerar a lista atual de docentes, sem o erro
+"Você não ministra esta disciplina".
+
 ### 7.4 Alternar voluntário
 `TutorController@turnIntoVolunteer/NonVolunteer` alterna o flag `voluntario` da inscrição vinculada (somente quando a seleção é `Ativo`).
 
-> **[Alvo Fase 2 — DEC-11 / DEC-12B]:** após a seleção, somente a **Secretaria**
-> altera bolsista/voluntário; o aluno perde essa permissão assim que é
-> selecionado.
+**Implementado (`P1-C01`):** a partir de `Aguardando Confirmação`/`Ativo`, o
+aluno não altera mais a própria inscrição pela policy; a Secretaria/Admin com
+`editar inscrição` pode corrigir `voluntario` diretamente pela inscrição, com
+histórico preservado.
 
 ### 7.5 Fluxo de frequência mensal
 - As frequências são criadas **na confirmação** da monitoria (`Ativo`), para os meses ativos do semestre (3-6 ou 8-11), com `school_term_id` da turma.
@@ -965,6 +974,7 @@ Esta matriz é a **fonte única** para menu lateral, Policies e controllers, e e
 | visualizar docente | ✔ | | | | | |
 | visualizar solicitação de monitor | ✔ | ✔ (próprias) | | ✔ | ✔ | ✔ (próprio depto) |
 | criar/editar solicitação de monitor | ✔ (editar/transferir/excluir) | ✔ (próprias) | | | | |
+| gerenciar solicitação de monitor | ✔ (global) | | | | | |
 | visualizar inscrição | ✔ | | ✔ | ✔ | ✔ | ✔ (próprio depto) |
 | fazer/editar/deletar inscrição | | | ✔ (dentro da janela; não altera voluntariedade após seleção) | | | |
 | Selecionar monitor | ✔ | | | ✔ (todos os deptos) | | ✔ (próprio depto) |

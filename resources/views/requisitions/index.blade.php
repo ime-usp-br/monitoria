@@ -10,6 +10,18 @@
             <h1 class='text-center mb-5'>Solicitação de Monitores</h1>
             @include('requisitions.modals.addSchoolClass')
 
+            @if(Auth::user()->hasAnyRole(['Secretaria', 'Administrador']))
+                <form method="GET" action="{{ route('requisitions.index') }}" class="form-inline justify-content-center mb-3">
+                    <label class="mr-2">Período letivo:</label>
+                    <select name="periodoId" class="custom-form-control mr-2">
+                        @foreach($schoolterms as $term)
+                            <option value="{{ $term->id }}" @selected((int) $schoolterm->id === (int) $term->id)>{{ $term->period }} de {{ $term->year }}</option>
+                        @endforeach
+                    </select>
+                    <button class="btn btn-outline-dark btn-sm" type="submit">Consultar</button>
+                </form>
+            @endif
+
                 @if (count($turmas) > 0)
                     <p class="alert alert-info rounded-0 text-center">
                         Preencher um formulário para cada turma
@@ -88,10 +100,29 @@
                                 @endif
                             </td>
                             @if($turma->requisition)
-                                <td class="text-center" style="max-width:200px">
-                                    @if($turma->requisition->instructor->codpes == Auth::user()->codpes)
+                                <td class="text-center" style="max-width:260px">
+                                    @if(Auth::user()->hasAnyRole(['Secretaria', 'Administrador']))
                                         <a class="btn btn-outline-dark btn-sm"
-                                            data-toggle="tooltip" data-placement="top"
+                                            title="Editar Solicitação"
+                                            href="{{ route('requisitions.edit', $turma->requisition) }}"
+                                        >
+                                            Editar
+                                        </a>
+                                        <button class="btn btn-outline-dark btn-sm" type="button"
+                                            data-toggle="modal" data-target="#transferRequisitionModal{{ $turma->requisition->id }}">
+                                            Transferir
+                                        </button>
+                                        <form method="POST" action="{{ route('requisitions.destroy', $turma->requisition) }}"
+                                            class="d-inline" onsubmit="return confirm('Excluir esta solicitação? Só é permitido sem monitorias vinculadas.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="btn btn-outline-danger btn-sm" type="submit">Excluir</button>
+                                        </form>
+                                        <div class="small text-muted mt-1">
+                                            Responsável: {{ $turma->requisition->instructor->nompes }}
+                                        </div>
+                                    @elseif($turma->requisition->instructor->codpes == Auth::user()->codpes)
+                                        <a class="btn btn-outline-dark btn-sm"
                                             title="Editar Solicitação"
                                             href="{{ route('requisitions.edit', $turma->requisition) }}"
                                         >
@@ -113,10 +144,49 @@
                                     </form> 
                                 </td>
                             @endif
-                        </tr>
                     @endforeach
                 </table>
             @endif
+            @if(Auth::user()->hasAnyRole(['Secretaria', 'Administrador']))
+                @foreach($turmas as $turma)
+                    @if($turma->requisition)
+                        <div class="modal fade" id="transferRequisitionModal{{ $turma->requisition->id }}" tabindex="-1" role="dialog" aria-hidden="true">
+                            <div class="modal-dialog" role="document">
+                                <form method="POST" action="{{ route('requisitions.transfer', $turma->requisition) }}" class="modal-content">
+                                    @csrf
+                                    @method('PATCH')
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Transferir docente responsável</h5>
+                                        <button type="button" class="close" data-dismiss="modal" aria-label="Fechar">
+                                            <span aria-hidden="true">&times;</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p>
+                                            Solicitação <strong>{{ str_pad($turma->requisition->id, 5, '0', STR_PAD_LEFT) }}</strong>
+                                            da turma <strong>{{ $turma->coddis }} - {{ $turma->codtur }}</strong>.
+                                        </p>
+                                        <p class="text-muted small">O histórico (atividades, indicações e bolsas) é preservado; a turma continua vinculada.</p>
+                                        <label for="instructor_id_{{ $turma->requisition->id }}">Novo docente do departamento:</label>
+                                        <select name="instructor_id" id="instructor_id_{{ $turma->requisition->id }}" class="custom-form-control" required>
+                                            @foreach(App\Models\Instructor::where('department_id', $turma->department_id)->orderBy('nompes')->get() as $docente)
+                                                <option value="{{ $docente->id }}" @selected((int) $docente->id === (int) $turma->requisition->instructor_id)>
+                                                    {{ $docente->nompes }} ({{ $docente->codpes }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-outline-dark" data-dismiss="modal">Cancelar</button>
+                                        <button type="submit" class="btn btn-outline-primary">Transferir</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    @endif
+                @endforeach
+            @endif
+
         </div>
     </div>
 </div>

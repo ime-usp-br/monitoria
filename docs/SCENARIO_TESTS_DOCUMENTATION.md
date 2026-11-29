@@ -399,10 +399,14 @@ Para todos os cenários, assumir disponíveis:
 
 ## 5. Cenários — Solicitações de Monitor (`Requisition`)
 
-### CEN-REQUISITION-001 — Acesso ao index requer papel Docente
-- **Dado** um usuário autenticado sem o papel `Docente`
+### CEN-REQUISITION-001 — Acesso ao index por papel (Docente/Membro/Secretaria/Admin)
+- **Dado** um usuário autenticado sem `Docente`, `Membro Comissão`, `Secretaria`/`Admin`
 - **Quando** ele acessa `requisitions.index`
 - **Então** o acesso é negado
+- **Dado** `Secretaria`/`Admin` com `gerenciar solicitação de monitor`
+- **Quando** acessa o index
+- **Então** vê as turmas/solicitações de **todos** os departamentos no período selecionado (`P1-C02`)
+- **E** o `Membro Comissão` vê apenas o próprio departamento e o `Docente` apenas as turmas que ministra
 
 ### CEN-REQUISITION-002 — Index com período de solicitação inativo redireciona com aviso
 - **Dado** um período vigente cuja janela de solicitação já encerrou (`isRequisitionPeriod() == false`)
@@ -494,9 +498,12 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o docente tenta acessar `requisitions.edit`
 - **Então** o acesso é negado
 - **Dado** um usuário `Secretaria`/`Admin`
-- **Quando** ele edita ou transfere o docente responsável pela solicitação
-- **Então** a operação é permitida nas turmas do período, com confirmação e registro em auditoria (`DEC-12B`)
-- **[Alvo Fase 2 — DEC-12B]:** hoje o `edit` ainda exige vínculo de turma própria; a autonomia da Secretaria/Admin entra na Fase 2.
+- **Quando** ele edita (`RequisitionManagementService@update`) ou transfere o docente responsável (`PATCH .../transfer`)
+- **Então** a operação é permitida inclusive fora da janela de solicitação, em transação, com `requisition.changed` na auditoria (`DEC-12B`, `P1-C02`)
+- **Dado** um novo docente de outro departamento (e que não ministra a turma)
+- **Quando** a transferência é tentada
+- **Então** é rejeitada com aviso; a turma permanece vinculada e o histórico preservado
+- **Verificação:** `SecretaryRequisitionManagementTest`.
 
 ### CEN-REQUISITION-017 — Exclusão de solicitação com DeletionGuard (`DEC-12B`)
 - **Dado** uma solicitação sem seleções ou recomendações vinculadas
@@ -504,7 +511,9 @@ Para todos os cenários, assumir disponíveis:
 - **Então** a solicitação é excluída e `record.deleted_empty` é registrado na auditoria
 - **Dado** uma solicitação com monitorias ou recomendações
 - **Quando** a exclusão é tentada
-- **Então** a operação é bloqueada com o motivo exibido (`DEC-05`)
+- **Então** a operação é bloqueada com o motivo exibido (`DEC-05`; `RequisitionManagementService@delete` + `DeletionGuard`)
+- **Dado** que existe monitoria vinculada
+- **Então** a interface orienta usar `Preterir`/`Desligar` no menu Monitores (`P1-C02`)
 
 ### CEN-REQUISITION-018 — Assinatura de instrutor correta na criação
 - **Dado** um usuário `Docente` cujo registro de `Instructor` existe
@@ -827,6 +836,7 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o `Docente` acessa `frequencies.index`
 - **Então** apenas as seleções `Ativo` das turmas em que ele é **docente atual** são listadas
 - **E** a listagem é ordenada por nome do aluno
+- **E** após troca de instrutor na turma, o docente **novo** passa a ver a frequência e o antigo deixa de ver, sem erro "Você não ministra esta disciplina" (`P1-C02`: `schoolclass.instructors`, não `requisition.instructor`)
 - **Quando** a `Secretaria` ou o `Admin` acessa `frequencies.index`
 - **Então** todas as seleções `Ativo` do período são listadas, com auditoria no acesso/retificação (`DEC-11`)
 
@@ -848,6 +858,7 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um `Docente` autenticado que não é docente atual da turma
 - **Quando** ele acessa `frequencies.show` sem URL assinada
 - **Então** o acesso é negado
+- **Verificação (`P1-C02`):** `FrequencyScenarioTest` e `SecretaryRequisitionManagementTest::test_frequencia_acompanha_docentes_atuais_da_turma_apos_troca`.
 
 ### CEN-FREQUENCY-005 — Show negado para tutor que não pertence à turma
 - **Dado** uma URL assinada válida, porém o tutor da rota não pertence à turma da rota
