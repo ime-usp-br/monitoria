@@ -49,12 +49,12 @@
                             <td style="text-align: center">{{ $turma->department->nomabvset }}</td>
                             <td style="white-space: nowrap;">
                                 @foreach($turma->instructors as $instrutor)
-                                    {{ $instrutor->nompes }} <br/>
+                                    {{ $instrutor->nome_exibicao }} <br/>
                                 @endforeach
                             </td>
                             <td style="white-space: nowrap;">
                                 @foreach($turma->selections as $selecao)
-                                    {{ $selecao->student->nompes }} <br/>
+                                    {{ $selecao->student->nome_exibicao }} <br/>
                                 @endforeach
                             </td>
                         </tr>

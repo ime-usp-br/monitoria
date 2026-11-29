@@ -20,6 +20,9 @@ class ReplicadoStubs
     /** @var array<int, array{pattern: string, result: mixed}> */
     public static $pessoaRules = [];
 
+    /** @var string ok|unavailable|not_found */
+    public static $mode = 'ok';
+
     /**
      * Install the overloaded mocks. Must run before any Replicado class is used.
      */
@@ -27,6 +30,7 @@ class ReplicadoStubs
     {
         self::$dbRules = [];
         self::$pessoaRules = [];
+        self::$mode = 'ok';
 
         $db = Mockery::mock('overload:Uspdev\Replicado\DB');
         $db->shouldReceive('fetchAll')->andReturnUsing(function ($query, $param = null) {
@@ -69,6 +73,11 @@ class ReplicadoStubs
         self::$dbRules[] = compact('pattern', 'result', 'method');
     }
 
+    public static function mode(string $mode): void
+    {
+        self::$mode = $mode;
+    }
+
     public static function registerPessoa(string $pattern, $result)
     {
         self::$pessoaRules[] = compact('pattern', 'result');
@@ -81,6 +90,14 @@ class ReplicadoStubs
      */
     public static function route(string $method, string $query, $param = null)
     {
+        if (self::$mode === 'unavailable') {
+            throw new \RuntimeException('Replicado indisponível (stub).');
+        }
+
+        if (self::$mode === 'not_found') {
+            return [];
+        }
+
         foreach (self::$dbRules as $rule) {
             if ($rule['method'] && $rule['method'] !== $method) {
                 continue;
@@ -102,7 +119,7 @@ class ReplicadoStubs
         $q = strtoupper($query);
 
         // Student::getVinculoFromReplicadoAtSchoolTerm (graduacao/pos)
-        if (strpos($q, 'VP.DTAINIVIN') !== false) {
+        if (strpos($q, 'VP.DTAINIVIN') !== false && strpos($q, 'VP.TIPFNC') === false) {
             return [['tipvin' => 'ALUNOGR']];
         }
 

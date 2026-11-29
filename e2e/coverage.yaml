@@ -1717,7 +1717,7 @@ scenarios:
     test: tests/Feature/Scenario/ReplicadoScenarioTest.php
     nodeid: "tests/Feature/Scenario/ReplicadoScenarioTest.php::test_cen_replicado_009_vinculos_de_usuario"
     status: implemented
-    justification: "Sem superfície de navegador (fila/agendador/console/consulta Replicado); o contrato é exercitado por teste de integração PHPUnit."
+    justification: "Sem superfície de navegador (fila/agendador/console/consulta Replicado); o contrato é exercitado por teste de integração PHPUnit. O E2E usa FakeReplicadoDb/JSON apenas como substituto do pacote; vínculo recente, nome social, indisponibilidade sem revogação e codpes único são cobertos por ReplicadoResilienceTest/UniqueCodpesTest."
 
   # Regressão da UI legada recuperada do bundle antigo (app-legacy.js).
   - cen: CEN-UI-LEGACY-001

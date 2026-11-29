@@ -33,7 +33,7 @@
 
                     @foreach($docentes as $docente)
                         <tr>
-                            <td>{{ $docente->nompes }}</td>
+                            <td>{{ $docente->nome_exibicao }}</td>
                             <td class="text-center">{{ $docente->codpes }}</td>
                             <td>{{ $docente->codema }}</td>
                             <td class="text-center">{{ $docente->department->nomabvset }}</td>
@@ -66,7 +66,7 @@
                                         @include('partials.deleteConfirm', [
                                             'modalId' => 'deleteInstructorModal'.$docente->id,
                                             'action' => route('instructors.destroy', $docente),
-                                            'entityLabel' => 'o docente '.$docente->nompes,
+                                            'entityLabel' => 'o docente '.$docente->nome_exibicao,
                                             'dependencies' => $decision['dependencies'],
                                         ])
                                     @else

@@ -130,7 +130,7 @@
                         @foreach($turma->requisition->recommendations as $indicacao)
                             <div id="indicacao-{{ $indicacao->id }}">
                                 <input id="recommendations[{{$indicacao->id}}][codpes]" name="recommendations[{{$indicacao->id}}][codpes]" type="hidden" value="{{ $indicacao->student->codpes }}">
-                                <label id="label-indicacao-{{ $indicacao->id }}" class="font-weight-normal">{{ $indicacao->student->nompes }}</label> 
+                                <label id="label-indicacao-{{ $indicacao->id }}" class="font-weight-normal">{{ $indicacao->student->nome_exibicao }}</label> 
                                 
                                 <a class="btn btn-link btn-sm text-dark text-decoration-none"
                                     style="padding-left:0px"

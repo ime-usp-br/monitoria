@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\IndexSchoolClassRequest;
 use Illuminate\Http\Request;
-use Uspdev\Replicado\Pessoa;
+use App\Services\Replicado\ReplicadoService;
 use Session;
 use Auth;
 
@@ -224,7 +224,7 @@ class SchoolClassController extends Controller
             if($canManageInstructors){
                 $schoolclass->instructors()->detach();
                 foreach($validated['instrutores'] as $instructor){
-                    $nompes = Pessoa::obterNome($instructor['codpes']);
+                    $nompes = app(ReplicadoService::class)->pessoaName((string) $instructor['codpes']);
                     $instructor['nompes'] = $nompes;
                     $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
                 }

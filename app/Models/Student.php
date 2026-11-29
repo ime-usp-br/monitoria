@@ -6,7 +6,6 @@ use App\Services\SchoolTermLocator;
 use App\Enums\SelectionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Uspdev\Replicado\DB;
 use App\Models\Enrollment;
 use App\Models\SchoolRecord;
 use App\Models\User;
@@ -22,6 +21,7 @@ class Student extends Model
     protected $fillable = [
         'codpes',
         'nompes',
+        'nome_social',
         'codema',
     ];
 
@@ -53,6 +53,11 @@ class Student extends Model
     public function courses()
     {
         return $this->hasMany(Course::class);
+    }
+
+    public function getNomeExibicaoAttribute(): ?string
+    {
+        return $this->nome_social ?: $this->nompes;
     }
 
     public function getNomAbrev()
@@ -123,7 +128,7 @@ class Student extends Model
     
     public static function getFromReplicadoByCodpes($codpes)
     {
-        $query = " SELECT P.codpes, P.nompesttd AS nompes, EP.codema";
+        $query = " SELECT P.codpes, P.nompes AS nompes, P.nompesttd AS nome_social, EP.codema";
         $query .= " FROM PESSOA AS P, EMAILPESSOA as EP";
         $query .= " WHERE P.codpes = :codpes";
         $query .= " AND EP.codpes = :codpes";
@@ -133,11 +138,11 @@ class Student extends Model
             'stamtr' => 'S'
         ];
 
-        $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
 
 
         if(!$res){
-            $query = " SELECT P.codpes, P.nompesttd AS nompes, EP.codema";
+            $query = " SELECT P.codpes, P.nompes AS nompes, P.nompesttd AS nome_social, EP.codema";
             $query .= " FROM PESSOA AS P, EMAILPESSOA as EP";
             $query .= " WHERE P.codpes = :codpes";
             $query .= " AND EP.codpes = :codpes";
@@ -145,7 +150,7 @@ class Student extends Model
                 'codpes' => $codpes,
             ];
 
-            $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+            $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
         }
 
         if($res){
@@ -157,7 +162,7 @@ class Student extends Model
     
     public static function getFromReplicadoByNompes($nompes)
     {
-        $query = " SELECT P.codpes, P.nompesttd AS nompes, EP.codema";
+        $query = " SELECT P.codpes, P.nompes AS nompes, P.nompesttd AS nome_social, EP.codema";
         $query .= " FROM PESSOA AS P, EMAILPESSOA as EP";
         $query .= " WHERE P.nompesttd LIKE :nompes";
         $query .= " AND EP.codpes = P.codpes";
@@ -167,7 +172,7 @@ class Student extends Model
             'stamtr' => 'S'
         ];
 
-        $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
 
         foreach($res as $key=>$pessoa){
             if(!in_array('Aluno', User::getVinculosFromReplicadoByCodpes($pessoa['codpes']))){
@@ -190,7 +195,7 @@ class Student extends Model
             "celular"=>"celular"
         ];
 
-        $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
 
         return $res;
     }
@@ -205,7 +210,7 @@ class Student extends Model
                 'codpes' => $this->codpes,
             ];
 
-            $res = DB::fetchAll($query, $param);
+            $res = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
         } catch (\Throwable $e) {
             report($e);
             return null;
@@ -226,7 +231,7 @@ class Student extends Model
             'codpes' => $this->codpes,
         ];
 
-        $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
 
         $tipvin =  array_column($res, "tipvin");
 

@@ -1685,7 +1685,14 @@ mais `CEN-OLDDB-*` na suíte ativa; `/olddb`, `/olddb/import` e
 ### CEN-REPLICADO-009 — Vínculos de usuário [N/D]
 - **Dado** um `codpes`
 - **Quando** `User::getVinculosFromReplicadoByCodpes` é chamado
-- **Então** os vínculos ativos são retornados e usados em `syncVinculoRoles()`
+- **Então** o vínculo **ativo mais recente** é escolhido e usado em `syncVinculoRoles()`
+- **Dado** vínculo de aluno encerrado + vínculo de docente ativo (ex-aluno docente)
+- **Então** o papel `Docente` prevalece e `Aluno` não é mantido
+- **Dado** matrícula restabelecida (vínculo ativo mais antigo) e vínculo encerrado mais novo
+- **Então** o vínculo ativo vence
+- **Dado** o Replicado indisponível
+- **Então** `syncVinculoRoles()` **preserva** os papéis existentes e registra warning
+- **Verificação (`P1-C03`):** `ReplicadoResilienceTest`, `UniqueCodpesTest` e `ReplicadoScenarioTest`; o adaptador central é `App\Services\Replicado\ReplicadoService` (timeout/cache/`ReplicadoResult`).
 
 ---
 

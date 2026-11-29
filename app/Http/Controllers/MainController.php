@@ -2,23 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\Student;
 use App\Models\Instructor;
-use Session;
+use App\Models\Student;
 use Auth;
-
 
 class MainController extends Controller
 {
     public function index()
     {
-        if(Auth::user()){
-            if(Auth::user()->hasRole('Aluno') && !Student::where(['codpes'=>Auth::user()->codpes])->exists()){
-                Student::create(Student::getFromReplicadoByCodpes(Auth::user()->codpes));
+        $user = Auth::user();
+
+        if ($user) {
+            if ($user->hasRole('Aluno')) {
+                Student::updateOrCreate(
+                    ['codpes' => (string) $user->codpes],
+                    Student::getFromReplicadoByCodpes($user->codpes)
+                );
             }
-            if(Auth::user()->hasRole('Docente') && !Instructor::where(['codpes'=>Auth::user()->codpes])->exists()){
-                Instructor::create(Instructor::getFromReplicadoByCodpes(Auth::user()->codpes));
+
+            if ($user->hasRole('Docente')) {
+                Instructor::updateOrCreate(
+                    ['codpes' => (string) $user->codpes],
+                    Instructor::getFromReplicadoByCodpes($user->codpes)
+                );
             }
         }
 

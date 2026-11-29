@@ -46,12 +46,12 @@
                     @foreach($selections as $selection)
                         <tr class="text-center">
                             @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))
-                                <td class="text-left">{{ $selection->student->nompes }}</td>
+                                <td class="text-left">{{ $selection->student->nome_exibicao }}</td>
                                 <td>{{ $selection->student->codpes }}</td>
                             @endif
                             <td>{{ $selection->schoolclass->coddis }}</td>
                             <td class="text-left">{{ $selection->schoolclass->nomdis }}</td>
-                            <td class="text-left">{{ $selection->requisition->instructor->nompes }}</td>   
+                            <td class="text-left">{{ $selection->requisition->instructor->nome_exibicao }}</td>   
                             @if(!Auth::user()->hasRole(["Secretaria", "Administrador"]))
                                 <td>{{ $selection->schoolclass->schoolterm->period." de ".$selection->schoolclass->schoolterm->year }}</td>  
                             @endif 
@@ -61,7 +61,7 @@
                                 $label = "";
                                 if(!in_array($selection->schoolclass->coddis, App\Models\SchoolClass::getDisciplinesFromReplicadoBySchoolTermAndInstructor($st, $instructor))){
                                     $label = "Foi constatado que ".( $instructor->getSexo() == "M" ? "o Prof. " : "a Profa. ");
-                                    $label .= explode(" ", $instructor->nompes)[0]." não ministrou a disciplina ".$selection->schoolclass->coddis." no ".$st->period." de ".$st->year.".";
+                                    $label .= explode(" ", $instructor->nome_exibicao)[0]." não ministrou a disciplina ".$selection->schoolclass->coddis." no ".$st->period." de ".$st->year.".";
                                     $label .= " Isto se deve provavelmente a algum erro na solicitação da vaga de monitoria. Caso você precise que o atestado seja corrigido entre em contato com a secretaria de monitoria.";
                                 }
                             @endphp

@@ -63,7 +63,15 @@ class ProcessGetSchoolClassesFromReplicado implements ShouldQueue
 
             $schoolclass->instructors()->detach();
             foreach($turma['instructors'] as $instructor){
-                $schoolclass->instructors()->attach(Instructor::updateOrCreate(["nompes"=>$instructor["nompes"],"codpes"=>$instructor["codpes"]],["codema"=>$instructor["codema"],"department_id"=>$instructor["department_id"]]));
+                $schoolclass->instructors()->attach(Instructor::updateOrCreate(
+                    ['codpes' => $instructor['codpes']],
+                    [
+                        'nompes' => $instructor['nompes'],
+                        'nome_social' => $instructor['nome_social'] ?? null,
+                        'codema' => $instructor['codema'],
+                        'department_id' => $instructor['department_id'],
+                    ]
+                ));
             }
     
             $schoolclass->classschedules()->detach();

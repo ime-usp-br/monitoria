@@ -36,8 +36,8 @@
                     </tr>
                     @foreach($ses as $se)
                         <tr style="font-size:12px;">
-                            <td>{{ $se->student->nompes }}</td>
-                            <td>{{ $se->selection->requisition->instructor->nompes }}</td>
+                            <td>{{ $se->student->nome_exibicao }}</td>
+                            <td>{{ $se->selection->requisition->instructor->nome_exibicao }}</td>
                             <td class="text-center">{{ $se->schoolclass->coddis }}</td>
                             <td>{{ $se->schoolclass->nomdis }}</td>
                             <td class="text-center"><a href="{{ route('selfevaluations.show', $se) }}" class="btn btn-outline-dark btn-sm">Visualizar</a></td>

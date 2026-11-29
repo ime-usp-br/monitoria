@@ -105,6 +105,13 @@ falha quando o heartbeat `storage/framework/scheduler.last-run` fica mais de
 sensíveis. O guia rápido de diagnóstico e resposta a incidentes está em
 `docs/deploy/README.md` (seção 12.1).
 
+**Replicado (`P1-C03`, `DEC-12`):** todo acesso passa por
+`ReplicadoService`, com `REPLICADO_TIMEOUT`/`REPLICADO_RETRY`, cache curto apenas
+de leituras ok e estado `unavailable` sem `die()`. Indisponibilidade **não
+revoga** papéis de usuários já cadastrados: `syncVinculoRoles` preserva
+`Aluno`/`Docente`, registra warning sem PII e deixa a ação seguir quando não
+depende de consulta inédita.
+
 **Auditoria imutável (`DEC-05`):** eventos críticos (seleção, frequência,
 período, solicitação, papéis, exclusão de cadastro vazio e downloads de
 histórico/relatório) são gravados em `audit_logs` por `AuditLogger`, na mesma

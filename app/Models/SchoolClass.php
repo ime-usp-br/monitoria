@@ -12,7 +12,6 @@ use App\Models\Department;
 use App\Models\Requisition;
 use App\Models\Enrollment;
 use App\Models\Selection;
-use Uspdev\Replicado\DB;
 use Carbon\Carbon;
 
 class SchoolClass extends Model
@@ -161,7 +160,7 @@ class SchoolClass extends Model
             'codtur' => $st->year . ($st->period == "1° Semestre" ? "1" : "2") . '%',
         ];
 
-        return array_column(array_unique(DB::fetchAll($query, $param),SORT_REGULAR), "coddis");
+        return array_column(array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR), "coddis");
     }
 
     public static function getDisciplinesFromReplicadoByInstitute($sglund){
@@ -175,7 +174,7 @@ class SchoolClass extends Model
             'sglund' => $sglund,
         ];
 
-        return array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+        return array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
 
     }
 
@@ -209,7 +208,7 @@ class SchoolClass extends Model
                 'codtur' => $codtur,
             ];
 
-            $turmas = DB::fetchAll($query, $param);
+            $turmas = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
             
             foreach($turmas as $key => $turma){
                 $turmas[$key]['class_schedules'] = ClassSchedule::getFromReplicadoBySchoolClass($turma);
@@ -245,7 +244,7 @@ class SchoolClass extends Model
             'codtur' => $this->codtur,
         ];
 
-        $res = DB::fetchAll($query, $param);
+        $res = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
 
         return $res ? $res[0]["TOTALINSCRITOS"] : null;
     }

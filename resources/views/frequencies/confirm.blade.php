@@ -18,7 +18,7 @@
                         <div class="alert alert-success">{{ session('alert-success') }}</div>
                     @endif
 
-                    <p><strong>Monitor:</strong> {{ $frequency->student->nompes }} ({{ $frequency->student->codpes }})</p>
+                    <p><strong>Monitor:</strong> {{ $frequency->student->nome_exibicao }} ({{ $frequency->student->codpes }})</p>
                     <p><strong>Disciplina:</strong> {{ $frequency->schoolclass->coddis }} - {{ $frequency->schoolclass->nomdis }}</p>
                     <p><strong>Semestre:</strong> {{ $frequency->schoolclass->schoolterm->period }} de {{ $frequency->schoolclass->schoolterm->year }} ({{ $frequency->schoolclass->schoolterm->status }})</p>
                     <p><strong>Mês:</strong> {{ $monthName }}</p>

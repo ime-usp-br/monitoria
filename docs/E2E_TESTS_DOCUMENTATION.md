@@ -820,6 +820,7 @@ Regras:
 - **Atestado (`P0-C14`):** `CEN-CERTIFICATE-005/006/007` passam a exercitar `POST .../generate` e `POST .../request`; o aluno vê "Solicitar Atestado" e a Secretaria "Gerar Atestado"; o teste adicional `test_cen_certificate_008_aluno_solicita_atestado_com_protocolo` verifica o protocolo em `certificate_requests`.
 - **Permissões (`P1-C01`):** o papel `Monitor` não existe mais; Presidente seleciona em todos os departamentos e Vice apenas observa (`test_selections.py`); `/instructors?codpes=` retorna o DTO `{codpes, nompes}` e exige `visualizar docente` antes de consultar o Replicado (`test_instructors.py`); `/monitor/*` e `electedTutors` são cobertos por `InternalEndpointsSecurityTest` (PHPUnit, `non-ui`).
 - **Autonomia da Secretaria (`P1-C02`):** `CEN-REQUISITION-016` vira `test_cen_requisition_016_docente_propria_e_secretaria_gerencia` e verifica que a Secretaria vê as ações de transferência/edição; a transferência, exclusão vazia e auditoria são exercitadas em `SecretaryRequisitionManagementTest` (PHPUnit); a frequência de docentes atuais é revalidada após troca de instrutor.
+- **Replicado central (`P1-C03`):** o E2E continua usando `FakeReplicadoDb`/JSON apenas como substituição do pacote; os modos `ok`/`unavailable`/`not_found`, vínculo recente, nome social e `codpes` único são cobertos por `ReplicadoResilienceTest` e `UniqueCodpesTest` (PHPUnit). A falha de indisponibilidade não revoga papéis.
 
 ### 11.5 Cenários que não fazem sentido no navegador
 

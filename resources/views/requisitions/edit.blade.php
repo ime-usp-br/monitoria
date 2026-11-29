@@ -30,7 +30,7 @@
                             <select name="instructor_id" class="custom-form-control mb-2" required>
                                 @foreach($instructors as $docente)
                                     <option value="{{ $docente->id }}" @selected((int) $docente->id === (int) $turma->requisition->instructor_id)>
-                                        {{ $docente->nompes }} ({{ $docente->codpes }})
+                                        {{ $docente->nome_exibicao }} ({{ $docente->codpes }})
                                     </option>
                                 @endforeach
                             </select>

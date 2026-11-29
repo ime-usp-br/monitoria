@@ -90,8 +90,8 @@ class MailTemplateContext
     private function student(Student $student, bool $includeSexo): array
     {
         $data = [
-            'nompes' => $student->nompes,
-            'primeiro_nome' => explode(' ', trim((string) $student->nompes))[0] ?? '',
+            'nompes' => $student->nome_exibicao,
+            'primeiro_nome' => explode(' ', trim((string) $student->nome_exibicao))[0] ?? '',
             'codpes' => $student->codpes,
             'codema' => $student->codema,
             'sexpes' => $student->sexpes,
@@ -153,7 +153,7 @@ class MailTemplateContext
     {
         $data = [
             'id' => $instructor->id,
-            'nompes' => $instructor->nompes,
+            'nompes' => $instructor->nome_exibicao,
             'codpes' => $instructor->codpes,
             'codema' => $instructor->codema,
             'department' => $instructor->department ? $this->department($instructor->department) : null,

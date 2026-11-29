@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Instructor;
 use App\Models\SchoolClass;
-use Uspdev\Replicado\DB;
 
 class Department extends Model
 {
@@ -39,7 +38,7 @@ class Department extends Model
             'tipset' => 'Departamento de Ensino',
         ];
 
-        return DB::fetchAll($query, $param);
+        return app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
     }
 
     public static function getFromReplicadoByNomabvset($nomabvset){
@@ -51,7 +50,7 @@ class Department extends Model
             'nomabvset' => $nomabvset,
         ];
 
-        $res = DB::fetchAll($query, $param);
+        $res = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
 
         if($res){
             return $res[0];
@@ -70,6 +69,6 @@ class Department extends Model
             'codset' => $codset,
         ];
 
-        return DB::fetchAll($query, $param)[0];
+        return app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param)[0] ?? [];
     }
 }

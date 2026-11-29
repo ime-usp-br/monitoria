@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Student;
 use App\Models\SchoolTerm;
-use Uspdev\Replicado\DB;
 
 class Course extends Model
 {
@@ -51,7 +50,7 @@ class Course extends Model
                 'codpes' => $student->codpes,
             ];
     
-            $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+            $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
     
             if($res){
                 return $res[0];
@@ -75,7 +74,7 @@ class Course extends Model
                 'codpes' => $student->codpes,
             ];
     
-            $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+            $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
     
             if($res){
                 $nomcur = $res[0]["nivpgm"] == "ME" ? "Mestrado em " : ($res[0]["nivpgm"] == "DO" ? "Doutorado em " : ($res[0]["nivpgm"] == "DD" ? "Doutorado Direto em " : ""));

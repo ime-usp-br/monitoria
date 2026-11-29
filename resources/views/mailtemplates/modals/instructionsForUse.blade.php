@@ -26,7 +26,7 @@
                 <div class="col-12">
                     Caso você queira realizar uma operação para cada elemento de uma coleção use a diretiva <a href="https://laravel.com/docs/5.4/blade#loops" target="_blank">{!! "@"."foreach" !!}</a>. <br>
                     Por exemplo, exibir o nome de cada monitor eleito para uma turma: <br>
-                    <b>{!! "@"."foreach($"."schoolclass->selections as $"."selection) "."{"."{ $"."selection->student->nompes "."}"."}"." @"."endforeach" !!}</b>
+                    <b>{!! "@"."foreach($"."schoolclass->selections as $"."selection) "."{"."{ $"."selection->student->nome_exibicao "."}"."}"." @"."endforeach" !!}</b>
                 </div><br>
                 <label class="font-weight-bold">Variáveis disponíveis no e-mail enviado aos docentes no final do processo de seleção:</label>
                 <div class="col-12">
@@ -36,11 +36,11 @@
                     <b>$schoolclass->schoolterm->period</b> - Período que a turma será ministrada Ex. 1° Semestre<br>
                     <b>$schoolclass->schoolterm->year</b> - Ano que a turma será ministrada<br>
                     <b>$schoolclass->selections</b> - Coleção com os monitores eleitos, use a diretiva {!! "@"."foreach" !!} do blade para correr por toda coleção<br>
-                    <b>$selection->student->nompes</b> - Nome do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
+                    <b>$selection->student->nome_exibicao</b> - Nome do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
                     <b>$selection->student->codema</b> - E-mail do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
                     <b>$selection->student->codpes</b> - Número USP do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
                     <b>$selection->student->getSexo()</b> - Sexo do monitor. Supõe que você usou {!! "@"."foreach($"."schoolclass->selections as $"."selection)" !!}<br>
-                    <b>$instructor->nompes</b> - Nome do docente que solicitou a vaga<br>
+                    <b>$instructor->nome_exibicao</b> - Nome do docente que solicitou a vaga<br>
                     <b>$instructor->codema</b> - E-mail do docente que solicitou a vaga<br>
                     <b>$instructor->codpes</b> - Número USP do docente que solicitou a vaga<br>
                     <b>$instructor->department->nomset</b> - Nome do departamento do docente que solicitou a vaga<br>
@@ -53,11 +53,11 @@
                     <b>$schoolclass->codtur</b> - Código da turma<br>
                     <b>$schoolclass->schoolterm->period</b> - Período que a turma será ministrada Ex. 1° Semestre<br>
                     <b>$schoolclass->schoolterm->year</b> - Ano que a turma será ministrada<br>
-                    <b>$student->nompes</b> - Nome do monitor<br>
+                    <b>$student->nome_exibicao</b> - Nome do monitor<br>
                     <b>$student->codema</b> - E-mail do monitor<br>
                     <b>$student->codpes</b> - Número USP do monitor<br>
                     <b>$student->getSexo()</b> - Sexo do monitor<br>
-                    <b>$schoolclass->requisition->instructor->nompes</b> - Nome do docente que solicitou a vaga<br>
+                    <b>$schoolclass->requisition->instructor->nome_exibicao</b> - Nome do docente que solicitou a vaga<br>
                     <b>$schoolclass->requisition->instructor->codema</b> - E-mail do docente que solicitou a vaga<br>
                     <b>$schoolclass->requisition->instructor->codpes</b> - Número USP do docente que solicitou a vaga<br>
                     <b>$schoolclass->requisition->instructor->department->nomset</b> - Nome do departamento do docente que solicitou a vaga<br>
@@ -72,11 +72,11 @@
                     <b>$year</b> - Ano que a turma será ministrada<br>
                     <b>$month</b> - Mẽs de registro da frequencia<br>
                     <b>$link</b> - Link para registro da frequência no Sistema de Monitoria<br>
-                    <b>$student->nompes</b> - Nome do monitor<br>
+                    <b>$student->nome_exibicao</b> - Nome do monitor<br>
                     <b>$student->codema</b> - E-mail do monitor<br>
                     <b>$student->codpes</b> - Número USP do monitor<br>
                     <b>$student->getSexo()</b> - Sexo do monitor<br>
-                    <b>$instructor->nompes</b> - Nome do docente que solicitou a vaga<br>
+                    <b>$instructor->nome_exibicao</b> - Nome do docente que solicitou a vaga<br>
                     <b>$instructor->codema</b> - E-mail do docente que solicitou a vaga<br>
                     <b>$instructor->codpes</b> - Número USP do docente que solicitou a vaga<br>
                     <b>$instructor->department->nomset</b> - Nome do departamento do docente que solicitou a vaga<br>
@@ -85,7 +85,7 @@
 
                 <label class="font-weight-bold">Variáveis disponíveis no e-mail enviado à Secretaria sobre a solicitação de Atestado de Monitoria:</label>
                 <div class="col-12">
-                    <b>$student->nompes</b> - Nome do monitor<br>
+                    <b>$student->nome_exibicao</b> - Nome do monitor<br>
                     <b>$student->codema</b> - E-mail do monitor<br>
                     <b>$student->codpes</b> - Número USP do monitor<br>
                     <b>$student->getSexo()</b> - Sexo do monitor<br>

@@ -101,7 +101,7 @@
         @foreach($turma->instructors as $instrutor)
             <div id="instrutor-{{ $instrutor->id }}">
                 <input id="instrutores[{{$instrutor->id}}][codpes]" name="instrutores[{{$instrutor->id}}][codpes]" type="hidden" value="{{ $instrutor->codpes }}">
-                <label id="label-instrutor-{{ $instrutor->id }}" class="font-weight-normal">{{ $instrutor->nompes }}</label> 
+                <label id="label-instrutor-{{ $instrutor->id }}" class="font-weight-normal">{{ $instrutor->nome_exibicao }}</label> 
                 
                 <a class="btn btn-link btn-sm text-dark text-decoration-none"
                     style="padding-left:0px"

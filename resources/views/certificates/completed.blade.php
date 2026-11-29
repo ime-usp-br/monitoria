@@ -43,13 +43,13 @@
    {\fontsize{40}{48} \textbf{ATESTADO}}\\[5cm]
 
    \end{center}
-   \hspace{2cm} Atestamos para os devidos fins que \textbf{{!! \App\Services\LatexEscaper::escape($selection->student->nompes) !!}}
+   \hspace{2cm} Atestamos para os devidos fins que \textbf{{!! \App\Services\LatexEscaper::escape($selection->student->nome_exibicao) !!}}
    foi {!! $selection->student->getSexo() == "F" ? "aluna-monitora" : "aluno-monitor" !!}
   do Instituto de Matemática, Estatística e Ciência da Computação da Universidade de São Paulo, sem vínculo
   empregatício, no {!! \App\Services\LatexEscaper::escape($selection->schoolclass->schoolterm->period) !!} de {!! \App\Services\LatexEscaper::escape((string) $selection->schoolclass->schoolterm->year) !!}, 
   na disciplina “\textbf{{!! \App\Services\LatexEscaper::escape($selection->schoolclass->coddis) !!} - {!! \App\Services\LatexEscaper::escape($selection->schoolclass->nomdis) !!}}”, sob a responsabilidade 
   {!! $selection->requisition->instructor->getPronounTreatment() == "Prof. Dr. " ? "do" : "da" !!}
-  {!! \App\Services\LatexEscaper::escape($selection->requisition->instructor->getPronounTreatment() . $selection->requisition->instructor->nompes) !!}.
+  {!! \App\Services\LatexEscaper::escape($selection->requisition->instructor->getPronounTreatment() . $selection->requisition->instructor->nome_exibicao) !!}.
   \\[3cm]
 \begin{flushright}
   @php

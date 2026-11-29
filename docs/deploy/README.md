@@ -137,6 +137,9 @@ responsabilidade da infraestrutura de cada ambiente.
 | `SENHAUNICA_CALLBACK_ID` | sim para login USP | |
 | `SENHAUNICA_DEV` | não | `no` em homolog/prod. |
 | `REPLICADO_*` | sim para integração | Sybase externo; não é o banco do projeto. |
+| `REPLICADO_TIMEOUT` | não | Segundos por tentativa (padrão `5`). |
+| `REPLICADO_RETRY` | não | Retentativas curtas (padrão `1`). |
+| `REPLICADO_CACHE_TTL` | não | Cache de leituras em segundos (padrão `600`). |
 | `CERTIFICATE_SECRETARIA_EMAIL` | sim para atestados | Destino do pedido de atestado; se vazio, a solicitação falha explicitamente, sem falso sucesso (`DEC-02`, `TEC-10`). Não é segredo. |
 | `CERTIFICATE_COORDINATION_NAME` / `CERTIFICATE_COORDINATION_ROLE` | não | Nome e cargo exibidos no PDF do Atestado de Monitoria (substituem o nome fixo da coordenação). |
 | `CERTIFICATE_MIN_FREQUENCIES` | não | Mínimo de frequências `registered=true` para o Atestado de Conclusão; padrão `1`. |
@@ -154,6 +157,14 @@ responsabilidade da infraestrutura de cada ambiente.
 `-no-shell-escape`, `-no-interaction`, `-halt-on-error` e restringe
 `openin_any`/`openout_any` a `p`. Os templates do atestado escapam todas as
 variáveis com `LatexEscaper` e validam `coddis`/`nomdis` por allowlist.
+
+**Replicado resiliente (`P1-C03`):** o acesso passa exclusivamente por
+`App\Services\Replicado\ReplicadoService`, que aplica `REPLICADO_TIMEOUT` e
+`REPLICADO_RETRY`, cache curto (`REPLICADO_CACHE_TTL`) apenas de leituras
+bem-sucedidas e retorna `unavailable` sem `die()`. Queda do Replicado **não
+revoga** papéis de usuários já cadastrados; ações que dependem de consulta
+inédita exibem aviso. Em homologação/produção, valide conectividade Sybase e
+acompanhe os warnings `Replicado indisponível`.
 
 **Validação no boot:** quando `APP_ENV=production` está declarado, a aplicação
 falha ao iniciar se `APP_DEBUG=true`, se `APP_KEY` estiver vazia ou se faltarem

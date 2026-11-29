@@ -24,7 +24,7 @@
                         <tr class="text-center">
                             <td>{{ $selection->schoolclass->coddis }}</td>
                             <td>{{ $selection->schoolclass->nomdis }}</td>
-                            <td>{{ $selection->student->nompes }}</td>
+                            <td>{{ $selection->student->nome_exibicao }}</td>
                             <td>{{ $selection->schoolclass->schoolterm->period }} de {{ $selection->schoolclass->schoolterm->year }}</td>
                             <td>{{ $selection->sitatl }}</td>
                             <td>

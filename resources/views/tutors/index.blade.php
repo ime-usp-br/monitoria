@@ -88,7 +88,7 @@
                                     Desligar
                                 </button>
                             </td>
-                            <td class="text-left">{{ $selection->student->nompes }}</td>
+                            <td class="text-left">{{ $selection->student->nome_exibicao }}</td>
                             <td class="text-left">{{ $selection->student->codema }}</td>
                             <td class="text-left">{{ $selection->student->courses()->whereBelongsTo($selection->schoolclass->schoolterm)->first()->nomcur ?? "Não Encontrado" }}</td>
                             <td>

@@ -48,7 +48,7 @@
                         @foreach($alunos as $aluno)
                             <tr style="font-size:12px;">
                                 <td style="text-align: center">{{ $aluno->codpes }}</td>
-                                <td style="white-space: nowrap;">{{ $aluno->nompes }}</td>
+                                <td style="white-space: nowrap;">{{ $aluno->nome_exibicao }}</td>
                                 <td style="white-space: nowrap;">{{ $aluno->codema }}</td>
                                 <td style="text-align: center">
                                     @if($aluno->schoolrecords()->where('schoolterm_id', $schoolterm->id)->first())

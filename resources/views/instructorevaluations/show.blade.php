@@ -20,7 +20,7 @@
                                 <label>Monitor:</label>
                             </div>
                             <div class="col-lg-auto">
-                                {{ $ie->student->nompes }}
+                                {{ $ie->student->nome_exibicao }}
                             </div>
                         </div>
                         <div class="row col-lg lg-pb-3">
@@ -36,7 +36,7 @@
                                 <label>Docente Responsável:</label>
                             </div>
                             <div class="col-lg-auto">
-                                {{ $ie->instructor->nompes }}
+                                {{ $ie->instructor->nome_exibicao }}
                             </div>
                         </div>
                     </div>

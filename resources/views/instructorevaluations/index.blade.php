@@ -36,8 +36,8 @@
                     </tr>
                     @foreach($ies as $ie)
                         <tr style="font-size:12px;">
-                            <td>{{ $ie->selection->requisition->instructor->nompes }}</td>
-                            <td>{{ $ie->student->nompes }}</td>
+                            <td>{{ $ie->selection->requisition->instructor->nome_exibicao }}</td>
+                            <td>{{ $ie->student->nome_exibicao }}</td>
                             <td class="text-center">{{ $ie->schoolclass->coddis }}</td>
                             <td>{{ $ie->schoolclass->nomdis }}</td>
                             <td class="text-center"><a href="{{ route('instructorevaluations.show', $ie) }}" class="btn btn-outline-dark btn-sm">Visualizar</a></td>

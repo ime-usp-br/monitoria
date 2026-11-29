@@ -67,10 +67,10 @@
                             <td>{{ $frequency->schoolclass->codtur }}</td>
                             <td>{{ $frequency->schoolclass->nomdis }}</td>
                             <td style="white-space: nowrap;">
-                                {{ $frequency->schoolclass->requisition->instructor->nompes }}
+                                {{ $frequency->schoolclass->requisition->instructor->nome_exibicao }}
                             </td>
                             <td style="white-space: nowrap;">
-                                {{ $frequency->student->nompes }}
+                                {{ $frequency->student->nome_exibicao }}
                             </td>
                         </tr>
                     @endforeach

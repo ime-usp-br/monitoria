@@ -9,7 +9,7 @@ use App\Http\Requests\SearchInstructorRequest;
 use App\Models\Instructor;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
-use Uspdev\Replicado\Pessoa;
+use App\Services\Replicado\ReplicadoService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Session;
@@ -33,9 +33,9 @@ class InstructorController extends Controller
 
         if($request->expectsJson()){
             $codpes = (string) ($validated['codpes'] ?? '');
-            $nompes = $codpes !== '' ? Pessoa::obterNome($codpes) : null;
+            $nompes = $codpes !== '' ? app(ReplicadoService::class)->pessoaName($codpes) : null;
 
-            $vinculos = $codpes !== '' ? Pessoa::vinculos($codpes) : [];
+            $vinculos = $codpes !== '' ? app(ReplicadoService::class)->pessoaVinculos($codpes) : [];
             $isDocente = collect($vinculos)->contains(fn ($vinculo) => str_contains((string) $vinculo, 'Docente'));
 
             if(!$isDocente){

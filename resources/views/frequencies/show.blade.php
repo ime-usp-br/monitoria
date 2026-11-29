@@ -11,7 +11,7 @@
             <h4 class='text-center mb-5'>{{ $turma->schoolterm->period . ' de ' . $turma->schoolterm->year }} ({{ $turma->schoolterm->status }})</h4>
             <p class='text-center text-muted'>A retificação retroativa é permitida enquanto o período estiver Em Andamento.</p>
             <h4 class='text-center mb-5'>
-                <b>Monitor(a):</b> {{$monitor->nompes}} <b>N.° USP:</b> {{$monitor->codpes}}
+                <b>Monitor(a):</b> {{$monitor->nome_exibicao}} <b>N.° USP:</b> {{$monitor->codpes}}
             </h4>
             <h4 class='text-center mb-5'>
                 <b>Disciplina:</b>  {{ $turma->nomdis }} <b>Turma:</b> {{ $turma->codtur }}

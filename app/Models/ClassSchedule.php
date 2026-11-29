@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\SchoolClass;
-use Uspdev\Replicado\DB;
 
 class ClassSchedule extends Model
 {
@@ -33,6 +32,6 @@ class ClassSchedule extends Model
             'codtur' => $schoolclass['codtur'],
         ];
 
-        return DB::fetchAll($query, $param);
+        return app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
     }
 }

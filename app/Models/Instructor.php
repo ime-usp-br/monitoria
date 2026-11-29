@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 use App\Models\SchoolClass;
 use App\Models\Department;
 use App\Models\Requisition;
-use Uspdev\Replicado\DB;
 
 class Instructor extends Model
 {
@@ -16,6 +15,7 @@ class Instructor extends Model
     protected $fillable = [
         'codpes',
         'nompes',
+        'nome_social',
         'codema',
         'department_id'
     ];
@@ -33,6 +33,11 @@ class Instructor extends Model
     public function requisitions()
     {
         return $this->hasMany(Requisition::class);
+    }
+
+    public function getNomeExibicaoAttribute(): ?string
+    {
+        return $this->nome_social ?: $this->nompes;
     }
 
     public function getNomAbrev()
@@ -100,7 +105,7 @@ class Instructor extends Model
                 'codpes' => $this->codpes,
             ];
 
-            $res = DB::fetchAll($query, $param);
+            $res = app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param);
         } catch (\Throwable $e) {
             report($e);
             return null;
@@ -134,7 +139,7 @@ class Instructor extends Model
             'codtur' => $schoolclass['codtur'],
         ];
 
-        $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
 
         $instructors = [];
         foreach($res as $codpes){
@@ -146,7 +151,7 @@ class Instructor extends Model
     
     public static function getFromReplicadoByCodpes($codpes)
     {
-        $query = " SELECT P.codpes, P.nompes, VP.codset, EP.codema";
+        $query = " SELECT P.codpes, P.nompes, P.nompesttd AS nome_social, VP.codset, EP.codema";
         $query .= " FROM PESSOA AS P, VINCULOPESSOAUSP AS VP, EMAILPESSOA as EP";
         $query .= " WHERE P.codpes = :codpes";
         $query .= " AND VP.codpes = :codpes";
@@ -159,10 +164,10 @@ class Instructor extends Model
             'stamtr' => 'S'
         ];
 
-        $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+        $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
 
         if(!$res){
-            $query = " SELECT P.codpes, P.nompes, VP.codset, EP.codema";
+            $query = " SELECT P.codpes, P.nompes, P.nompesttd AS nome_social, VP.codset, EP.codema";
             $query .= " FROM PESSOA AS P, VINCULOPESSOAUSP AS VP, EMAILPESSOA as EP";
             $query .= " WHERE P.codpes = :codpes";
             $query .= " AND VP.codpes = :codpes";
@@ -173,11 +178,14 @@ class Instructor extends Model
                 'tipfnc' => 'Docente',
             ];
 
-            $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
+            $res = array_unique(app(\App\Services\Replicado\ReplicadoService::class)->rows($query, $param),SORT_REGULAR);
         }
 
         if($res){
             $departmentData = Department::getFromReplicadoByCodset($res[0]["codset"]);
+            if (! $departmentData) {
+                return [];
+            }
             $res[0]["department_id"] = Department::updateOrCreate(
                 ['codset' => $departmentData['codset']],
                 $departmentData

@@ -27,7 +27,7 @@
                     </tr>
 
                     <tr class="text-center">
-                        <td style="white-space: nowrap;">{{ $turma->requisition->instructor->nompes}}</td>
+                        <td style="white-space: nowrap;">{{ $turma->requisition->instructor->nome_exibicao}}</td>
                         <td>{{$turma->requisition->requested_number}}</td>
                         <td class="text-left"  style="white-space: nowrap;">
                             @foreach($turma->requisition->activities as $atividade)
@@ -38,7 +38,7 @@
                         <td class="text-left" style="white-space: nowrap;">
                             @if($turma->requisition->recommendations)
                                 @foreach($turma->requisition->recommendations as $indicacao)
-                                    {{ $indicacao->student->nompes }} <br/>
+                                    {{ $indicacao->student->nome_exibicao }} <br/>
                                 @endforeach
                             @endif
                         </td>
@@ -104,7 +104,7 @@
                     @foreach($inscricoes as $inscricao)
                         <tr class="text-center">
                             <td >{{ $inscricao->student->codpes }}</td>
-                            <td class="text-left" style="{{ $inscricao->hasOtherSelectionInOpenSchoolTerm() ? 'text-decoration: Line-Through;white-space: nowrap;' : 'white-space: nowrap;'}}">{{ $inscricao->student->nompes }}</td>
+                            <td class="text-left" style="{{ $inscricao->hasOtherSelectionInOpenSchoolTerm() ? 'text-decoration: Line-Through;white-space: nowrap;' : 'white-space: nowrap;'}}">{{ $inscricao->student->nome_exibicao }}</td>
                             <td>
                                 <form method="POST" action="{{ route('schoolrecords.download') }}" target="_blank">
                                     @csrf

@@ -48,13 +48,13 @@
                                 <input id="selections_id" class="checkbox" type="checkbox" name="selections_id[]" value="{{ $selection->id }}">
                             </td>
                             <td style="white-space: nowrap;">
-                                {{ $selection->student->nompes }}
+                                {{ $selection->student->nome_exibicao }}
                             </td>
                             <td>{{ $selection->schoolclass->coddis }}</td>
                             <td>{{ $selection->schoolclass->codtur }}</td>
                             <td>{{ $selection->schoolclass->nomdis }}</td>
                             <td style="white-space: nowrap;">
-                                {{ $selection->requisition->instructor->nompes }}
+                                {{ $selection->requisition->instructor->nome_exibicao }}
                             </td>
                         </tr>
                     @endforeach

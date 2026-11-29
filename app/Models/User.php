@@ -11,7 +11,7 @@ use Laravel\Sanctum\HasApiTokens;
 use \Spatie\Permission\Traits\HasRoles;
 use \Uspdev\SenhaunicaSocialite\Traits\HasSenhaunica;
 use App\Services\AuditLogger;
-use Uspdev\Replicado\DB;
+use App\Services\Replicado\ReplicadoService;
 
 class User extends Authenticatable
 {
@@ -26,6 +26,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'codpes',
+        'nome_social',
     ];
 
     /**
@@ -120,13 +122,33 @@ class User extends Authenticatable
         app(AuditLogger::class)->rolesChanged($this, $before, $this->getRoleNames()->values()->all());
     }
 
+    public function getNomeExibicaoAttribute(): ?string
+    {
+        return $this->nome_social ?: $this->name;
+    }
+
     public function syncVinculoRoles(): void
     {
         if (!$this->codpes) {
             return;
         }
 
-        $target = $this->getVinculosFromReplicadoByCodpes($this->codpes);
+        $result = app(ReplicadoService::class)->vinculos((string) $this->codpes);
+
+        if ($result->isUnavailable()) {
+            // Queda do Replicado é ambígua: preserva os papéis existentes.
+            \Illuminate\Support\Facades\Log::warning('Replicado indisponível; papéis de vínculo preservados.', [
+                'codpes' => $this->codpes,
+                'error' => $result->error,
+            ]);
+
+            return;
+        }
+
+        $vinculos = $result->isOk() ? (array) $result->data : [];
+        $target = app(ReplicadoService::class)->rolesForVinculo(
+            app(ReplicadoService::class)->mostRecentVinculo($vinculos)
+        );
 
         foreach (['Aluno', 'Docente'] as $role) {
             $shouldHave = in_array($role, $target, true);
@@ -142,28 +164,14 @@ class User extends Authenticatable
 
     public static function getVinculosFromReplicadoByCodpes($codpes)
     {
-        $query = " SELECT VP.tipvin, VP.dtafimvin, VP.tipfnc";
-        $query .= " FROM VINCULOPESSOAUSP AS VP";
-        $query .= " WHERE VP.codpes = :codpes";
-        $param = [
-            'codpes' => $codpes,
-        ];
+        $result = app(ReplicadoService::class)->vinculos((string) $codpes);
 
-        $res = array_unique(DB::fetchAll($query, $param),SORT_REGULAR);
-        
-        $vinculos = [];
-        foreach($res as $r){
-            if(!$r['dtafimvin']){
-                if( str_contains($r['tipvin'], 'ALUNOGR') || str_contains($r['tipvin'], 'ALUNOPOS') || str_contains($r['tipvin'], 'ALUNOPOSESP')){
-                    array_push($vinculos, 'Aluno');
-                }elseif(str_contains($r['tipvin'], 'SERVIDOR')){
-                    if($r['tipfnc'] == 'Docente'){
-                        array_push($vinculos, 'Docente');
-                    }
-                }
-            }
+        if (! $result->isOk()) {
+            return [];
         }
 
-        return $vinculos;
+        $service = app(ReplicadoService::class);
+
+        return $service->rolesForVinculo($service->mostRecentVinculo((array) $result->data));
     }
 }

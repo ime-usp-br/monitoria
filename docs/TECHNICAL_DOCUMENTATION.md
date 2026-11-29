@@ -101,10 +101,11 @@ Veja a [Seção 15 — Matriz de Autorização](#15-matriz-de-autorização) par
 - A revogação de `Administrador` quando o `codpes` sai de
   `LOG_AS_ADMINISTRATOR` está implementada (`P1-C01`), sempre com auditoria.
 
-> **[Próximo passo — `P1-C03` / DEC-12]:** a sincronização de vínculos passará a
-> tolerar queda do Replicado (erro/indisponibilidade **não remove** papéis),
-> escolherá o vínculo mais recente, priorizará o **nome social** e tornará
-> `codpes` único em `users`/`students`/`instructors`.
+> **Implementado (`P1-C03`, `DEC-12`):** a sincronização de vínculos tolera
+> queda do Replicado (erro/indisponibilidade **não remove** papéis; registra
+> warning), escolhe o vínculo **ativo mais recente** (matrícula restabelecida,
+> pós-graduação e transição aluno→docente), prioriza o **nome social** via
+> `nome_exibicao` e mantém `codpes` único em `users`/`students`/`instructors`.
 
 ---
 
@@ -158,9 +159,9 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 > **Nota (`DEC-05`, implementada no `P0-C05`):** todas as FKs de histórico acadêmico usam `ON DELETE RESTRICT`; excluir período, turma, aluno, docente ou solicitação com vínculos é bloqueado no banco. As únicas cascatas remanescentes pertencem a tabelas de apoio/framework e ao catálogo de bolsas (`model_has_scholarships`). Diagnóstico prévio em `database/diagnostics/orphans.sql` e rollback de desenvolvimento documentado em `docs/deploy/README.md`.
 
 ### 4.1 `users`
-`id` PK; `name`; `email` (única); `email_verified_at` nullable; `password` (nullable após migração senhaunica); `remember_token`; `codpes` (inteiro, adicionado depois); timestamps.
+`id` PK; `name`; `nome_social` (nullable, `P1-C03`); `email` (única); `email_verified_at` nullable; `password` (nullable após migração senhaunica); `remember_token`; `codpes` (inteiro, adicionado depois; **único**, `P1-C03`); timestamps.
 
-> **[Alvo Fase 2 — DEC-12]:** `codpes` passa a ser **chave única** também em `users`, `students` e `instructors`; mudança de nome no Replicado atualiza o registro existente (sem duplicar pessoa). O nome social tem prioridade de exibição.
+> **Implementado (`P1-C03`, `DEC-12`):** `codpes` é **único** em `users`, `students` e `instructors`; a migration de deduplicação reatribui todas as FKs antes de excluir duplicatas (mantendo o registro de maior id) e o diagnóstico prévio está em `database/diagnostics/duplicate_codpes.sql`. Mudança de nome no Replicado atualiza o registro existente (sem duplicar pessoa). O nome social (`nome_social`) tem prioridade via accessor `nome_exibicao`.
 
 ### 4.2 `school_terms`
 `id` PK; `year` (uint); `period`; `status`; `max_enrollments` (int); `public_notice_file_path` (nullable); `started_at`; `finished_at`; `start_date_requisitions`; `end_date_requisitions`; `start_date_enrollments`; `end_date_enrollments`; `start_date_evaluations` (adicionado depois); `end_date_evaluations` (adicionado depois). **Única: `(year, period)`.** (Coluna `evaluation_period` removida.)
@@ -174,7 +175,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `school_term_id` FK→school_terms (`restrict`); `department_id` FK→departments (`restrict`); `codtur`; `tiptur` nullable; `nomdis` nullable; `coddis`; `dtainitur` nullable; `dtafimtur` nullable. **Única: `(codtur, coddis, school_term_id)`** desde o `P0-C08`, permitindo a mesma turma em semestres distintos.
 
 ### 4.5 `instructors`
-`id` PK; `department_id` FK→departments (`restrict`); `codpes`; `nompes`; `codema`. **Única: `(codpes, nompes)`.**
+`id` PK; `department_id` FK→departments (`restrict`); `codpes` (**único**, `P1-C03`); `nompes`; `nome_social` (nullable); `codema`. A antiga única `(codpes, nompes)` permanece como legado.
 
 ### 4.6 `class_schedules`
 `id` PK; `diasmnocp`; `horent`; `horsai`. **Única: `(diasmnocp, horent, horsai)`.**
@@ -193,7 +194,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `description` (única). Atividades padrão semeadas: `Atendimento a alunos`, `Correção de listas de exercícios`, `Fiscalização de provas`.
 
 ### 4.10 `students`
-`id` PK; `codpes`; `nompes`; `codema`. **Única: `(codpes, nompes)`.**
+`id` PK; `codpes` (**único**, `P1-C03`); `nompes`; `nome_social` (nullable); `codema`. A antiga única `(codpes, nompes)` permanece como legado.
 
 ### 4.11 `enrollments`
 `id` PK; `school_class_id` FK→school_classes (`restrict`); `student_id` FK→students (`restrict`); `voluntario` (bool, default 0); `disponibilidade_diurno` (bool, default 0); `disponibilidade_noturno` (bool, default 0); `preferencia_horario`; `observacoes` (texto nullable, era string, alterada). **Única: `(school_class_id, student_id)`.**
@@ -900,16 +901,34 @@ ou mailer `array`/`log`; produção usa exclusivamente o SMTP configurado.
 
 ## 13. Integração com o Replicado (Banco Acadêmico da USP)
 
-O pacote `uspdev/replicado` fornece acesso SQL bruto ao esquema da USP. As consultas relevantes estão nos models:
+**Porta única (`P1-C03`, `DEC-12`/`TEC-10`):** `App\Services\Replicado\ReplicadoService`
+centraliza timeout, retry, cache curto e tradução de falhas. Os models e
+controllers mantêm métodos públicos como fachada, mas **nenhum chama o pacote
+diretamente** — todos usam `ReplicadoService::rows/fetch/vinculos`.
 
-- `Student::getFromReplicadoByCodpes` / `getFromReplicadoByNompes` (join PESSOA + EMAILPESSOA; a variante por nomes filtra não-alunos).
-- `Student::getTelefonesFromReplicado`, `Student::getSexo`, `Student::getVinculoFromReplicadoAtSchoolTerm` (determinação de graduação/pós-graduação). **`getTelefonesFromReplicado` e `getSexo` são legados a remover** (`DEC-16`): telefone não é exibido e a consulta `sexpes` é eliminada.
-- `Instructor::getFromReplicadoByCodpes` (com `tipfnc='Docente'`), `getFromReplicadoBySchoolClass` (join OCUPTURMA+MINISTRANTE), `getSexo` (legado a remover — `DEC-16`), `getPronounTreatment`.
-- `SchoolClass::getDisciplinesFromReplicadoBySchoolTermAndInstructor`, `getDisciplinesFromReplicadoByInstitute(config('monitoria.unidade'))`, `getFromReplicadoBySchoolTerm`, `calcEstimadedEnrollment`.
-- `ClassSchedule::getFromReplicadoBySchoolClass`, `Department::getFromReplicadoByInstitute/Nomabvset/Codset`, `Course::getCourseFromReplicado`.
-- `User::getVinculosFromReplicadoByCodpes`.
+- `ReplicadoResult` distingue `ok`, `unavailable` e `not_found`; DTOs
+  `PessoaData`, `VinculoData` e `TurmaData` normalizam o retorno.
+- Runtime de produção usa PDO `dblib` próprio com `PDO::ATTR_TIMEOUT`
+  (`REPLICADO_TIMEOUT`, padrão 5s); testes/E2E continuam usando o pacote
+  substituído por `ReplicadoStubs`/`FakeReplicadoDb`.
+- `REPLICADO_RETRY` limita retentativas curtas e `REPLICADO_CACHE_TTL` (padrão
+  600s) define o cache de leituras; resultados `unavailable` **nunca** são
+  cacheados.
+- `User::syncVinculoRoles()` usa `ReplicadoService::vinculos` e
+  `mostRecentVinculo`: se `unavailable`, preserva `Aluno`/`Docente` e registra
+  warning; se `ok`, escolhe o vínculo ativo mais recente.
+- `nome_social` é preenchido via Replicado e exibido por `nome_exibicao`
+  (`nome_social ?: nompes/name`) em telas, e-mails e atestados.
+- `codpes` é único em `users`, `students` e `instructors`; a migration
+  `unique_codpes_and_dedupe` reatribui FKs antes de remover duplicatas.
+- Consultas migradas: `Student` (pessoa/vínculo/telefones/sexo), `Instructor`
+  (docente por codpes/turma/sexo), `SchoolClass` (disciplinas/turmas/estimativa),
+  `ClassSchedule`, `Department`, `Course` e `User::getVinculosFromReplicadoByCodpes`.
+  `getTelefonesFromReplicado`/`getSexo` continuam marcados como legado (`DEC-16`).
 
-Variáveis de ambiente usadas: `UNIDADE`, `REPLICADO_*`, `LOG_AS_ADMINISTRATOR`, `IS_SUPERVISOR_CONFIG`, `BASE_PATH`, `PYTHON_CMD`, `EXTERNAL_REPORT_TOKEN`.
+Configuração: `config/replicado.php` lê `REPLICADO_HOST/PORT/DATABASE/...`,
+`REPLICADO_TIMEOUT`, `REPLICADO_RETRY` e `REPLICADO_CACHE_TTL`. Nenhum `env()`
+é chamado em runtime.
 
 **Regras normativas (`DEC-12`, `DEC-16`, `DEC-25`, `TEC-09`, `TEC-12`):**
 

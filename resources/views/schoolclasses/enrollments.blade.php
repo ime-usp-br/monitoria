@@ -43,7 +43,7 @@
                     @foreach($turma->enrollments as $inscricao)
                         <tr>
                             <td class="text-center">{{ $inscricao->student->codpes }}</td>
-                            <td style="white-space: nowrap;">{{ $inscricao->student->nompes }}</td>
+                            <td style="white-space: nowrap;">{{ $inscricao->student->nome_exibicao }}</td>
                             <td class="text-center">
                                 @if($inscricao->student->schoolrecords()->whereBelongsTo($inscricao->schoolclass->schoolterm)->first())
                                     <form method="POST" action="{{ route('schoolrecords.download') }}" target="_blank">

@@ -41,13 +41,13 @@
                                     {{ $horario->diasmnocp . ' ' . $horario->horent . ' ' . $horario->horsai }} <br/>
                                 @endforeach
                             </td>
-                            <td class="text-left" style="white-space: nowrap;">{{ $solicitacao->instructor->getPronounTreatment() . $solicitacao->instructor->nompes}}</td>
+                            <td class="text-left" style="white-space: nowrap;">{{ $solicitacao->instructor->getPronounTreatment() . $solicitacao->instructor->nome_exibicao}}</td>
                             <td>{{$solicitacao->requested_number}}</td>
                             <td>{{count($solicitacao->schoolclass->enrollments)}}</td>
                             <td>{{$solicitacao->schoolclass->calcEstimadedEnrollment()}}</td>
                             <td class="text-left" style="white-space: nowrap;">
                                 @foreach($solicitacao->schoolclass->selections()->where("sitatl", "!=", "Desligado")->get() as $selecionado)
-                                    <b>{{$selecionado->student->nompes}}</b> <br/>
+                                    <b>{{$selecionado->student->nome_exibicao}}</b> <br/>
                                 @endforeach
                             </td>
                             <td>

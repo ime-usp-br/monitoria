@@ -42,7 +42,7 @@
                     <tbody>
                     @foreach($selections as $selection)
                         <tr class="text-center">
-                            <td class="text-left">{{ $selection->student->nompes }}</td>
+                            <td class="text-left">{{ $selection->student->nome_exibicao }}</td>
                             <td class="text-left">{{ $selection->student->codema }}</td>
                             <td class="text-left">{{ $selection->student->courses()->whereBelongsTo($selection->schoolclass->schoolterm)->first()->nomcur ?? "Não Encontrado" }}</td>
                             <td>{{ $selection->schoolclass->coddis }}</td>

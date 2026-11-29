@@ -94,7 +94,7 @@
                                 @if($turma->requisition)
                                     @if($turma->requisition->recommendations)
                                         @foreach($turma->requisition->recommendations as $indicacao)
-                                            {{ $indicacao->student->nompes }} <br/>
+                                            {{ $indicacao->student->nome_exibicao }} <br/>
                                         @endforeach
                                     @endif
                                 @endif
@@ -119,7 +119,7 @@
                                             <button class="btn btn-outline-danger btn-sm" type="submit">Excluir</button>
                                         </form>
                                         <div class="small text-muted mt-1">
-                                            Responsável: {{ $turma->requisition->instructor->nompes }}
+                                            Responsável: {{ $turma->requisition->instructor->nome_exibicao }}
                                         </div>
                                     @elseif($turma->requisition->instructor->codpes == Auth::user()->codpes)
                                         <a class="btn btn-outline-dark btn-sm"
@@ -131,7 +131,7 @@
                                     @else
                                         Já foi solicitado {{ $turma->requisition->instructor->getPronounTreatment() == 'Prof. Dr. ' ? 'pelo' : 'pela' }}
                                         {{ $turma->requisition->instructor->getPronounTreatment() }}
-                                        {{ $turma->requisition->instructor->nompes }}
+                                        {{ $turma->requisition->instructor->nome_exibicao }}
                                     @endif
                                 </td>
                             @else
@@ -171,7 +171,7 @@
                                         <select name="instructor_id" id="instructor_id_{{ $turma->requisition->id }}" class="custom-form-control" required>
                                             @foreach(App\Models\Instructor::where('department_id', $turma->department_id)->orderBy('nompes')->get() as $docente)
                                                 <option value="{{ $docente->id }}" @selected((int) $docente->id === (int) $turma->requisition->instructor_id)>
-                                                    {{ $docente->nompes }} ({{ $docente->codpes }})
+                                                    {{ $docente->nome_exibicao }} ({{ $docente->codpes }})
                                                 </option>
                                             @endforeach
                                         </select>

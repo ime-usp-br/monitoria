@@ -41,7 +41,7 @@
                     @foreach($turma->requisition->selections as $eleicao)
                         <tr style="font-size:12px;">
                             <td class="text-center">{{ $eleicao->student->codpes }}</td>
-                            <td class="text-left">{{ $eleicao->student->nompes }}</td>
+                            <td class="text-left">{{ $eleicao->student->nome_exibicao }}</td>
                             <td class="text-left"  style="white-space: nowrap;">
                             @foreach($turma->requisition->activities as $atividade)
                                 {{ $atividade->description }} <br/>

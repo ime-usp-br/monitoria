@@ -36,7 +36,7 @@
                                 <td>
                                     <input class="checkbox" type="checkbox" name="selections_id[]" value="{{ $selection->id }}">
                                 </td>
-                                <td>{{ $selection->student->nompes }}</td>
+                                <td>{{ $selection->student->nome_exibicao }}</td>
                                 <td>{{ $selection->student->codema }}</td>
                                 <td>{{ $selection->schoolclass->coddis }} - {{ $selection->schoolclass->nomdis }}</td>
                                 <td>{{ $selection->schoolclass->codtur }}</td>
