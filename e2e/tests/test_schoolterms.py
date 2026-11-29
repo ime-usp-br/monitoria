@@ -45,7 +45,7 @@ def test_cria_periodo_fechado_com_edital(page_as, manifest):
 
     page.fill("#year", "2030")
     page.select_option("#period", "2° Semestre")
-    page.select_option("#status", "Fechado")
+    page.select_option("#status", "Encerrado")
     page.fill("#max_enrollments", "5")
     page.fill("#started_at", "01/08/2030")
     page.fill("#finished_at", "15/12/2030")
@@ -63,7 +63,7 @@ def test_cria_periodo_fechado_com_edital(page_as, manifest):
 
     row = db.fetch_one("select id, status from school_terms where year = %s and period = %s", (2030, "2° Semestre"))
     assert row is not None
-    assert row["status"] == "Fechado"
+    assert row["status"] == "Encerrado"
 
 
 @pytest.mark.p1
@@ -73,7 +73,7 @@ def test_bloqueia_segundo_periodo_aberto(page_as):
 
     page.fill("#year", "2029")
     page.select_option("#period", "1° Semestre")
-    page.select_option("#status", "Aberto")
+    page.select_option("#status", "Em Andamento")
     page.fill("#max_enrollments", "5")
     page.fill("#started_at", "01/03/2029")
     page.fill("#finished_at", "30/06/2029")
@@ -86,7 +86,7 @@ def test_bloqueia_segundo_periodo_aberto(page_as):
     page.set_input_files("#public_notice_file", str(pdf_fixture("edital.pdf")))
     page.get_by_role("button", name="Cadastrar").click()
 
-    expect(page.locator("body")).to_contain_text("consta com estado em aberto")
+    expect(page.locator("body")).to_contain_text("apenas um período letivo")
 
 
 @pytest.mark.p0
@@ -100,7 +100,7 @@ def test_cen_schoolterm_003_inicio_depois_do_fim_rejeitado(page_as):
         {
             "year": "2032",
             "period": "1° Semestre",
-            "status": "Fechado",
+            "status": "Encerrado",
             "max_enrollments": "5",
             "started_at": "01/07/2032",
             "finished_at": "01/03/2032",
@@ -164,7 +164,7 @@ def test_cen_schoolterm_006_edital_armazenado_sob_pasta_do_periodo(page_as, temp
         {
             "year": "2034",
             "period": "2° Semestre",
-            "status": "Fechado",
+            "status": "Encerrado",
             "max_enrollments": "5",
             "started_at": "01/08/2034",
             "finished_at": "15/12/2034",
@@ -198,7 +198,7 @@ def test_cen_schoolterm_007_edital_nao_pdf_rejeitado(page_as, tmp_path):
         {
             "year": "2035",
             "period": "1° Semestre",
-            "status": "Fechado",
+            "status": "Encerrado",
             "max_enrollments": "5",
             "started_at": "01/03/2035",
             "finished_at": "30/06/2035",
@@ -230,7 +230,7 @@ def test_cen_schoolterm_008_edital_acima_de_1000kb_rejeitado(page_as, tmp_path):
         {
             "year": "2036",
             "period": "1° Semestre",
-            "status": "Fechado",
+            "status": "Encerrado",
             "max_enrollments": "5",
             "started_at": "01/03/2036",
             "finished_at": "30/06/2036",
@@ -250,16 +250,16 @@ def test_cen_schoolterm_008_edital_acima_de_1000kb_rejeitado(page_as, tmp_path):
 
 @pytest.mark.p0
 def test_cen_schoolterm_009_atualizar_para_aberto_com_outro_aberto_bloqueado(page_as, temp):
-    term_id = state.add_term(temp, year=2037, period="1° Semestre", status="Fechado")
+    term_id = state.add_term(temp, year=2037, period="1° Semestre", status="Encerrado")
 
     page = page_as("admin")
     page.goto(f"{BASE_URL}/schoolterms/{term_id}/edit")
     data = _term_form_data(page)
-    data["status"] = "Aberto"
+    data["status"] = "Em Andamento"
     response = http.submit(page, "PATCH", f"/schoolterms/{term_id}", data)
     http.goto_response(page, response)
-    expect(page.locator("body")).to_contain_text("consta com estado em aberto")
-    assert db.scalar("select status from school_terms where id=%s", (term_id,)) == "Fechado"
+    expect(page.locator("body")).to_contain_text("apenas um período letivo")
+    assert db.scalar("select status from school_terms where id=%s", (term_id,)) == "Encerrado"
 
 
 @pytest.mark.p0
@@ -268,15 +268,15 @@ def test_cen_schoolterm_010_atualizar_proprio_periodo_aberto_permitido(page_as, 
     page = page_as("admin")
     page.goto(f"{BASE_URL}/schoolterms/{term['id']}/edit")
     data = _term_form_data(page)
-    data["status"] = "Aberto"
+    data["status"] = "Em Andamento"
     response = http.submit(page, "PATCH", f"/schoolterms/{term['id']}", data, follow=True)
     assert response.status == 200
-    assert db.scalar("select status from school_terms where id=%s", (term["id"],)) == "Aberto"
+    assert db.scalar("select status from school_terms where id=%s", (term["id"],)) == "Em Andamento"
 
 
 @pytest.mark.p1
 def test_cen_schoolterm_012_substituir_edital_na_atualizacao(page_as, temp):
-    term_id = state.add_term(temp, year=2038, period="2° Semestre", status="Fechado")
+    term_id = state.add_term(temp, year=2038, period="2° Semestre", status="Encerrado")
     before = db.scalar("select public_notice_file_path from school_terms where id=%s", (term_id,))
 
     page = page_as("admin")

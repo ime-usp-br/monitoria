@@ -113,6 +113,9 @@ O sistema **deixa de assumir um único semestre "Aberto" global** e passa a oper
 - A preparação do próximo semestre pode ocorrer **simultaneamente** ao semestre atual em andamento (`DEC-07B`).
 - Cada tela e funcionalidade opera explicitamente sobre o semestre correspondente à sua etapa. Telas administrativas exibem o seletor do semestre na URL e no cabeçalho.
 - A conclusão automática de um semestre **Em Andamento** transforma `Ativo` → `Concluído` quando sua data final é atingida, com **recuperação de atrasos** pelo agendador dedicado (`DEC-07`).
+- **Implementação (`P0-C07`):** `SchoolTermService` centraliza `create`, `update`, `transition` e `assertSingleState`; toda escrita de período passa pelo serviço dentro de transação com `AuditLogger`.
+- A coluna gerada `school_terms.status_slot` (1 = Em Preparação, 2 = Em Andamento, NULL = Encerrado) tem índice `UNIQUE`, garantindo no banco no máximo 1 período por slot. A migration faz reconciliação manual e falha se o banco legado já tiver duplicidade.
+- `store` **não sobrescreve** `(year, period)`: criação duplicada é rejeitada com aviso; alterações só ocorrem via `Editar` (`update`), com auditoria. Transições normais são `Em Preparação → Em Andamento → Encerrado`; reabertura/ajuste fora da ordem exige Administrador e justificativa.
 
 As janelas de datas continuam controlando o acesso:
 
@@ -154,7 +157,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 ### 4.2 `school_terms`
 `id` PK; `year` (uint); `period`; `status`; `max_enrollments` (int); `public_notice_file_path` (nullable); `started_at`; `finished_at`; `start_date_requisitions`; `end_date_requisitions`; `start_date_enrollments`; `end_date_enrollments`; `start_date_evaluations` (adicionado depois); `end_date_evaluations` (adicionado depois). **Única: `(year, period)`.** (Coluna `evaluation_period` removida.)
 
-`status` armazena os valores canônicos **Em Preparação**, **Em Andamento** e **Encerrado** (`SchoolTermStatus`). A migration `normalize_legacy_statuses` converteu `Aberto`→`Em Andamento` e `Fechado`→`Encerrado`; o accessor `status_enum` aceita os dois vocabulários durante a transição. As datas finais são inclusivas até 23:59:59 em `America/Sao_Paulo` (correção comportamental no `P0-C08`).
+`status` armazena os valores canônicos **Em Preparação**, **Em Andamento** e **Encerrado** (`SchoolTermStatus`). A migration `normalize_legacy_statuses` converteu `Aberto`→`Em Andamento` e `Fechado`→`Encerrado`; o accessor `status_enum` aceita os dois vocabulários durante a transição. A migration `school_terms_three_states` adiciona a coluna gerada `status_slot` (`Em Preparação`→1, `Em Andamento`→2, `Encerrado`→NULL) com índice único, garantindo no máximo 1 período por estado operacional (`P0-C07`). As datas finais são inclusivas até 23:59:59 em `America/Sao_Paulo` (correção comportamental no `P0-C08`).
 
 ### 4.3 `departments`
 `id` PK; `codset` (única); `nomabvset`; `nomset`; `sglund`; `nomund`.
@@ -374,16 +377,17 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 |--------|-----------|---------------|
 | `index` | `visualizar periodo letivo` | Lista todos os períodos ordenados por `year`, `period` decrescente. |
 | `create` | `criar periodo letivo` | Exibe formulário de criação (`new SchoolTerm`). |
-| `store` | `criar periodo letivo` | Valida; hoje usa `SchoolTerm::updateOrCreate(['year','period'], ...)` e sobrescreve silenciosamente um período existente. Armazena o edital em PDF (`public_notice_file_path`) sob `{year}{period[0]}` no storage. |
-| `edit` | `editar periodo letivo` | Formulário de edição. |
-| `update` | `editar periodo letivo` | Atualiza o período; se nova `public_notice` for enviada, substitui o caminho. |
+| `store` | `criar periodo letivo` | Valida e rejeita `(year, period)` já existente **sem sobrescrever**. Cria via `SchoolTermService`, que garante no máximo 1 `Em Preparação` e 1 `Em Andamento`, grava `public_notice_file_path` e registra `school_term.created` na auditoria. |
+| `edit` | `editar periodo letivo` | Formulário de edição com seletor dos 3 estados e campo de justificativa. |
+| `update` | `editar periodo letivo` | Atualiza via `SchoolTermService`, validando transições e slots; reabertura/ajuste exige Administrador + justificativa; registra `school_term.updated` com antes/depois. Se nova `public_notice` for enviada, substitui o caminho. |
 | `destroy` | `deletar periodo letivo` | Exclusão real via `DeletionGuard`: cadastro vazio é removido em transação com `AuditLogger::emptyRecordDeleted`; período com turmas, seleções, históricos ou cursos é bloqueado com o motivo exibido (`DEC-05`). |
 | `download` | qualquer (validado por `DownloadPublicNoticeRequest`) | Hoje baixa o edital via `POST` + `path`; alvo é link `GET` público e compartilhável por semestre (`DEC-23`). |
 
-> **[Alvo Fase 2 — DEC-07B / DEC-23]:** substituir o singleton "Aberto/Fechado"
-> pelos 3 estados; rejeitar `(ano, semestre)` duplicado no `store` (edição só
-> explícita via `update`, com confirmação e auditoria); trocar o download por
-> `GET /schoolterms/{schoolterm}/edital` (nome estável, sem caminho cru).
+> **Implementado no `P0-C07`:** o singleton "Aberto/Fechado" foi substituído
+> pelos 3 estados com `status_slot` único; `(ano, semestre)` duplicado é
+> rejeitado no `store` (edição só explícita via `update`, com auditoria). O
+> download do edital segue como `POST` até o `P1-C01`/`DEC-23` trocar por link
+> `GET` estável.
 
 ### 6.2 Turmas — `SchoolClassController`
 
@@ -682,7 +686,7 @@ Esses controllers de recurso existem, mas **todos os métodos são stubs vazios*
 ## 7. Fluxos de Trabalho Detalhados
 
 ### 7.1 Ciclo anual de monitoria (ponta a ponta)
-1. **Admin/Secretaria cria um Período Letivo Em Preparação** (`schoolterms.create` → `store`): envia o edital em PDF, define as janelas de solicitação/inscrição/avaliação. Sem sobrescrita silenciosa de `(ano, semestre)`.
+1. **Admin/Secretaria cria um Período Letivo Em Preparação** (`schoolterms.create` → `store`): envia o edital em PDF, define as janelas de solicitação/inscrição/avaliação. O `SchoolTermService` rejeita `(ano, semestre)` duplicado e garante no máximo 1 preparação e 1 andamento; sem sobrescrita silenciosa e com auditoria.
 2. **Turmas são importadas do Replicado** (`schoolclasses.import`): hoje síncrona ou via fila conforme `IS_SUPERVISOR_CONFIG`; o padrão normativo é **sempre fila**, com erro explícito na tela e política aditiva de docentes (`DEC-18`).
 3. **Professores solicitam monitores** (`requisitions.create` → `store`): escolhem uma turma que ministram, número de monitores, prioridade, atividades, recomendações opcionais e outras bolsas declaradas.
 4. **Alunos se inscrevem** (`enrollments`): enviam primeiro o **histórico escolar**; depois se inscrevem nas disciplinas (inscrevendo em **todas as turmas** daquela `coddis`), indicando disponibilidade, preferência por voluntário, horário e outras bolsas. O limite por `coddis` é validado no servidor.

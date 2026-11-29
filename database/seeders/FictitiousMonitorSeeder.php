@@ -74,7 +74,7 @@ class FictitiousMonitorSeeder extends Seeder
             $schoolterm = SchoolTerm::create([
                 'year' => 2025,
                 'period' => '2° Semestre',
-                'status' => 'Fechado',
+                'status' => 'Encerrado',
                 'max_enrollments' => 5,
                 'public_notice_file_path' => '20252/edital_ficticio.pdf',
                 'started_at' => '04/08/2025',

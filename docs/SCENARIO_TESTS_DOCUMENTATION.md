@@ -86,7 +86,9 @@ Para todos os cenários, assumir disponíveis:
 
 ## 2. Cenários — Período Letivo (`SchoolTerm`)
 
-**Fundação implementada (`P0-C03`):** `SchoolTermStatus` é a fonte única dos estados e `SchoolTerm::status_enum` lê tanto o vocabulário canônico quanto o legado. A migration `normalize_legacy_statuses` converteu `Aberto`→`Em Andamento` e `Fechado`→`Encerrado`, com `down()` reversível; `StatusMigrationTest` cobre os dois sentidos. A regra de slots e a rejeição de duplicidade continuam no `P0-C07`.
+**Fundação implementada (`P0-C03`):** `SchoolTermStatus` é a fonte única dos estados e `SchoolTerm::status_enum` lê tanto o vocabulário canônico quanto o legado. A migration `normalize_legacy_statuses` converteu `Aberto`→`Em Andamento` e `Fechado`→`Encerrado`, com `down()` reversível; `StatusMigrationTest` cobre os dois sentidos.
+
+**Regra de slots implementada (`P0-C07`):** `SchoolTermService` centraliza criação/edição/transição, a migration `school_terms_three_states` cria `status_slot` gerado com `UNIQUE` (1 preparação, 2 andamento, NULL encerrado) e o `store` rejeita `(ano, semestre)` duplicado sem sobrescrever. `ScenarioTestCase` mapeia o vocabulário legado na leitura (`Aberto`→`Em Andamento`, `Fechado`→`Encerrado`) e as fixtures usam apenas os estados canônicos.
 
 ### CEN-SCHOOLTERM-001 — Criar segundo período Em Andamento (ou segundo Em Preparação) é bloqueado (`DEC-07B`)
 - **Dado** que existe um `SchoolTerm` com `status="Em Andamento"` e outro com `status="Em Preparação"`
@@ -114,7 +116,6 @@ Para todos os cenários, assumir disponíveis:
 - **Então** a operação é **rejeitada** com mensagem clara (sem sobrescrita silenciosa)
 - **E** o período existente permanece inalterado
 - **E** qualquer alteração só ocorre pela função **Editar**, com confirmação e registro em auditoria
-- **[Alvo Fase 2 — DEC-07B]:** o código atual usa `updateOrCreate` e será corrigido.
 
 ### CEN-SCHOOLTERM-005 — Validações de formulário de criação
 - **Dado** o endpoint `schoolterms.store` como Admin
@@ -158,8 +159,10 @@ Para todos os cenários, assumir disponíveis:
 
 ### CEN-SCHOOLTERM-011 — Atualizar período de Encerrado para Em Andamento quando nenhum outro Em Andamento existe é permitido
 - **Dado** que não existe nenhum período `Em Andamento`
-- **Quando** o Admin atualiza um período `Encerrado` para `Em Andamento`
-- **Então** a atualização é aplicada com sucesso
+- **Quando** o Admin atualiza um período `Encerrado` para `Em Andamento` informando justificativa
+- **Então** a atualização é aplicada com sucesso e registrada em `school_term.updated` na auditoria
+- **Dado** que a mudança é feita sem justificativa ou por usuário não Admin
+- **Então** a transição é bloqueada (`SchoolTermService::assertTransitionAllowed`)
 
 ### CEN-SCHOOLTERM-012 — Substituir edital na atualização
 - **Dado** um período existente com `public_notice_file_path` antigo

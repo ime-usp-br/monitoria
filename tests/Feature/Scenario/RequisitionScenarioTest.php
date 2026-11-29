@@ -63,7 +63,7 @@ class RequisitionScenarioTest extends ScenarioTestCase
         SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => (int) now()->format('Y') + 1,
             'period' => '2° Semestre',
-            'status' => 'Fechado',
+            'status' => 'Encerrado',
         ]));
 
         $this->from('/')->actingAs($docente)->get('/requisitions')->assertRedirect('/');
@@ -106,7 +106,7 @@ class RequisitionScenarioTest extends ScenarioTestCase
 
         $pastTerm = SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => (int) now()->format('Y') + 5,
-            'status' => 'Fechado',
+            'status' => 'Encerrado',
             'start_date_requisitions' => now()->subDays(30)->format('d/m/Y'),
             'end_date_requisitions' => now()->subDays(20)->format('d/m/Y'),
         ]));
@@ -315,7 +315,7 @@ class RequisitionScenarioTest extends ScenarioTestCase
         // own class but window in the past
         $pastTerm = SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => (int) now()->format('Y') + 5,
-            'status' => 'Fechado',
+            'status' => 'Encerrado',
             'start_date_requisitions' => now()->subDays(30)->format('d/m/Y'),
             'end_date_requisitions' => now()->subDays(20)->format('d/m/Y'),
         ]));

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Enums\SchoolTermStatus;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Frequency;
@@ -183,6 +184,7 @@ class SelectionScenarioTest extends ScenarioTestCase
         $this->assertSame([3, 4, 5, 6], $months);
 
         // 2° Semestre -> months 8-11
+        SchoolTerm::where('id', $env['term']->id)->update(['status' => SchoolTermStatus::Encerrado->value]);
         $term2 = SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => (int) now()->format('Y'),
             'period' => '2° Semestre',

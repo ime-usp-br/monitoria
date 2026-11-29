@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 
 class SchoolTermScenarioTest extends ScenarioTestCase
 {
-    public function test_cen_schoolterm_001_criar_periodo_aberto_quando_outro_aberto_existe_bloqueado()
+    public function test_cen_schoolterm_001_criar_periodo_em_andamento_quando_outro_existe_bloqueado()
     {
         $this->secretaria();
         $admin = $this->admin();
@@ -21,7 +21,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
 
         $this->from('/schoolterms')
             ->actingAs($admin)
-            ->post('/schoolterms', $this->payload(['year' => 2027, 'period' => '1° Semestre', 'status' => 'Aberto']))
+            ->post('/schoolterms', $this->payload(['year' => 2027, 'period' => '1° Semestre', 'status' => 'Em Andamento']))
             ->assertRedirect('/schoolterms');
 
         $this->assertSessionHasWarningContaining('apenas um período letivo');
@@ -29,17 +29,17 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         $this->assertDatabaseHas('school_terms', ['id' => $open->id, 'status' => 'Em Andamento']);
     }
 
-    public function test_cen_schoolterm_002_criar_periodo_fechado_com_outro_aberto_eh_permitido()
+    public function test_cen_schoolterm_002_criar_periodo_encerrado_com_outro_em_andamento_eh_permitido()
     {
         $admin = $this->admin();
         $this->createOpenTerm();
 
         $this->actingAs($admin)
-            ->post('/schoolterms', $this->payload(['year' => 2027, 'period' => '1° Semestre', 'status' => 'Fechado']))
+            ->post('/schoolterms', $this->payload(['year' => 2027, 'period' => '1° Semestre', 'status' => 'Encerrado']))
             ->assertRedirect('/schoolterms');
 
-        $this->assertDatabaseHas('school_terms', ['year' => 2027, 'period' => '1° Semestre', 'status' => 'Fechado']);
-        $this->assertSame(1, SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->count());
+        $this->assertDatabaseHas('school_terms', ['year' => 2027, 'period' => '1° Semestre', 'status' => 'Encerrado']);
+        $this->assertSame(1, SchoolTerm::where('status', SchoolTermStatus::EmAndamento->value)->count());
     }
 
     public function test_cen_schoolterm_003_criar_periodo_com_inicio_depois_do_fim_rejeitado()
@@ -59,22 +59,24 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         $this->assertDatabaseMissing('school_terms', ['year' => 2027]);
     }
 
-    public function test_cen_schoolterm_004_ano_periodo_duplicado_atualiza_em_vez_de_duplicar()
+    public function test_cen_schoolterm_004_ano_periodo_duplicado_eh_rejeitado_sem_sobrescrever()
     {
         $admin = $this->admin();
         $open = $this->createOpenTerm();
         $this->assertSame(1, SchoolTerm::count());
 
-        $this->actingAs($admin)
+        $this->from('/schoolterms')->actingAs($admin)
             ->post('/schoolterms', $this->payload([
                 'year' => $open->year,
                 'period' => $open->period,
-                'status' => 'Fechado',
+                'status' => 'Encerrado',
             ]))
             ->assertRedirect('/schoolterms');
 
+        $this->assertSessionHasWarningContaining('Já existe um período letivo');
         $this->assertSame(1, SchoolTerm::count());
-        $this->assertDatabaseHas('school_terms', ['id' => $open->id, 'status' => 'Fechado', 'year' => $open->year]);
+        $this->assertDatabaseHas('school_terms', ['id' => $open->id, 'status' => 'Em Andamento', 'year' => $open->year]);
+        $this->assertDatabaseMissing('school_terms', ['id' => $open->id, 'status' => 'Encerrado']);
     }
 
     public function test_cen_schoolterm_005_validacoes_do_formulario()
@@ -127,56 +129,56 @@ class SchoolTermScenarioTest extends ScenarioTestCase
             ->assertSessionHasErrors('public_notice');
     }
 
-    public function test_cen_schoolterm_009_atualizar_para_aberto_com_outro_aberto_bloqueado()
+    public function test_cen_schoolterm_009_atualizar_para_em_andamento_com_outro_existente_bloqueado()
     {
         $admin = $this->admin();
         $a = $this->createOpenTerm();
         $b = SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => 2027,
             'period' => '1° Semestre',
-            'status' => 'Fechado',
+            'status' => 'Encerrado',
         ]));
 
         $this->from('/schoolterms')
             ->actingAs($admin)
-            ->put('/schoolterms/'.$b->id, $this->payload(['year' => 2027, 'status' => 'Aberto']))
+            ->put('/schoolterms/'.$b->id, $this->payload(['year' => 2027, 'status' => 'Em Andamento']))
             ->assertRedirect('/schoolterms');
 
         $this->assertSessionHasWarningContaining('apenas um período letivo');
-        $this->assertDatabaseHas('school_terms', ['id' => $b->id, 'status' => 'Fechado']);
+        $this->assertDatabaseHas('school_terms', ['id' => $b->id, 'status' => 'Encerrado']);
         $this->assertDatabaseHas('school_terms', ['id' => $a->id, 'status' => 'Em Andamento']);
     }
 
-    public function test_cen_schoolterm_010_atualizar_proprio_periodo_aberto_manter_aberto_permitido()
+    public function test_cen_schoolterm_010_atualizar_proprio_periodo_em_andamento_permitido()
     {
         $admin = $this->admin();
         $a = $this->createOpenTerm();
 
         $this->from('/schoolterms')
             ->actingAs($admin)
-            ->put('/schoolterms/'.$a->id, $this->payload(['year' => $a->year, 'period' => $a->period, 'status' => 'Aberto', 'max_enrollments' => 9]))
+            ->put('/schoolterms/'.$a->id, $this->payload(['year' => $a->year, 'period' => $a->period, 'status' => 'Em Andamento', 'max_enrollments' => 9]))
             ->assertRedirect('/schoolterms');
 
-        $this->assertDatabaseHas('school_terms', ['id' => $a->id, 'status' => 'Aberto', 'max_enrollments' => 9]);
-        $this->assertSame(1, SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->count());
+        $this->assertDatabaseHas('school_terms', ['id' => $a->id, 'status' => 'Em Andamento', 'max_enrollments' => 9]);
+        $this->assertSame(1, SchoolTerm::where('status', SchoolTermStatus::EmAndamento->value)->count());
     }
 
-    public function test_cen_schoolterm_011_atualizar_de_fechado_para_aberto_sem_outro_aberto_permitido()
+    public function test_cen_schoolterm_011_atualizar_de_em_preparacao_para_em_andamento_permitido()
     {
         $admin = $this->admin();
         $b = SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => 2027,
             'period' => '1° Semestre',
-            'status' => 'Fechado',
+            'status' => 'Em Preparação',
         ]));
 
         $this->from('/schoolterms')
             ->actingAs($admin)
-            ->put('/schoolterms/'.$b->id, $this->payload(['year' => 2027, 'status' => 'Aberto']))
+            ->put('/schoolterms/'.$b->id, $this->payload(['year' => 2027, 'status' => 'Em Andamento']))
             ->assertRedirect('/schoolterms');
 
-        $this->assertDatabaseHas('school_terms', ['id' => $b->id, 'status' => 'Aberto']);
-        $this->assertSame(1, SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->count());
+        $this->assertDatabaseHas('school_terms', ['id' => $b->id, 'status' => 'Em Andamento']);
+        $this->assertSame(1, SchoolTerm::where('status', SchoolTermStatus::EmAndamento->value)->count());
     }
 
     public function test_cen_schoolterm_012_substituir_edital_na_atualizacao()
@@ -254,6 +256,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         $empty = $this->createOpenTerm([
             'year' => (int) now()->format('Y') + 1,
             'period' => '2° Semestre',
+            'status' => SchoolTermStatus::Encerrado->value,
         ]);
 
         $this->from('/schoolterms')->actingAs($admin)->delete('/schoolterms/'.$empty->id);
@@ -265,7 +268,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
     {
         $this->createClosedTerm(); // 2025, 2° Semestre
         $this->createOpenTerm();   // 2026, 1° Semestre
-        SchoolTerm::create(array_merge($this->openTermAttributes(), ['year' => 2027, 'period' => '2° Semestre', 'status' => 'Fechado']));
+        SchoolTerm::create(array_merge($this->openTermAttributes(), ['year' => 2027, 'period' => '2° Semestre', 'status' => 'Encerrado']));
 
         $secretaria = $this->secretaria();
         $response = $this->actingAs($secretaria)->get('/schoolterms');
@@ -367,7 +370,7 @@ class SchoolTermScenarioTest extends ScenarioTestCase
         return array_merge([
             'year' => 2026,
             'period' => '1° Semestre',
-            'status' => 'Aberto',
+            'status' => 'Em Andamento',
             'max_enrollments' => 5,
             'public_notice' => UploadedFile::fake()->create('edital.pdf', 100, 'application/pdf'),
             'started_at' => '01/01/2026',

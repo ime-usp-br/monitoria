@@ -44,7 +44,7 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         $closedWithWindows = SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => (int) now()->format('Y') - 1,
             'period' => '1° Semestre',
-            'status' => 'Fechado',
+            'status' => 'Encerrado',
         ]));
         $this->from('/')->actingAs($aluno)->get('/enrollments')->assertRedirect('/');
         $this->assertSessionHasWarningContaining('fechado');
@@ -54,12 +54,12 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => $nextYear,
             'period' => '2° Semestre',
-            'status' => 'Fechado',
+            'status' => 'Encerrado',
         ]));
         SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => $nextYear,
             'period' => '1° Semestre',
-            'status' => 'Aberto',
+            'status' => 'Em Andamento',
             'start_date_enrollments' => now()->subDays(30)->format('d/m/Y'),
             'end_date_enrollments' => now()->subDays(20)->format('d/m/Y'),
             'start_date_requisitions' => now()->subDays(30)->format('d/m/Y'),

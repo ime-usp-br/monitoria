@@ -243,11 +243,11 @@ class SchoolClassScenarioTest extends ScenarioTestCase
         $resp = $this->actingAs($env['secretaria'])->get('/schoolclasses');
         $this->assertSame($env['term']->id, $resp->viewData('schoolterm')->id);
 
-        SchoolTerm::where('id', $env['term']->id)->update(['status' => 'Fechado']);
+        SchoolTerm::where('id', $env['term']->id)->update(['status' => 'Encerrado']);
         $newer = SchoolTerm::create(array_merge($this->openTermAttributes(), [
             'year' => (int) now()->format('Y') + 1,
             'period' => '2° Semestre',
-            'status' => 'Fechado',
+            'status' => 'Encerrado',
         ]));
 
         $resp = $this->actingAs($env['secretaria'])->get('/schoolclasses');

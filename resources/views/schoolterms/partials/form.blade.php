@@ -40,12 +40,30 @@
             <option value="" {{ ( $periodo->status) ? '' : 'selected'}}></option>
 
             @foreach ([
-                        'Aberto',
-                        'Fechado'
+                        'Em Preparação',
+                        'Em Andamento',
+                        'Encerrado',
                      ] as $status)
                 <option value="{{ $status }}" {{ ( $periodo->status === $status) ? 'selected' : ''}}>{{ $status }}</option>
             @endforeach
         </select>
+        <small class="form-text text-muted">
+            Em Preparação: organização do próximo semestre (máximo 1).
+            Em Andamento: aulas em curso (máximo 1).
+            Encerrado: consulta histórica (sem limite).
+        </small>
+    </div>
+</div>
+
+<div class="row custom-form-group align-items-center">
+    <div class="col-12 col-md-6 text-md-right">
+        <label for="justificativa">Justificativa de reabertura</label>
+    </div>
+    <div class="col-12 col-md-6">
+        <input class="custom-form-control" style="max-width:400px;" type="text" name="justificativa" id="justificativa"
+            value="{{ old('justificativa') }}"
+            placeholder="Obrigatória apenas para reabertura/ajuste por Admin"
+        />
     </div>
 </div>
 

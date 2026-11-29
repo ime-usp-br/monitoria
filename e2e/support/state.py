@@ -22,7 +22,7 @@ def add_term(
     *,
     year: int,
     period: str,
-    status: str = "Fechado",
+    status: str = "Encerrado",
     max_enrollments: int = 5,
     public_notice_file_path: str = "20262/edital_e2e.pdf",
 ) -> int:

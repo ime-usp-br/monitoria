@@ -103,7 +103,7 @@ class E2eSeed extends Command
         $open = SchoolTerm::updateOrCreate(
             ['year' => (int) $today->format('Y'), 'period' => $period],
             [
-                'status' => 'Aberto',
+                'status' => 'Em Andamento',
                 'max_enrollments' => 5,
                 'public_notice_file_path' => $this->writePdf('edital_e2e.pdf'),
                 'started_at' => $date(-30),
@@ -120,7 +120,7 @@ class E2eSeed extends Command
         $closed = SchoolTerm::updateOrCreate(
             ['year' => $closedYear, 'period' => $closedPeriod],
             [
-                'status' => 'Fechado',
+                'status' => 'Encerrado',
                 'max_enrollments' => 5,
                 'public_notice_file_path' => $this->writePdf('edital_fechado_e2e.pdf'),
                 'started_at' => $date(-250),
@@ -253,7 +253,7 @@ class E2eSeed extends Command
     private function seedClasses(array $departments): void
     {
         $open = SchoolTerm::getOpenSchoolTerm();
-        $closed = SchoolTerm::where('status', 'Fechado')->orderByDesc('year')->first();
+        $closed = SchoolTerm::where('status', 'Encerrado')->orderByDesc('year')->first();
         $mac = $departments['MAC'];
         $mae = $departments['MAE'];
         $mat = $departments['MAT'];
@@ -333,7 +333,7 @@ class E2eSeed extends Command
     private function seedStudentsAndEnrollments(): void
     {
         $open = SchoolTerm::getOpenSchoolTerm();
-        $closed = SchoolTerm::where('status', 'Fechado')->orderByDesc('year')->first();
+        $closed = SchoolTerm::where('status', 'Encerrado')->orderByDesc('year')->first();
 
         $recordPath = $this->writePdf('historico_e2e.pdf');
         foreach (['160001', '160002', '160003', '160004'] as $codpes) {

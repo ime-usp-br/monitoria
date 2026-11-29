@@ -30,7 +30,7 @@ scenarios:
     type: hibrido
     priority: p0
     test: tests/Feature/Scenario/SchoolTermScenarioTest.php
-    nodeid: "tests/Feature/Scenario/SchoolTermScenarioTest.php::test_cen_schoolterm_004_ano_periodo_duplicado_atualiza_em_vez_de_duplicar"
+    nodeid: "tests/Feature/Scenario/SchoolTermScenarioTest.php::test_cen_schoolterm_004_ano_periodo_duplicado_eh_rejeitado_sem_sobrescrever"
     status: implemented
     justification: "Regra de controller/HTTP sem tela própria para o micro-fluxo; verificado por teste de cenário PHPUnit através da pilha HTTP. A superfície de UI do módulo é coberta pelos testes Playwright correspondentes."
   - cen: CEN-SCHOOLTERM-005
@@ -80,7 +80,7 @@ scenarios:
     type: hibrido
     priority: p0
     test: tests/Feature/Scenario/SchoolTermScenarioTest.php
-    nodeid: "tests/Feature/Scenario/SchoolTermScenarioTest.php::test_cen_schoolterm_011_atualizar_de_fechado_para_aberto_sem_outro_aberto_permitido"
+    nodeid: "tests/Feature/Scenario/SchoolTermScenarioTest.php::test_cen_schoolterm_011_atualizar_de_em_preparacao_para_em_andamento_permitido"
     status: implemented
     justification: "Regra de controller/HTTP sem tela própria para o micro-fluxo; verificado por teste de cenário PHPUnit através da pilha HTTP. A superfície de UI do módulo é coberta pelos testes Playwright correspondentes."
   - cen: CEN-SCHOOLTERM-012

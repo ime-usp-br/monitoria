@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Storage;
 use App\Models\SchoolTerm;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
+use App\Services\SchoolTermService;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -63,18 +65,22 @@ class SchoolTermController extends Controller
 
         $validated = $request->validated();
 
-        if(SchoolTermStatus::fromLegacy($validated['status']) === SchoolTermStatus::EmAndamento){
-            $estadoEmAberto = SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->first();
-            if($estadoEmAberto){
-                Session::flash("alert-warning", "O período letivo {$estadoEmAberto->period} de {$estadoEmAberto->year} consta com estado em aberto, o sistema permite apenas um período letivo com 
-                estado em aberto por vez.");
-                return back();
-            }
+        if(SchoolTerm::where(['year' => $validated['year'], 'period' => $validated['period']])->exists()){
+            Session::flash("alert-warning", 'Já existe um período letivo cadastrado para este ano e semestre. Use Editar para alterá-lo.');
+            return back();
+        }
+
+        $status = SchoolTermStatus::fromLegacy($validated['status']);
+
+        if($status !== SchoolTermStatus::Encerrado && SchoolTerm::where('status', $status->value)->exists()){
+            Session::flash("alert-warning", "O sistema permite apenas um período letivo com estado {$status->value} por vez.");
+            return back();
         }
 
         $validated['public_notice_file_path'] = $validated['public_notice']->store($validated['year'] . $validated['period'][0]);
+        $validated = Arr::except($validated, ['public_notice']);
 
-        $periodo = SchoolTerm::updateOrCreate(['year'=>$validated['year'], 'period'=>$validated['period']],$validated);
+        app(SchoolTermService::class)->create($validated);
 
         return redirect('/schoolterms');
     }
@@ -125,20 +131,27 @@ class SchoolTermController extends Controller
 
         $validated = $request->validated();
 
-        if(SchoolTermStatus::fromLegacy($validated['status']) === SchoolTermStatus::EmAndamento){
-            $estadoEmAberto = SchoolTerm::whereIn('status', SchoolTermStatus::openValues())->where('id', '!=', $schoolterm->id)->first();
-            if($estadoEmAberto){
-                Session::flash("alert-warning", "O período letivo {$estadoEmAberto->period} de {$estadoEmAberto->year} consta com estado em aberto, o sistema permite apenas um período letivo com 
-                estado em aberto por vez.");
-                return back();
-            }
+        if(SchoolTerm::where(['year' => $validated['year'], 'period' => $validated['period']])
+            ->where('id', '!=', $schoolterm->id)->exists()){
+            Session::flash("alert-warning", 'Já existe outro período letivo cadastrado para este ano e semestre.');
+            return back();
+        }
+
+        $status = SchoolTermStatus::fromLegacy($validated['status']);
+
+        if($status !== SchoolTermStatus::Encerrado && SchoolTerm::where('status', $status->value)
+            ->where('id', '!=', $schoolterm->id)->exists()){
+            Session::flash("alert-warning", "O sistema permite apenas um período letivo com estado {$status->value} por vez.");
+            return back();
         }
 
         if(in_array("public_notice",array_keys($validated))){
             $validated['public_notice_file_path'] = $validated['public_notice']->store($validated['year'] . $validated['period'][0]);
         }
 
-        $schoolterm->update($validated);
+        $validated = Arr::except($validated, ['public_notice']);
+
+        app(SchoolTermService::class)->update($schoolterm, $validated);
 
         return redirect('/schoolterms');
     }
