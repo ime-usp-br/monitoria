@@ -135,7 +135,7 @@ responsabilidade da infraestrutura de cada ambiente.
 | `SENHAUNICA_CALLBACK_ID` | sim para login USP | |
 | `SENHAUNICA_DEV` | não | `no` em homolog/prod. |
 | `REPLICADO_*` | sim para integração | Sybase externo; não é o banco do projeto. |
-| `CERTIFICATE_SECRETARIA_EMAIL` | sim para atestados | Destino do pedido de atestado; não é segredo. |
+| `CERTIFICATE_SECRETARIA_EMAIL` | sim para atestados | Destino do pedido de atestado; se vazio, a solicitação falha explicitamente, sem falso sucesso (`DEC-02`, `TEC-10`). Não é segredo. |
 | `EXTERNAL_REPORT_TOKEN` | sim para relatório externo | **Segredo**. |
 | `SENTRY_LARAVEL_DSN` / `SENTRY_ENVIRONMENT` | não | Observabilidade; DSN é segredo. |
 | `BACKUP_DIR` | não | `storage/backups` no container. |

@@ -62,7 +62,7 @@ Route::post('/emails/triggerSelectionConfirmations', [EmailController::class, 't
 `app/Mail/NotifyStudentAboutSelectionConfirmation.php` (padrão dos demais: `ShouldQueue`, `afterCommit`). Contexto do Blade: `student`, `schoolclass`, `selection`, `link`. Link = `URL::signedRoute('selections.confirm', ['selection'=>$selection->id])`.
 
 ### 7. `EmailController`
-- `indexSelectionConfirmations()`: permissão `Disparar emails`; período vigente (Em Andamento, fallback mais recente); turmas com pelo menos uma seleção `Selecionado`. View nova destacando pendentes e vencidos (`isOverdueConfirmation()`).
+- `indexSelectionConfirmations()`: permissão `Disparar emails`; período vigente da etapa de seleção (`Em Preparação` ou `Em Andamento`, fallback mais recente); turmas com pelo menos uma seleção `Selecionado`. View nova destacando pendentes e vencidos (`isOverdueConfirmation()`).
 - `triggerSelectionConfirmations(TriggerSelectionConfirmationsRequest)`: permissão; exige modelo ativo Manual para a nova `mail_class`; para cada turma marcada, para cada seleção `Selecionado`: seta `confirm_sent_at = now()`, salva e envia `NotifyStudentAboutSelectionConfirmation` ao aluno. Flash de fila.
 - `indexSelections()`: trocar `whereHas('selections')` por `whereHas('selections', fn($q) => $q->where('sitatl','Ativo'))`.
 - `triggerSelections()`: pular turma sem nenhuma seleção `Ativo` (não notifica o docente) e, no loop, enviar `NotifySelectStudent` apenas para seleções `sitatl === 'Ativo'`.

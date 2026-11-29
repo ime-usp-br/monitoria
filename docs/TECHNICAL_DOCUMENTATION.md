@@ -316,7 +316,7 @@ Estados hoje no código: `Ativo`, `Concluido`, `Desligado`.
 | PATCH | `/tutors/revoke/{selection}` | TutorController@revoke | tutors.revoke |
 | GET | `/tutors` | TutorController@index | tutors.index |
 | GET | `/certificates` | CertificateController@index | certificates.index |
-| GET | `/certificates/make/{selection}` | CertificateController@make | certificates.make |
+| GET | `/certificates/make/{selection}` | CertificateController@make | certificates.make (alvo Fase 2: `POST` com CSRF — `DEC-02`/`TEC-05`) |
 | POST | `/mailtemplates/test` | MailTemplateController@test | mailtemplates.test |
 | GET | `/mailtemplates/activate/{mailtemplate}` | MailTemplateController@activate | mailtemplates.activate (alvo Fase 2: `POST` com CSRF — `TEC-05`) |
 | GET | `/mailtemplates/deactivate/{mailtemplate}` | MailTemplateController@deactivate | mailtemplates.deactivate (alvo Fase 2: `PATCH` com CSRF — `TEC-05`) |
@@ -349,7 +349,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 - **Idioma e acessibilidade (`DEC-22`, `TEC-11`):** sistema oficialmente **monolíngue em `pt-BR`**, sem infraestrutura de tradução; conformidade prática **WCAG 2.1/2.2 Nível AA** nos fluxos principais (teclado, rótulos, contraste e zoom), mantendo o tema institucional USP/Bootstrap. Inclui `<html lang="pt-BR">`, `locale = 'pt_BR'` e traduções do Laravel em português, IDs únicos, `<label for>` associados, `<main>`/`<nav>`/`<thead scope>`, `role="dialog"`, `role="alert"`/`aria-live`, nomes acessíveis em botões de ícone, trava contra duplo clique e páginas 403/404/500 em português. Limites de formulário visíveis, feedback de sucesso/erro por campo e alerta ao sair de formulário longo sem salvar.
 - **Correções técnicas pontuais (`TEC-10`):** classe de e-mail correta no teste de avaliação do docente; leitura apenas de atributos existentes em `MailTemplateContext`; `periodoId` incluído no modal de busca de turmas; falha explícita no atestado sem `CERTIFICATE_SECRETARIA_EMAIL`; nomes de gráficos sem colisão e `create_graphs.py` robusto a `courses` vazio; `ShouldBeUnique` real e proteção contra divisão por zero em jobs; `CspReportController` sem `user:pass@`; `school_term_id` obrigatório nas buscas de turma em `store`/importação.
 - **Segurança de rotas (`TEC-05`, `TEC-06`):** mutações de estado usam `POST`/`PATCH` com CSRF (nunca `GET`); o parâmetro `redirect` do login SenhaÚnica aceita apenas caminhos internos relativos; `TRUSTED_PROXIES` restrito ao proxy real, com `Permissions-Policy` e `Cache-Control: no-store` em telas autenticadas com dados pessoais.
-- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** remover rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user`, importação legada web e o canal de broadcast morto. Remover a tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` do `.env.example`. Manter nomes legados funcionais (`schoolterm_id`, `/schoolRecords`). Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para carregamento exclusivo de dev/teste. A suíte E2E roda apenas em **Chromium**.
+- **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** remover rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user`, importação legada web e o canal de broadcast morto. A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). Remover a tabela sem uso `password_resets` e as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` do `.env.example`. Manter nomes legados funcionais (`schoolterm_id`, `/schoolRecords`). Mover `E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider` para carregamento exclusivo de dev/teste. A suíte E2E roda apenas em **Chromium**.
 - **Tema visual (`DEC-24`):** o `laravel-usp-theme` adaptado deve ser espelhado na organização institucional `ime-usp-br`, com commit/tag travados no `composer.json`.
 - **Banco (`DEC-18`):** MariaDB 10.5 mantido até o DevOps disponibilizar novo servidor; nomes de colunas/rotas legados não são renomeados (`DEC-25`).
 
@@ -418,7 +418,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 
 | Método | Guarda | Comportamento |
 |--------|--------|---------------|
-| `index` | Deve ser `Docente`; período vigente; período de solicitação ativo; período vigente == período em solicitação | Lista as turmas do docente no período de solicitação (turmas em que é instrutor). |
+| `index` | Deve ser `Docente`; período vigente da etapa (`Em Preparação`/`Em Andamento`); período de solicitação ativo; período vigente == período em solicitação | Lista as turmas do docente no período de solicitação (turmas em que é instrutor). |
 | `create` | `criar solicitação de monitor`; a turma deve ter `isInstructor(codpes do usuário)` e estar no período de solicitação | Exibe formulário. |
 | `store` | `criar solicitação de monitor` | Define `instructor_id` = instrutor do usuário autenticado. Cria a solicitação; anexa atividades (`Activity::firstOrCreate`); cria recomendações (atualizando/criando alunos a partir do Replicado por `codpes`); anexa `others_scholarships`. |
 | `edit` | `editar solicitação de monitor`; turma própria + período de solicitação | Formulário de edição. |
@@ -460,7 +460,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 
 ### 6.8 Seleção de Monitores — `SelectionController`
 
-| Método | Guarda | Comportamento atual |
+| Método | Guarda | Comportamento normativo (`DEC-03`/`DEC-04`; alvo Fase 2) |
 |--------|--------|---------------|
 | `index` | `Selecionar monitor` | Exige período vigente. `Secretaria/Admin/Presidente`: todas as solicitações de turmas do período vigente, ordenadas por departamento. `Membro Comissão`: solicitações apenas do próprio departamento. O `Vice-Presidente` tem visão global de inscritos/históricos pelas telas de inscrição/histórico (`DEC-16`), mas **não** acessa a tela de seleção por não possuir `Selecionar monitor`; só o Presidente seleciona em todos os departamentos (`DEC-11`). |
 | `store` | `Selecionar monitor` | Dado `enrollment_id`: cria a seleção com `sitatl=Selecionado` (Aguardando Confirmação) e `codpescad`=usuário, **sem frequências**. Repopula `Course` do Replicado para o aluno+período. **Bloqueio:** aluno já com monitoria vigente (`Selecionado`/`Ativo`) em outra turma → aviso; **proibida** qualquer limpeza destrutiva da seleção anterior (`DEC-03`). Guarda de papel por departamento (`Membro` apenas no próprio). |
@@ -518,17 +518,19 @@ Regras normativas:
 
 ### 6.10 Monitores — `TutorController`
 
-| Método | Guarda | Comportamento atual |
+| Método | Guarda | Comportamento normativo (`DEC-11`/`DEC-12B`; alvo Fase 2) |
 |--------|--------|---------------|
 | `index` | Logado; baseado em papel | `Admin/Secretaria/Presidente/Vice`: todas as seleções do período. `Membro Comissão`: seleções do próprio departamento. `Docente`: seleções das turmas em que é **docente atual**. Outros → 403. |
-| `revoke` | `Secretaria/Admin` | Bloqueia se a seleção não for `Ativo`. Exclui frequências **futuras não registradas** (não registradas e mês >= mês atual). Define `sitatl=Desligado`, `motdes` (do request validado), `dtafimvin=hoje`. |
+| `revoke` | `Secretaria/Admin` | Bloqueia se a seleção não for `Ativo`. Exclui frequências **futuras não registradas** (mês posterior ao atual; o código atual usa `mês >= mês atual` e também remove o mês corrente — ajuste previsto na Fase 2, `DEC-03`). Define `sitatl=Desligado`, `motdes` (do request validado), `dtafimvin=hoje`. |
 | `turnIntoVolunteer` / `turnIntoNonVolunteer` | `Secretaria/Admin` | Bloqueia se não `Ativo`. Altera o flag `voluntario` da inscrição vinculada. |
 
 > **[Alvo Fase 2 — DEC-11 / DEC-12B]:** desligamento e alternância de
 > voluntário ficam habilitados apenas para monitorias **Ativas**; a alteração de
 > bolsista/voluntário após a seleção passa a ser **exclusiva da Secretaria**
 > (o aluno só altera enquanto não selecionado). O remanejamento entre turmas usa
-> *Preterir/Desligar + Nova Eleição*. Toda ação crítica entra na trilha de
+> *Preterir/Desligar + Nova Eleição*. No desligamento, preservar o mês corrente,
+> os meses passados e as avaliações, apagando apenas frequências de **meses
+> futuros** ainda não registradas (`DEC-03`). Toda ação crítica entra na trilha de
 > auditoria.
 
 ### 6.11 Atestado de Monitoria — `CertificateController`
@@ -568,8 +570,9 @@ Modalidades e regras normativas:
 | `deactivate` | `Editar E-mails` | Define `active=false`. |
 | `test` | `Disparar emails` | Envia e-mail de exemplo para o endereço informado usando um registro real por mail_class. |
 
-> **[Alvo Fase 2 — DEC-11 / DEC-13 / TEC-05]:** edição de modelos restrita ao
-> **Administrador**; no máximo **1 modelo ativo por finalidade/frequência**;
+> **[Alvo Fase 2 — DEC-11 / DEC-13 / TEC-05]:** manter a edição de modelos
+> restrita ao **Administrador** (já garantida no seeder, pois só ele recebe
+> `Editar E-mails`); garantir no máximo **1 modelo ativo por finalidade/frequência**;
 > validar no salvamento se todos os `placeholders` usados no texto pertencem ao
 > catálogo oficial da mensagem; ajustar agendamentos mensais (dia 31) para o
 > último dia válido do mês; converter `activate`/`deactivate` para `POST`/`PATCH`

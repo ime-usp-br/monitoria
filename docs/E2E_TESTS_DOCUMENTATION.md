@@ -7,7 +7,7 @@
 - `docs/SCENARIO_TESTS_DOCUMENTATION.md` (244 cenários `CEN-*`)
 
 **Data:** 2026-11-23 (última revisão de conformidade: 2026-11-28)
-**Status:** cobertura concluída. Os 244 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 181 via Playwright (UI/híbrido) e 63 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **211 testes** (201 da matriz + 10 de regressão da UI legada), executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **269 testes** (244 `CEN-*` + auxiliares, 0 skips). Há **2 skips reais** em `e2e/tests/test_frequencies.py` (regra do dia 20 e mês futuro), documentados na seção 11.6.
+**Status:** cobertura concluída. Os 244 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 181 via Playwright (UI/híbrido) e 63 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **211 testes**, cobrindo os **181 cenários `CEN-*`** mapeados para Playwright, os **10 `CEN-UI-LEGACY-*`** e testes auxiliares de regressão/permissão, executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **269 testes** (244 `CEN-*` + auxiliares, 0 skips). Há **2 skips reais** em `e2e/tests/test_frequencies.py` (regra do dia 20 e mês futuro), documentados na seção 11.6.
 
 ### O que já está implementado
 
@@ -16,7 +16,7 @@
 - `docker/e2e/Dockerfile.app`, entrypoints, nginx e imagem `e2e/Dockerfile` com Chromium.
 - `php artisan e2e:seed`, manifesto `seed.json` e fixtures do Replicado em `replicado.json`.
 - Fallback de Replicado por `E2E_REPLICADO_FAKE=true` (ver seção 7.5), necessário porque o ASE do `asedocker` sofre SIGSEGV no kernel deste ambiente.
-- Suíte `e2e/tests` com **211 testes** Playwright P0/P1/P2 (201 da matriz `CEN-*` + 10 de regressão da UI legada).
+- Suíte `e2e/tests` com **211 testes** Playwright P0/P1/P2, incluindo os 181 cenários `CEN-*` mapeados para Playwright, os 10 de regressão da UI legada e testes auxiliares de regressão/permissão.
 - `e2e/coverage.yaml` com os 244 `CEN-*` mapeados, `status: implemented` e `nodeid` verificável, além dos 10 `CEN-UI-LEGACY-*`.
 - Suíte PHPUnit `tests/Feature/Scenario` com **269 testes** (244 `CEN-*` + auxiliares), incluindo os cenários de KERNEL e CMD.
 - `scripts/run_e2e.sh` e documentação de execução.
@@ -1014,7 +1014,7 @@ A implementação futura será considerada concluída quando:
 - [x] O login via `senhaunica-faker` funciona para todos os papéis da seção 6.3.
 - [x] O seed grava o manifesto e nenhum teste hardcodeia IDs.
 - [x] Todos os 244 `CEN-*` estão em `e2e/coverage.yaml` com tipo, prioridade, `status: implemented` e `nodeid` verificável; os 10 `CEN-UI-LEGACY-*` também estão mapeados.
-- [x] A suíte completa tem 211 testes Playwright (201 da matriz + 10 da UI legada), em Chromium; a suíte PHPUnit de cenário tem 269 testes (0 skips) e há 2 skips reais de data em `test_frequencies.py`.
+- [x] A suíte completa tem 211 testes Playwright (181 cenários `CEN-*` mapeados para Playwright, 10 da UI legada e testes auxiliares de regressão/permissão), em Chromium; a suíte PHPUnit de cenário tem 269 testes (0 skips) e há 2 skips reais de data em `test_frequencies.py`.
 - [ ] Nenhum teste faz chamada a `replicado.ime.usp.br` ou `dev.uspdigital.usp.br` (o Replicado é substituído). As telas de autoavaliação/avaliação ainda carregam o TinyMCE por CDN, mas nenhum teste depende dele; a validação usa HTTP autenticado.
 - [x] E-mails são validados pelo Mailpit, incluindo links assinados.
 - [x] PDFs de atestado, relatório e histórico são baixados/validados.

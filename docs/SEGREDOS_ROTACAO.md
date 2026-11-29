@@ -14,7 +14,7 @@
 | `EXTERNAL_REPORT_TOKEN` | Portainer (variável da stack) | Consumidores do relatório externo precisam do novo token |
 | `SENTRY_DSN` | Portainer (variável da stack) | Troca simples; não afeta dados da aplicação |
 | `MAIL_PASSWORD` | Portainer (variável da stack) | Troca simples; validar envio real após a mudança |
-| `CERTIFICATE_SECRETARIA_EMAIL` | Portainer | Não é segredo, mas deve ser conferido no deploy |
+| `CERTIFICATE_SECRETARIA_EMAIL` | Portainer | Não é segredo, mas deve ser conferido no deploy; se estiver vazio, a solicitação de Atestado de Monitoria falha explicitamente, sem falso sucesso (`DEC-02`, `TEC-10`) |
 
 ## Ordem recomendada
 

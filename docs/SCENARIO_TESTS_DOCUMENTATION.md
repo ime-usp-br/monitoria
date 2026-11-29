@@ -376,8 +376,8 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** um `Docente` acessa `requisitions.index`
 - **Então** ele é redirecionado com aviso informando que o período de solicitação não está ativo
 
-### CEN-REQUISITION-003 — Index sem período Em Andamento redireciona com aviso
-- **Dado** que não existe nenhum período com `status="Em Andamento"`
+### CEN-REQUISITION-003 — Index sem período vigente na etapa de solicitação redireciona com aviso
+- **Dado** que não existe período vigente (`Em Preparação` ou `Em Andamento`) na etapa de solicitação (`DEC-07B`)
 - **Quando** um `Docente` acessa `requisitions.index`
 - **Então** ele é redirecionado com aviso
 
@@ -879,8 +879,9 @@ Para todos os cenários, assumir disponíveis:
 ### CEN-TUTOR-007 — Revoke exclui frequências futuras não registradas
 - **Dado** uma seleção `Ativo` com frequências: mês atual não registrado, meses futuros não registrados, e um mês passado registrado
 - **Quando** `tutors.revoke` é executado
-- **Então** as frequências não registradas com mês >= mês atual são excluídas
-- **E** a frequência do mês passado registrada (e de meses passados) permanece
+- **Então** as frequências não registradas de **meses posteriores ao mês atual** são excluídas
+- **E** as frequências do mês atual e dos meses passados são preservadas
+- **[Alvo Fase 2 — DEC-03]:** o código atual usa `mês >= mês atual` e também remove o mês corrente; a regra normativa preserva o mês corrente e apaga apenas meses futuros.
 
 ### CEN-TUTOR-008 — Revoke define Desligado com motivo e data de fim
 - **Dado** uma seleção `Ativo` válida e um `motdes` informado no request validado
@@ -1362,6 +1363,7 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um usuário que recebeu `Administrador` via `LOG_AS_ADMINISTRATOR` e cujo `codpes` é removido da lista
 - **Quando** ele é salvo
 - **Então** o papel `Administrador` é **revogado** (`DEC-11`)
+- **[Alvo Fase 2 — DEC-11]:** a revogação automática ainda não existe no código atual; o cenário passa a valer após a Fase 2.
 
 ### CEN-USER-010 — Login cria Student/Instructor correspondente [N/D]
 - **Dado** um usuário com papel `Aluno` que não possui registro em `Student`
