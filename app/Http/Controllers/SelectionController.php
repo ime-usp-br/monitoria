@@ -412,8 +412,11 @@ class SelectionController extends Controller
             $validated['requisition_id'] ?? null
         );
 
-        DB::transaction(function () use ($validated, $schoolclass, $requisition) {
-            $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],Student::getFromReplicadoByCodpes($validated['codpes']));
+        // I/O externo (Replicado) resolvido antes da transação de escrita.
+        $studentData = Student::getFromReplicadoByCodpes($validated['codpes']);
+
+        DB::transaction(function () use ($validated, $schoolclass, $requisition, $studentData) {
+            $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],$studentData);
 
             $inscricao = Enrollment::create([
                 'student_id'=>$estudante->id,

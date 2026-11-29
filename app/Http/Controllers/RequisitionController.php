@@ -154,16 +154,22 @@ class RequisitionController extends Controller
 
         $validated['instructor_id'] = $instructor->id;
 
-        DB::transaction(function () use ($validated, $activities, $recommendations, $scholarships) {
+        // I/O externo (Replicado) resolvido antes da transação de escrita.
+        $recommendationStudents = [];
+        foreach($recommendations as $index => $recommendation){
+            $recommendationStudents[$index] = Student::getFromReplicadoByCodpes($recommendation['codpes']);
+        }
+
+        DB::transaction(function () use ($validated, $activities, $recommendations, $scholarships, $recommendationStudents) {
             $requisition = Requisition::create($validated);
 
             foreach($activities as $act){
                 $requisition->activities()->attach(Activity::firstOrCreate(['description'=>$act]));
             }
 
-            foreach($recommendations as $recommendation){
+            foreach($recommendations as $index => $recommendation){
                 Recommendation::create([
-                    'student_id'=>Student::updateOrCreate(["codpes"=>$recommendation["codpes"]],Student::getFromReplicadoByCodpes($recommendation['codpes']))->id,
+                    'student_id'=>Student::updateOrCreate(["codpes"=>$recommendation["codpes"]],$recommendationStudents[$index])->id,
                     'requisition_id'=>$requisition->id
                 ]);
             }

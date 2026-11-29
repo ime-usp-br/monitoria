@@ -52,23 +52,29 @@ class RequisitionManagementService
     {
         $this->assertCanEdit($actor, $requisition);
 
-        return DB::transaction(function () use ($requisition, $data, $actor) {
+        $activities = $data['activities'] ?? [];
+        $recommendations = $data['recommendations'] ?? [];
+        $scholarships = $data['scholarships'] ?? [];
+
+        // I/O externo (Replicado) resolvido antes da transação de escrita.
+        $recommendationStudents = [];
+        foreach ($recommendations as $index => $recommendation) {
+            $recommendationStudents[$index] = Student::getFromReplicadoByCodpes($recommendation['codpes']);
+        }
+
+        return DB::transaction(function () use ($requisition, $data, $actor, $activities, $recommendations, $scholarships, $recommendationStudents) {
             $requisition->loadMissing(['activities', 'recommendations.student', 'others_scholarships']);
             $before = $this->snapshot($requisition);
-
-            $activities = $data['activities'] ?? [];
-            $recommendations = $data['recommendations'] ?? [];
-            $scholarships = $data['scholarships'] ?? [];
 
             $requisition->activities()->sync(
                 collect($activities)->map(fn (string $description) => Activity::firstOrCreate(['description' => $description])->id)->all()
             );
 
             $requisition->recommendations()->delete();
-            foreach ($recommendations as $recommendation) {
+            foreach ($recommendations as $index => $recommendation) {
                 $student = Student::updateOrCreate(
                     ['codpes' => $recommendation['codpes']],
-                    Student::getFromReplicadoByCodpes($recommendation['codpes'])
+                    $recommendationStudents[$index]
                 );
 
                 Recommendation::create([

@@ -145,7 +145,13 @@ class SchoolClassController extends Controller
             }
         }
 
-        DB::transaction(function () use ($validated, $schoolTerm) {
+        // I/O externo (Replicado) resolvido antes da transação de escrita.
+        $instructors = [];
+        foreach($validated['instrutores'] as $instructor){
+            $instructors[] = Instructor::getFromReplicadoByCodpes($instructor['codpes']);
+        }
+
+        DB::transaction(function () use ($validated, $schoolTerm, $instructors) {
             $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
                 ->where(array_intersect_key($validated, array_flip(array('codtur', 'coddis'))))->first();
 
@@ -157,8 +163,8 @@ class SchoolClassController extends Controller
                 $schoolclass->schoolterm()->associate($schoolTerm);
                 $schoolclass->save();
 
-                foreach($validated['instrutores'] as $instructor){
-                    $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor['codpes'])));
+                foreach($instructors as $instructor){
+                    $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
                 }
 
                 if(array_key_exists('horarios', $validated)){
@@ -168,8 +174,8 @@ class SchoolClassController extends Controller
                 }
                 $schoolclass->save();
             }elseif(!$schoolclass->instructors()->exists()){
-                foreach($validated['instrutores'] as $instructor){
-                    $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor['codpes'])));
+                foreach($instructors as $instructor){
+                    $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
                 }
 
                 $schoolclass->classschedules()->detach();
@@ -247,12 +253,19 @@ class SchoolClassController extends Controller
             }
         }
 
-        DB::transaction(function () use ($schoolclass, $validated, $canManageInstructors) {
+        // I/O externo (Replicado) resolvido antes da transação de escrita.
+        $instructors = [];
+        if($canManageInstructors){
+            foreach($validated['instrutores'] as $instructor){
+                $instructor['nompes'] = app(ReplicadoService::class)->pessoaName((string) $instructor['codpes']);
+                $instructors[] = $instructor;
+            }
+        }
+
+        DB::transaction(function () use ($schoolclass, $validated, $canManageInstructors, $instructors) {
             if($canManageInstructors){
                 $schoolclass->instructors()->detach();
-                foreach($validated['instrutores'] as $instructor){
-                    $nompes = app(ReplicadoService::class)->pessoaName((string) $instructor['codpes']);
-                    $instructor['nompes'] = $nompes;
+                foreach($instructors as $instructor){
                     $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
                 }
             }

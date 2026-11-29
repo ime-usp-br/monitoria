@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Replicado\ReplicadoService;
 use App\Services\Replicado\ReplicadoUnavailableException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\TestHelpers\ReplicadoStubs;
 
 class ReplicadoResilienceTest extends ScenarioTestCase
@@ -86,6 +87,45 @@ class ReplicadoResilienceTest extends ScenarioTestCase
         $terceiro = $service->fetchAll('SELECT 1 AS total', [], 'ctn-034-cache');
         $this->assertFalse($terceiro->isUnavailable());
         $this->assertTrue($terceiro->isOk());
+    }
+
+    public function test_ctn_036_falha_do_replicado_em_escrita_nao_deixa_transacao_aberta(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $alvo = $this->createStudent(['codpes' => '55667799', 'nompes' => 'Aluno Falha Replicado']);
+        $this->createSchoolRecord($alvo, $env['term']);
+
+        $baseline = DB::transactionLevel();
+
+        ReplicadoStubs::mode('unavailable');
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($env['secretaria'])->from('/selections')
+                ->post('/selections/selectunenrolled', [
+                    'school_class_id' => $env['class_mat']->id,
+                    'codpes' => '55667799',
+                ]);
+
+            $this->fail('A indisponibilidade do Replicado deveria interromper a escrita.');
+        } catch (ReplicadoUnavailableException $exception) {
+            $this->assertStringContainsString('indispon', strtolower($exception->getMessage()));
+        }
+
+        $this->assertSame(
+            $baseline,
+            DB::transactionLevel(),
+            'A transação de escrita não pode permanecer aberta após a falha do Replicado.'
+        );
+        $this->assertDatabaseMissing('enrollments', [
+            'student_id' => $alvo->id,
+            'school_class_id' => $env['class_mat']->id,
+        ]);
+        $this->assertDatabaseMissing('selections', [
+            'student_id' => $alvo->id,
+            'school_class_id' => $env['class_mat']->id,
+        ]);
     }
 
     public function test_queda_do_replicado_nao_revoga_papeis_existentes(): void
