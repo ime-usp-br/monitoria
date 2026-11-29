@@ -49,6 +49,7 @@ class RolesAndPermissionsSeeder extends Seeder
         Permission::firstOrCreate(['name' => 'deletar inscrição']);
 
         Permission::firstOrCreate(['name' => 'baixar histórico escolar']);
+        Permission::firstOrCreate(['name' => 'dispensar histórico escolar']);
 
         Permission::firstOrCreate(['name' => 'Selecionar monitor']);
         Permission::firstOrCreate(['name' => 'Preterir monitor']);
@@ -96,8 +97,8 @@ class RolesAndPermissionsSeeder extends Seeder
             ->givePermissionTo('Visualizar auto avaliações')
             ->givePermissionTo('Visualizar avaliações dos docentes')
             ->givePermissionTo('Emitir Atestado')
-            ->givePermissionTo('baixar histórico escolar');
-
+            ->givePermissionTo('baixar histórico escolar')
+            ->givePermissionTo('dispensar histórico escolar');
         Role::firstOrCreate(['name' => 'Docente'])
             ->givePermissionTo('visualizar menu de configuração')
             ->givePermissionTo('visualizar periodo letivo')

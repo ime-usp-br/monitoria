@@ -29,6 +29,7 @@ class AuditLogger
     public const EMPTY_RECORD_DELETED = 'record.deleted_empty';
     public const HISTORY_DOWNLOADED = 'history.downloaded';
     public const REPORT_DOWNLOADED = 'report.downloaded';
+    public const SCHOOL_RECORD_WAIVED = 'enrollment.history_waived';
 
     /**
      * @param  array<string, mixed>|null  $before
@@ -184,6 +185,18 @@ class AuditLogger
             $record->getKey(),
             ['deleted' => false],
             ['deleted' => true],
+            $actor
+        );
+    }
+
+    public function schoolRecordWaived(Model $student, int|string $schoolTermId, string $reason, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::SCHOOL_RECORD_WAIVED,
+            $student::class,
+            $student->getKey(),
+            null,
+            ['school_term_id' => (int) $schoolTermId, 'reason' => $reason],
             $actor
         );
     }

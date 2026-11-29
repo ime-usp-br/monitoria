@@ -28,6 +28,25 @@
                             />
                         </div>
                     </div>
+                    @can('dispensar histórico escolar')
+                    <div class="row custom-form-group align-items-center">
+                        <div class="col-12 col-lg-4 text-lg-right">
+                            <label for="dispensar_historico">Dispensa de histórico</label>
+                        </div>
+                        <div class="col-12 col-md-8">
+                            <input type="checkbox" name="dispensar_historico" id="dispensar_historico" value="1">
+                            <span class="small text-muted">Excepcional, apenas pela Secretaria</span>
+                        </div>
+                    </div>
+                    <div class="row custom-form-group align-items-center">
+                        <div class="col-12 col-lg-4 text-lg-right">
+                            <label for="motivo_dispensa">Justificativa da dispensa</label>
+                        </div>
+                        <div class="col-12 col-md-8">
+                            <textarea class="custom-form-control" name="motivo_dispensa" id="motivo_dispensa" maxlength="512"></textarea>
+                        </div>
+                    </div>
+                    @endcan
                     <div class="row custom-form-group align-items-center">
                         <div class="col-12" id="msn-div">
                         </div>

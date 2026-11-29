@@ -24,7 +24,7 @@ class StoreRequisitionRequest extends FormRequest
     public function rules()
     {
         $rules = [
-            'school_class_id' => 'required|numeric',
+            'school_class_id' => 'required|numeric|exists:App\Models\SchoolClass,id',
             'requested_number' => 'required|numeric|gt:0',
             'priority' => 'required|numeric|in:1,2,3',
             'recommendations' => 'sometimes|array',

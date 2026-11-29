@@ -806,7 +806,11 @@ Para todos os cenários, assumir disponíveis:
 ### CEN-SELECTION-018 — selectUnenrolled bloqueia aluno sem histórico escolar no período
 - **Dado** um aluno sem `SchoolRecord` no período vigente
 - **Quando** `selections.selectunenrolled` é chamado
-- **Então** a validação falha
+- **Então** a validação falha com mensagem sobre o histórico escolar
+- **Dado** a própria Secretaria informando `dispensar_historico=1` e `motivo_dispensa`
+- **Quando** `selections.selectunenrolled` é chamado
+- **Então** a exceção é aceita e registrada em `audit_logs` (`enrollment.history_waived`)
+- **E** sem justificativa, ou por um `Membro Comissão` (sem a permissão `dispensar histórico escolar`), a operação continua bloqueada
 
 ---
 
@@ -1689,6 +1693,8 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | Integridade referencial (`ReferentialIntegrityTest`) | §4.4–§4.22 (FKs `restrict`, unique de avaliações/cursos, exceção de bolsas), `database/diagnostics/orphans.sql` |
 | Exclusão de cadastros (`DeletionGuardScenarioTest`) | §5.1 (`DeletionGuard`), §6.1–§6.8 (`destroy` reais), §7.1/§7.3 (bloqueio por histórico), modal `partials.deleteConfirm` |
 | Ordem de escrita e departamento (`WriteOrderTest`) | §5.1 (ordem canônica autorizar→validar→transação→escrever), §6.4/§6.6/§6.8/§6.10, §15 (`DepartmentScope`/`department_id`) |
+| Elegibilidade de inscrição (`EnrollmentEligibilityTest`) | §6.6 (limite por `coddis`, histórico obrigatório), §6.8 (`selectUnenrolled`), §15 (`dispensar histórico escolar`), §14 |
+| Paridade `create()`→`store()` (`StoreValidationParityTest`) | §6.4 (solicitação), §6.6 (inscrição), §14 (`TEC-03`) |
 | Fronteiras de calendário (`CalendarBoundaryTest`) | §3.1 (23:59:59 em `America/Sao_Paulo`), §7, §8 (`CalendarWindow`) |
 | Escopo de turma por período (`SchoolClassTermScopeTest`) | §4.4 (unique com `school_term_id`), §6.2 (`store`/`import`/`search` escopados), §7 (`SchoolTermLocator`) |
 

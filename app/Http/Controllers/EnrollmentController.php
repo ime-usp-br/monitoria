@@ -12,9 +12,11 @@ use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Scholarship;
 use App\Models\Selection;
+use App\Services\EnrollmentEligibility;
 use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Auth;
 use Session;
 
@@ -91,7 +93,7 @@ class EnrollmentController extends Controller
 
         $turma = SchoolClass::find($validated['school_class_id']);
 
-        return view('enrollments.create', compact(['turma', 'estudante']));
+        return view('enrollments.create', compact(['turma', 'estudante', 'schoolterm']));
     }
 
     /**
@@ -114,12 +116,25 @@ class EnrollmentController extends Controller
 
         $validated = $request->validated();
 
-        $validated['student_id'] = Student::where(['codpes'=>Auth::user()->codpes])->first()->id;
+        $estudante = Student::where(['codpes'=>Auth::user()->codpes])->firstOrFail();
+        $turma = SchoolClass::findOrFail($validated['school_class_id']);
 
         $scholarships = array_key_exists('scholarships', $validated) ? $validated['scholarships'] : [];
         unset($validated['scholarships']);
 
         $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
+
+        if((int) $turma->school_term_id !== (int) $schoolterm->id){
+            throw ValidationException::withMessages([
+                'school_class_id' => 'A turma informada não pertence ao período de inscrições vigente.',
+            ]);
+        }
+
+        $eligibility = app(EnrollmentEligibility::class);
+        $eligibility->assertHasSchoolRecord($estudante, $schoolterm);
+        $eligibility->assertWithinMaxDisciplines($estudante, $schoolterm, (int) $schoolterm->max_enrollments, $turma->coddis);
+
+        $validated['student_id'] = $estudante->id;
 
         DB::transaction(function () use ($validated, $schoolterm, $scholarships) {
             foreach(SchoolClass::whereBelongsTo($schoolterm)->where("coddis",SchoolClass::find($validated["school_class_id"])->coddis)->get() as $schoolclass){
@@ -208,6 +223,11 @@ class EnrollmentController extends Controller
         unset($validated['scholarships']);
 
         $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
+
+        app(EnrollmentEligibility::class)->assertHasSchoolRecord(
+            Student::where(['codpes'=>Auth::user()->codpes])->firstOrFail(),
+            $schoolterm
+        );
 
         $enrollments = Enrollment::whereHas("schoolclass", function($query)use($enrollment,$schoolterm){
             $query->whereBelongsTo($schoolterm)->where("coddis",$enrollment->schoolclass->coddis);})

@@ -24,8 +24,10 @@ class SelectUnenrolledSelectionRequest extends FormRequest
     public function rules()
     {
         return [
-            'school_class_id' => 'required|numeric',
+            'school_class_id' => 'required|numeric|exists:App\Models\SchoolClass,id',
             'codpes' => 'required|numeric',
+            'dispensar_historico' => 'sometimes|bool',
+            'motivo_dispensa' => 'nullable|max:512',
         ];
     }
 }

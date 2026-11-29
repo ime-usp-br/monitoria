@@ -12,6 +12,11 @@
                 Ficha de Inscrição
             </h3>
 
+            <p class="text-center text-muted">
+                Histórico escolar em PDF obrigatório e previamente enviado.
+                Limite de {{ $schoolterm->max_enrollments }} disciplina(s) por aluno neste período.
+            </p>
+
             <form method="POST"
                 action="{{ route('enrollments.store') }}"
             >

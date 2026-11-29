@@ -777,7 +777,7 @@ As jornadas abaixo estão implementadas e a suíte completa executa em cerca de 
 2. Criação e edição de período letivo, upload de edital e período Em Andamento.
 3. Cadastro de turma, instrutores e horários; importação do Replicado.
 4. Solicitação de monitor pelo docente, com atividades, recomendações e bolsas.
-5. Inscrição do aluno, envio de histórico e limite de inscrições.
+5. Inscrição do aluno, envio de histórico e limite de inscrições (limite por disciplina `coddis`, histórico obrigatório no `store`; dispensa excepcional da Secretaria é apenas PHPUnit, pois exige justificativa auditada).
 6. Seleção de monitor pela comissão, incluindo bloqueios e escopo por departamento.
 7. Registro de frequência e regra do dia 20.
 8. Revogação/desligamento e alternância de voluntário.

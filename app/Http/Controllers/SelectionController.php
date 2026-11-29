@@ -20,8 +20,10 @@ use App\Enums\SelectionStatus;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
 use App\Services\DepartmentScope;
+use App\Services\EnrollmentEligibility;
 use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Session;
 
 class SelectionController extends Controller
@@ -279,8 +281,23 @@ class SelectionController extends Controller
                 $estudante->getSelectionFromOpenSchoolTerm()->schoolclass->codtur . ' da disciplina ' .
                 $estudante->getSelectionFromOpenSchoolTerm()->schoolclass->coddis);
             return back();
-        }elseif(!$estudante || !$estudante->getSchoolRecordFromOpenSchoolTerm()){
+        }elseif(!$estudante){
             Session::flash('alert-warning', 'Este aluno não subiu o histórico escolar no período letivo virgente');
+            return back();
+        }
+
+        $historyTerm = app(SchoolTermLocator::class)->forStage('inscricao') ?? $schoolclass->schoolterm;
+
+        try {
+            app(EnrollmentEligibility::class)->assertHasSchoolRecord(
+                $estudante,
+                $historyTerm,
+                (bool) ($validated['dispensar_historico'] ?? false),
+                $validated['motivo_dispensa'] ?? null,
+                Auth::user()
+            );
+        } catch (ValidationException $e) {
+            Session::flash('alert-warning', collect($e->errors())->flatten()->first());
             return back();
         }
 
@@ -299,7 +316,7 @@ class SelectionController extends Controller
 
             $selection = $validated;
             $selection['student_id'] = $estudante->id;
-            unset($selection['codpes']);
+            unset($selection['codpes'], $selection['dispensar_historico'], $selection['motivo_dispensa']);
             $selection['enrollment_id'] = $inscricao->id;
             $selection['sitatl'] = SelectionStatus::Ativo->value;
             $selection['codpescad'] = Auth::user()->codpes;

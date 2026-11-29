@@ -449,9 +449,9 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 |--------|--------|---------------|
 | `index` | `Aluno`; período de inscrições; existe período vigente; período vigente == período de inscrições | Se o aluno não possui histórico escolar para o período vigente → redireciona para `schoolRecords.create`. Lista as turmas do período de inscrições; mescla turmas já inscritas primeiro, depois as não inscritas ordenadas por `coddis`. |
 | `create` | `Aluno`; período de inscrições | **Guarda de máximo:** conta `coddis` distintos em que o aluno está inscrito nas turmas do período; se `>= schoolterm->max_enrollments` → aviso "excedeu o número máximo de inscrições". |
-| `store` | `Aluno`; período de inscrições | Define `student_id` = aluno do usuário autenticado. **Para cada turma da mesma `coddis` no período de inscrições** cria uma inscrição (inscrever-se numa disciplina inscreve em todas as suas turmas) e anexa bolsas, tudo em `DB::transaction`. |
+| `store` | `Aluno`; período de inscrições | Define `student_id` = aluno do usuário autenticado. **Antes de escrever**, `EnrollmentEligibility` exige histórico escolar do período, valida que a turma pertence ao período de inscrições e aplica o limite por `coddis` (permitindo repetir uma disciplina já inscrita). **Para cada turma da mesma `coddis` no período** cria uma inscrição e anexa bolsas, tudo em `DB::transaction`. |
 | `edit` | `Aluno`; período de inscrições | Formulário de edição. |
-| `update` | `Aluno`; período de inscrições | Normaliza booleanos `voluntario`/`disponibilidade_*`. Atualiza **todas as inscrições do mesmo aluno + coddis no período**, ressincronizando as bolsas de cada uma, em `DB::transaction`. |
+| `update` | `Aluno`; período de inscrições | Exige histórico escolar do período (o aluno já inscrito o enviou) e normaliza booleanos `voluntario`/`disponibilidade_*`. Atualiza **todas as inscrições do mesmo aluno + coddis no período**, ressincronizando as bolsas de cada uma, em `DB::transaction`. |
 | `destroy` | `Aluno`; período de inscrições | Busca todas as inscrições do aluno+coddis no período. Se alguma possuir `Selection` → bloqueia a exclusão ("você foi selecionado... comunique a comissão"). Caso contrário, exclui todas em `DB::transaction`. |
 | `showAll` | `visualizar todos inscritos` | Lista alunos com inscrições no período escolhido, ordenados por nome. |
 
@@ -473,7 +473,7 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `store` | `Selecionar monitor` | Dado `enrollment_id`: valida período da etapa, unicidade (outra turma) e escopo de departamento **antes** de abrir `DB::transaction`; só então repopula `Course` do Replicado e cria/atualiza a seleção. No estado atual (`P0-C09`) a seleção ainda nasce `Ativo` e cria frequências; o ciclo `Aguardando Confirmação` e a remoção da limpeza destrutiva entram no `P0-C11`/`P0-C12` (`DEC-03`). Guarda de papel por departamento via `DepartmentScope` (`Membro` apenas no próprio). |
 | `destroy` | `Preterir monitor` | Autoriza (papel + `department_id`) antes de qualquer leitura destrutiva, aplica `DeletionGuard` e remove em `DB::transaction` com `selection.preterided`. A regra definitiva `Preterir só Aguardando Confirmação` é fechada no `P0-C12`. |
 | `enrollments` | `Selecionar monitor` | Lista inscrições de uma turma: já selecionados por último, alunos com seleção no período primeiro, recomendados primeiro. |
-| `selectUnenrolled` | implícita via papéis | Autoriza o departamento **antes** de qualquer escrita (inclusive `Student::updateOrCreate`), valida que não está inscrito na turma, não tem monitoria vigente em outra turma e possui histórico escolar; em `DB::transaction` cria `Enrollment` padrão, a seleção e as frequências. A formalização de `selecionado_sem_inscricao`/autor/motivo entra no `P0-C12` (`DEC-04`). |
+| `selectUnenrolled` | implícita via papéis | Autoriza o departamento **antes** de qualquer escrita (inclusive `Student::updateOrCreate`), valida que não está inscrito na turma e não tem monitoria vigente em outra turma; `EnrollmentEligibility` exige histórico escolar, salvo dispensa excepcional da Secretaria (`dispensar histórico escolar`) com justificativa, registrada em `audit_logs` (`enrollment.history_waived`). Em `DB::transaction` cria `Enrollment` padrão, a seleção e as frequências. A formalização de `selecionado_sem_inscricao`/autor/motivo entra no `P0-C12` (`DEC-04`). |
 
 #### 6.8.1 Ciclo de vida normativo da monitoria (`DEC-03`, `DEC-04`, `TEC-02`)
 
@@ -499,12 +499,17 @@ Regras normativas:
 - **Remanejamento de monitor:** usar o fluxo padrão — *Preterir* (se ainda não ativo) ou *Desligar* com motivo *"Remanejamento de disciplina/turma"* + **nova eleição** na turma de destino.
 - **Ordem de execução (`TEC-02`):** *autorizar → validar pré-condições → `DB::transaction` → escrever*; departamentos comparados por `department_id` inteiro.
 
-> **[Alvo Fase 2 — DEC-03 / DEC-04 / DEC-05 / TEC-02 / TEC-03]:** `store` e
+> **Implementado no `P0-C09`/`P0-C10` (`TEC-02`/`TEC-03`):** `store` de
+> solicitação revalida vínculo docente e janela aberta; `store`/`update` de
+> inscrição revalidam o limite por `coddis`, o período da turma e o histórico
+> escolar, e a dispensa de histórico é restrita à Secretaria, com justificativa
+> e auditoria.
+>
+> **[Alvo Fase 2 — DEC-03 / DEC-04 / DEC-05]:** `store` e
 > `selectUnenrolled` passam a criar `Selecionado` **sem frequências**; a
 > confirmação/recusa cria/invalida frequências; a limpeza destrutiva de seleção
 > anterior é removida; a unicidade e a exceção "não inscrito" passam a ser
-> registradas e auditadas; `store` valida todas as regras já exigidas em
-> `create` (vínculo do docente, janela, limite e histórico).
+> registradas e auditadas.
 
 ### 6.9 Frequência — `FrequencyController`
 
@@ -910,21 +915,22 @@ Todos os 59 Form Requests foram inspecionados. **Nenhum realiza autorização em
 
 **SchoolClass** (`Store`): `periodoId` numérico; `department_id` numérico; `codtur` numérico; `coddis`,`nomdis`,`tiptur` obrigatórias; `dtainitur`/`dtafimtur` `d/m/Y` com `before`; `horarios.*` array com `diasmnocp in seg,ter,qua,qui,sex,sab,dom`, `horent`/`horsai` `H:i` em ordem; `instrutores.*.codpes` numérico. (`Update` omite codtur/coddis/nomdis/periodoId/department_id.)
 
-**Requisition** (`Store`/`Update`): `school_class_id` numérico; `requested_number` numérico >0; `priority` em `1,2,3`; `recommendations.*.codpes` numérico; `activities.*` nas 3 atividades padrão; `scholarships.*` exists em Scholarship.
+**Requisition** (`Store`/`Update`): `school_class_id` numérico **e existente**; `requested_number` numérico >0; `priority` em `1,2,3`; `recommendations.*.codpes` numérico; `activities.*` nas 3 atividades padrão; `scholarships.*` exists em Scholarship.
 
-**Enrollment** (`Store`): `school_class_id` numérico; booleanos; `preferencia_horario` obrigatória; `observacoes` max 65500; `scholarships.*` exists. (`Update` identico, sem school_class_id.)
+**Enrollment** (`Store`): `school_class_id` numérico **e existente**; booleanos; `preferencia_horario` obrigatória; `observacoes` max 65500; `scholarships.*` exists. Além disso, `EnrollmentEligibility` aplica no servidor o limite por `coddis` e o histórico escolar obrigatório, com dispensa auditada apenas pela Secretaria. (`Update` idêntico, sem school_class_id.)
 
-**SchoolRecord**: arquivo obrigatório, PDF, ≤1000KB. **Selection**: `enrollment_id` numérico (store); `school_class_id`+`codpes` numéricos (selectUnenrolled). **Frequency** `UpdateFrequencyRequest`: regras vazias (autorização tratada no controller). **SelfEvaluation** store: exige `selection_id`, `selection_hash`, `student_amount`,`homework_amount`,`workload` inteiros, opcionais `secondary_activity`/`workload_reason`/`comments`. **InstructorEvaluation** store: `ease_of_contact`,`efficiency`,`reliability`,`overall` em `0,1,2`; `comments` ≤65536 (update ≤512).
+**SchoolRecord**: arquivo obrigatório, PDF, ≤1000KB. **Selection**: `enrollment_id` numérico (store); `school_class_id`+`codpes` numéricos e `dispensar_historico`/`motivo_dispensa` opcionais (selectUnenrolled). **Frequency** `UpdateFrequencyRequest`: regras vazias (autorização tratada no controller). **SelfEvaluation** store: exige `selection_id`, `selection_hash`, `student_amount`,`homework_amount`,`workload` inteiros, opcionais `secondary_activity`/`workload_reason`/`comments`. **InstructorEvaluation** store: `ease_of_contact`,`efficiency`,`reliability`,`overall` em `0,1,2`; `comments` ≤65536 (update ≤512).
 
 **MailTemplate**: `name` obrigatória; `subject` ≤256; `body` ≤8192; `sending_date`/`sending_hour` obrigatórios exceto `Manual`. **User** `UserRequest`: `email` única (respeita o `id` atual); `roles` array min 1. O request da importação do banco antigo foi removido junto com o fluxo web (`DEC-09`). **Trigger requests**: arrays de IDs.
 
 **Regra personalizada:** `StorageFileExists` — verifica `Storage::exists(caminho)` para caminhos de arquivo baixáveis; mensagem "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
 
-> **[Alvo Fase 2 — DEC-23 / TEC-03 / TEC-08]:** remover os 12 Form Requests
-> permanentemente bloqueados; aplicar no `store()` todas as regras já exigidas no
-> `create()` (vínculo docente, janela aberta, `max_enrollments` e histórico
-> escolar); exigir `exists`/`email` nos requests de disparo/relatório/teste;
-> alinhar validações de `ano`/`periodo` do relatório externo a regras estritas.
+> **Implementado no `P0-C10` (`TEC-03`):** `store()` aplica as mesmas regras do `create()` (vínculo do docente, janela aberta, `max_enrollments` por disciplina e histórico escolar), com `exists` nos `school_class_id`.
+>
+> **[Alvo Fase 2 — DEC-23 / TEC-08]:** remover os 12 Form Requests
+> permanentemente bloqueados; exigir `exists`/`email` nos requests de
+> disparo/relatório/teste; alinhar validações de `ano`/`periodo` do relatório
+> externo a regras estritas.
 
 ---
 
@@ -960,6 +966,7 @@ Esta matriz é a **fonte única** para menu lateral, Policies e controllers. O p
 | Visualizar avaliações dos docentes | ✔ | ✔ (próprias) | | ✔ | ✔ | ✔ (próprio depto) |
 | Emitir/Solicitar Atestado | ✔ | | ✔ (próprias) | | | |
 | baixar histórico escolar | ✔ | | | ✔ | ✔ | ✔ (próprio depto) |
+| dispensar histórico escolar | ✔ (excepcional, com justificativa e auditoria) | | | | | |
 | alterar bolsista/voluntário pós-seleção | ✔ (exclusivo) | | | | | |
 | visualizar auditoria | ✔ | | | | | |
 
@@ -1028,9 +1035,10 @@ Esta seção enumera cenários testáveis agrupados por domínio, para guiar a g
 - [ ] Update substitui atividades/recomendações/bolsas.
 
 ### 16.4 Inscrição e Histórico Escolar
-- [ ] Deve enviar o histórico escolar antes de se inscrever (redireciona para schoolRecords.create).
-- [ ] Inscrição cria uma inscrição em **cada** turma da `coddis` do período.
-- [ ] Guarda de máximo de inscrições (`max_enrollments`) por `coddis`, revalidada também em `enrollments.store` (`TEC-03`).
+- [x] Deve enviar o histórico escolar antes de se inscrever (redireciona para schoolRecords.create).
+- [x] Inscrição cria uma inscrição em **cada** turma da `coddis` do período.
+- [x] Guarda de máximo de inscrições (`max_enrollments`) por `coddis`, revalidada também em `enrollments.store` (`TEC-03`).
+- [x] Histórico escolar obrigatório no `store`, com dispensa excepcional da Secretaria justificada e auditada.
 - [ ] Update propaga para todas as inscrições da mesma coddis e ressincroniza bolsas.
 - [ ] Delete bloqueado se houver seleção na disciplina; senão exclui todas as inscrições da mesma coddis.
 - [ ] showAll lista todos os alunos com inscrições num período.
