@@ -241,18 +241,16 @@ Estados oficiais (`SelectionStatus`): `Aguardando Confirmação`, `Recusado`, `A
 
 > **[Alvo Fase 2 — DEC-25]:** remover a tabela sem uso `password_resets`.
 
-### 4.23 Trilha de auditoria (normativa — `DEC-05`)
+### 4.23 Trilha de auditoria (`DEC-05`) — implementada
 
-> **[Alvo Fase 2 — DEC-05]:** criar tabela de histórico **imutável (somente
-> leitura)** com *quem fez, quando, ação, estado anterior e estado novo* para
-> eventos críticos: criação/confirmação/recusa/preterição/desligamento de
-> monitoria, alteração de frequência, criação/edição de período letivo,
-> edição/exclusão de solicitação docente, alteração de papéis, exclusão de
-> cadastros e download de históricos/relatórios. A retenção tem 2 camadas:
-> (1) histórico acadêmico oficial preservado em longo prazo; (2) anexos e dados
-> operacionais temporários com substituição/limpeza programada e parametrizável,
-> incluindo PDFs de histórico escolar antigos, logs técnicos (30 a 90 dias) e
-> registros antigos de fila.
+Tabela `audit_logs`: `id`; `actor_id` (FK→users, `restrict`, nullable); `actor_codpes` (string, `''` para ações de sistema); `action` (string, index); `entity_type` (classe do modelo); `entity_id` (unsignedBigInteger, nullable); `before`/`after` (JSON nullable, apenas campos relevantes); `ip`/`user_agent` (nullable); `created_at` (index). **Sem `updated_at`.**
+
+- O model `App\Models\AuditLog` tem `$timestamps = false`, `$guarded = []` e sobrescreve `save()`/`delete()` para lançar `RuntimeException` após a criação; a única porta de escrita é `AuditLog::record()`.
+- `App\Services\AuditLogger` expõe `selectionCreated`, `selectionConfirmed`, `selectionRefused`, `selectionPreterided`, `selectionDismissed`, `frequencyChanged`, `schoolTermCreated/Updated`, `requisitionChanged`, `rolesChanged`, `emptyRecordDeleted`, `historyDownloaded` e `reportDownloaded`. Os métodos resolvem o ator autenticado, o IP/User-Agent e filtram `before/after` para não gravar senha, token ou PII desnecessária.
+- A escrita ocorre na mesma transação da ação auditada; rollback remove o log junto com a operação.
+- O Gate `visualizar auditoria` permite Admin/Secretaria; a tela de consulta entra no `P1-C09`.
+
+A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em longo prazo; (2) anexos e dados operacionais temporários com substituição/limpeza programada e parametrizável, incluindo PDFs de histórico escolar antigos, logs técnicos (30 a 90 dias) e registros antigos de fila.
 
 ---
 
@@ -334,6 +332,8 @@ O sistema permanece um **monólito Laravel padrão**. A organização cirúrgica
 3. **Calendário e Transição de Semestres** — 3 estados, datas inclusivas, fechamento e catch-up.
 4. **Comunicação e Caixa de Saída de E-mails** — fila, modelos, histórico e reenvio de falhas.
 5. **Consultas de Relatório e Atestado** — dados prontos para PDF, sem SQL/Eloquent dentro dos templates LaTeX.
+
+**Auditoria transversal (`P0-C04`):** `AuditLogger` registra os eventos críticos dos fluxos acima em `audit_logs` imutável, sempre na mesma transação da operação. Nenhum fluxo escreve auditoria por fora do serviço.
 
 Textos soltos de situação são substituídos por **Enums/constantes centralizadas** para: estados da monitoria (`Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído`, `Desligado`), estados do período letivo (`Em Preparação`, `Em Andamento`, `Encerrado`) e frequências de envio de e-mail.
 
@@ -949,6 +949,7 @@ Esta matriz é a **fonte única** para menu lateral, Policies e controllers. O p
 | Emitir/Solicitar Atestado | ✔ | | ✔ (próprias) | | | |
 | baixar histórico escolar | ✔ | | | ✔ | ✔ | ✔ (próprio depto) |
 | alterar bolsista/voluntário pós-seleção | ✔ (exclusivo) | | | | | |
+| visualizar auditoria | ✔ | | | | | |
 
 Regras de acesso complementares:
 
@@ -960,6 +961,7 @@ Regras de acesso complementares:
 - **Aluno:** vê apenas as próprias inscrições e o próprio histórico pelas telas de inscrição; não possui a permissão `visualizar todos inscritos`.
 - **Edição de modelos de e-mail:** restrita ao **Administrador**.
 - **`LOG_AS_ADMINISTRATOR`:** revoga o papel quando o `codpes` é removido da lista.
+- **Auditoria:** o Gate `visualizar auditoria` é restrito a Administrador/Secretaria; a trilha é imutável e escrita apenas por `AuditLogger`.
 - **`/monitor/*`:** restrito a Admin/Secretaria, com DTO mínimo e sem stack trace/dados brutos.
 - **`/instructors` JSON:** atrás do Gate `visualizar docente`; `electedTutors` valida vínculo/escopo.
 - **Higiene de acessos:** Secretaria/Admin revisam semestralmente a lista de membros da Comissão na abertura do período.

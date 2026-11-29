@@ -8,6 +8,7 @@ use App\Models\Requisition;
 use App\Models\SchoolClass;
 use App\Models\SchoolRecord;
 use App\Models\SelfEvaluation;
+use App\Models\User;
 use App\Policies\EnrollmentPolicy;
 use App\Policies\InstructorEvaluationPolicy;
 use App\Policies\RequisitionPolicy;
@@ -42,6 +43,8 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        //
+        Gate::define('visualizar auditoria', function (User $user): bool {
+            return $user->hasAnyRole(['Administrador', 'Secretaria']);
+        });
     }
 }

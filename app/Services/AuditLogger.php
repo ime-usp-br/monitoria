@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\SelectionStatus;
+use App\Models\AuditLog;
+use App\Models\Frequency;
+use App\Models\Requisition;
+use App\Models\SchoolTerm;
+use App\Models\Selection;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+
+class AuditLogger
+{
+    public const SELECTION_CREATED = 'selection.created';
+    public const SELECTION_CONFIRMED = 'selection.confirmed';
+    public const SELECTION_REFUSED = 'selection.refused';
+    public const SELECTION_PRETERIDED = 'selection.preterided';
+    public const SELECTION_DISMISSED = 'selection.dismissed';
+    public const FREQUENCY_CHANGED = 'frequency.changed';
+    public const SCHOOL_TERM_CREATED = 'school_term.created';
+    public const SCHOOL_TERM_UPDATED = 'school_term.updated';
+    public const REQUISITION_CHANGED = 'requisition.changed';
+    public const ROLES_CHANGED = 'user.roles_changed';
+    public const EMPTY_RECORD_DELETED = 'record.deleted_empty';
+    public const HISTORY_DOWNLOADED = 'history.downloaded';
+    public const REPORT_DOWNLOADED = 'report.downloaded';
+
+    /**
+     * @param  array<string, mixed>|null  $before
+     * @param  array<string, mixed>|null  $after
+     */
+    public function record(
+        string $action,
+        string $entityType,
+        int|string|null $entityId = null,
+        ?array $before = null,
+        ?array $after = null,
+        ?User $actor = null
+    ): AuditLog {
+        $actor ??= Auth::user();
+        $context = $this->requestContext();
+
+        return AuditLog::record($action, [
+            'actor_id' => $actor?->getKey(),
+            'actor_codpes' => $actor?->codpes !== null ? (string) $actor->codpes : '',
+            'entity_type' => $entityType,
+            'entity_id' => $entityId !== null ? (int) $entityId : null,
+            'before' => $before,
+            'after' => $after,
+            'ip' => $context['ip'],
+            'user_agent' => $context['user_agent'],
+        ]);
+    }
+
+    public function selectionCreated(Selection $selection, ?User $actor = null): AuditLog
+    {
+        return $this->record(self::SELECTION_CREATED, Selection::class, $selection->getKey(), null, $this->selectionSnapshot($selection), $actor);
+    }
+
+    public function selectionConfirmed(Selection $selection, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::SELECTION_CONFIRMED,
+            Selection::class,
+            $selection->getKey(),
+            ['sitatl' => SelectionStatus::AguardandoConfirmacao->value],
+            $this->selectionSnapshot($selection),
+            $actor
+        );
+    }
+
+    public function selectionRefused(Selection $selection, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::SELECTION_REFUSED,
+            Selection::class,
+            $selection->getKey(),
+            ['sitatl' => SelectionStatus::AguardandoConfirmacao->value],
+            $this->selectionSnapshot($selection),
+            $actor
+        );
+    }
+
+    public function selectionPreterided(Selection $selection, ?User $actor = null): AuditLog
+    {
+        return $this->record(self::SELECTION_PRETERIDED, Selection::class, $selection->getKey(), $this->selectionSnapshot($selection), null, $actor);
+    }
+
+    public function selectionDismissed(Selection $selection, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::SELECTION_DISMISSED,
+            Selection::class,
+            $selection->getKey(),
+            ['sitatl' => SelectionStatus::Ativo->value],
+            $this->selectionSnapshot($selection),
+            $actor
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     */
+    public function frequencyChanged(Frequency $frequency, array $before, array $after, ?User $actor = null): AuditLog
+    {
+        $identity = [
+            'student_id' => $frequency->student_id,
+            'school_class_id' => $frequency->school_class_id,
+        ];
+
+        return $this->record(
+            self::FREQUENCY_CHANGED,
+            Frequency::class,
+            $frequency->getKey(),
+            $identity + [
+                'month' => $before['month'] ?? $frequency->month,
+                'registered' => $before['registered'] ?? null,
+            ],
+            $identity + [
+                'month' => $after['month'] ?? $frequency->month,
+                'registered' => $after['registered'] ?? null,
+            ],
+            $actor
+        );
+    }
+
+    public function schoolTermCreated(SchoolTerm $schoolTerm, ?User $actor = null): AuditLog
+    {
+        return $this->record(self::SCHOOL_TERM_CREATED, SchoolTerm::class, $schoolTerm->getKey(), null, $this->schoolTermSnapshot($schoolTerm), $actor);
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     */
+    public function schoolTermUpdated(SchoolTerm $schoolTerm, array $before, ?User $actor = null): AuditLog
+    {
+        return $this->record(self::SCHOOL_TERM_UPDATED, SchoolTerm::class, $schoolTerm->getKey(), $this->schoolTermSnapshotFrom($before), $this->schoolTermSnapshot($schoolTerm), $actor);
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     */
+    public function requisitionChanged(Requisition $requisition, array $before, ?User $actor = null): AuditLog
+    {
+        $fields = ['instructor_id', 'school_class_id', 'requested_number', 'priority'];
+
+        return $this->record(
+            self::REQUISITION_CHANGED,
+            Requisition::class,
+            $requisition->getKey(),
+            Arr::only($before, $fields),
+            Arr::only($requisition->getAttributes(), $fields),
+            $actor
+        );
+    }
+
+    /**
+     * @param  array<int, string>  $before
+     * @param  array<int, string>  $after
+     */
+    public function rolesChanged(User $target, array $before, array $after, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::ROLES_CHANGED,
+            User::class,
+            $target->getKey(),
+            ['roles' => array_values($before)],
+            ['roles' => array_values($after)],
+            $actor
+        );
+    }
+
+    public function emptyRecordDeleted(Model $record, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::EMPTY_RECORD_DELETED,
+            $record::class,
+            $record->getKey(),
+            ['deleted' => false],
+            ['deleted' => true],
+            $actor
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    public function historyDownloaded(Model $record, ?User $actor = null, array $meta = []): AuditLog
+    {
+        return $this->record(
+            self::HISTORY_DOWNLOADED,
+            $record::class,
+            $record->getKey(),
+            null,
+            array_merge(['downloaded' => true], $meta),
+            $actor
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    public function reportDownloaded(SchoolTerm $schoolTerm, ?User $actor = null, array $meta = []): AuditLog
+    {
+        return $this->record(
+            self::REPORT_DOWNLOADED,
+            SchoolTerm::class,
+            $schoolTerm->getKey(),
+            null,
+            array_merge([
+                'downloaded' => true,
+                'year' => $schoolTerm->year,
+                'period' => $schoolTerm->period,
+                'status' => $schoolTerm->status,
+            ], $meta),
+            $actor
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function selectionSnapshot(Selection $selection): array
+    {
+        return Arr::only($selection->getAttributes(), [
+            'student_id',
+            'school_class_id',
+            'requisition_id',
+            'selecionado_sem_inscricao',
+            'sitatl',
+            'motdes',
+            'dtafimvin',
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function schoolTermSnapshot(SchoolTerm $schoolTerm): array
+    {
+        return $this->schoolTermSnapshotFrom($schoolTerm->getAttributes());
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function schoolTermSnapshotFrom(array $attributes): array
+    {
+        return Arr::only($attributes, ['year', 'period', 'status', 'max_enrollments']);
+    }
+
+    /**
+     * @return array{ip: string|null, user_agent: string|null}
+     */
+    private function requestContext(): array
+    {
+        if (app()->runningInConsole()) {
+            return ['ip' => null, 'user_agent' => null];
+        }
+
+        $request = request();
+
+        return [
+            'ip' => $request?->ip(),
+            'user_agent' => $request?->userAgent() !== null
+                ? Str::limit((string) $request->userAgent(), 255, '')
+                : null,
+        ];
+    }
+}

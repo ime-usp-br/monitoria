@@ -92,6 +92,15 @@ armazenamento; logs têm rotação de 30 a 90 dias, identificador de correlaçã
 requisição e não gravam dados pessoais sensíveis. O guia rápido de diagnóstico e
 resposta a incidentes está em `docs/deploy/README.md` (seção 12.1).
 
+**Auditoria imutável (`DEC-05`):** eventos críticos (seleção, frequência,
+período, solicitação, papéis, exclusão de cadastro vazio e downloads de
+histórico/relatório) são gravados em `audit_logs` por `AuditLogger`, na mesma
+transação da ação. A tabela não tem `updated_at` e o model rejeita `save()` em
+linha existente e `delete()`; a consulta é restrita pelo Gate
+`visualizar auditoria` (Admin/Secretaria). Retenção: o histórico acadêmico
+oficial fica em longo prazo; anexos e dados operacionais temporários seguem a
+rotina parametrizável de limpeza, incluindo logs técnicos de 30 a 90 dias.
+
 ## Rotação de segredos
 
 Atualize o valor no Portainer, reinicie `app`, `worker` e `scheduler` (quando o

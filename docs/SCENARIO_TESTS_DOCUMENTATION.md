@@ -1658,6 +1658,7 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | `CEN-KERNEL-*` (001–008) | §8 (scheduler dedicado, catch-up, `closeFinishedTerms`) |
 | `CEN-CMD-*` (001–010) | §10.1–10.2 |
 | `CEN-REPLICADO-*` (001–009) | §13 |
+| Auditoria (`AuditLogScenarioTest`, `AuditLogTest`) | §4.23 (schema imutável, `AuditLogger`), §5.1 (serviço transversal), §15 (Gate `visualizar auditoria`) |
 
 **Totais:** 21 grupos de cenários, **236 cenários** (distribuídos por: 22 Período Letivo, 16 Turma, 6 Docente, 18 Solicitação, 4 Aluno, 7 Histórico, 16 Inscrição, 18 Seleção, 11 Frequência, 11 Monitor, 7 Atestado, 15 Autoavaliação, 10 Aval. Docente, 13 Modelo de E-mail, 16 Disparo de E-mails, 10 Usuário, 7 Relatório, 2 Jobs, 8 Kernel, 10 Comandos, 9 Replicado).
 
