@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\IndexTutorRequest;
 use App\Http\Requests\RevokeTutoringRequest;
+use App\Enums\SelectionStatus;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Models\Student;
 use App\Models\SchoolTerm;
 use App\Services\SchoolTermLocator;
@@ -71,24 +73,26 @@ class TutorController extends Controller
             return redirect("login");
         }
 
-        if($selection->sitatl != "Ativo"){
+        if($selection->sitatl != SelectionStatus::Ativo->value){
             Session::flash('alert-warning', 'Esta monitoria encontra-se com status '.$selection->sitatl.'.');
             return back();  
         }
 
         $validated = $request->validated();
 
-        Frequency::where('student_id', $selection->student_id)
-            ->where('school_class_id', $selection->school_class_id)
-            ->where('registered', false)
-            ->where('month', '>=', (int)date('m'))
-            ->delete();
+        DB::transaction(function () use ($selection, $validated) {
+            Frequency::where('student_id', $selection->student_id)
+                ->where('school_class_id', $selection->school_class_id)
+                ->where('registered', false)
+                ->where('month', '>=', (int)date('m'))
+                ->delete();
 
-        $selection->sitatl = "Desligado";
-        $selection->motdes = $validated["motdes"];
-        $selection->dtafimvin = date("d/m/Y");
+            $selection->sitatl = SelectionStatus::Desligado->value;
+            $selection->motdes = $validated["motdes"];
+            $selection->dtafimvin = date("d/m/Y");
 
-        $selection->update();
+            $selection->update();
+        });
 
         Session::flash('alert-info', 'Monitor desligado com sucesso.');
 
@@ -105,9 +109,11 @@ class TutorController extends Controller
             return redirect("login");
         }
 
-        if($selection->sitatl == "Ativo"){
-            $selection->enrollment->voluntario = 1;
-            $selection->enrollment->save();
+        if($selection->sitatl == SelectionStatus::Ativo->value){
+            DB::transaction(function () use ($selection) {
+                $selection->enrollment->voluntario = 1;
+                $selection->enrollment->save();
+            });
     
             Session::flash('alert-success',  ($selection->student->getSexo() == "F" ? "A monitora " : "O monitor ").$selection->student->nompes." passou a ser voluntári".($selection->student->getSexo() == "F" ? "a." : "o." ));
             return back();
@@ -126,9 +132,11 @@ class TutorController extends Controller
         }else{
             return redirect("login");
         }
-        if($selection->sitatl == "Ativo"){
-            $selection->enrollment->voluntario = 0;
-            $selection->enrollment->save();
+        if($selection->sitatl == SelectionStatus::Ativo->value){
+            DB::transaction(function () use ($selection) {
+                $selection->enrollment->voluntario = 0;
+                $selection->enrollment->save();
+            });
     
             Session::flash('alert-success', ($selection->student->getSexo() == "F" ? "A monitora " : "O monitor " ).$selection->student->nompes." deixou de ser voluntári".($selection->student->getSexo() == "F" ? "a." : "o." ));
             return back();

@@ -438,6 +438,7 @@ Para todos os cenários, assumir disponíveis:
 - **E** `requested_number` e `priority` são persistidos conforme enviado
 - **E** `comments` é persistido se informado
 - **E** o `store` revalida o vínculo docente com a turma e a janela de solicitação aberta (`TEC-03`), não apenas o `create`
+- **E** a escrita ocorre em `DB::transaction` somente após as guardas (`P0-C09`) — 403 não cria solicitação (`WriteOrderTest`)
 - **Dado** um `Docente` que não é instrutor da turma (ou fora da janela)
 - **Quando** ele envia `requisitions.store`
 - **Então** a operação é negada
@@ -713,6 +714,9 @@ Para todos os cenários, assumir disponíveis:
 - **Dado** um monitor `Desligado` que assume outra turma no mesmo semestre
 - **Quando** a comissão o elege na nova turma
 - **Então** é criado um **novo registro** de monitoria, mantendo o desligamento anterior intacto no histórico
+- **Dado** um `Membro Comissão` de outro departamento tentando eleger, ou uma falha de pré-condição (aluno já eleito em outra turma)
+- **Quando** `selections.store` é chamado
+- **Então** nada é escrito nem apagado: a seleção/frequências anteriores permanecem e nenhum `Course` é criado (`WriteOrderTest`, `P0-C09`)
 - **[Alvo Fase 2 — DEC-03]:** o código atual ainda cria `Ativo` com frequências e executa limpeza destrutiva da seleção anterior; esse comportamento é **proibido** e será removido na Fase 2, quando o cenário passa a valer integralmente.
 
 ### CEN-SELECTION-005 — Store preenche student, school_class e requisition corretamente
@@ -1684,6 +1688,7 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | Auditoria (`AuditLogScenarioTest`, `AuditLogTest`) | §4.23 (schema imutável, `AuditLogger`), §5.1 (serviço transversal), §15 (Gate `visualizar auditoria`) |
 | Integridade referencial (`ReferentialIntegrityTest`) | §4.4–§4.22 (FKs `restrict`, unique de avaliações/cursos, exceção de bolsas), `database/diagnostics/orphans.sql` |
 | Exclusão de cadastros (`DeletionGuardScenarioTest`) | §5.1 (`DeletionGuard`), §6.1–§6.8 (`destroy` reais), §7.1/§7.3 (bloqueio por histórico), modal `partials.deleteConfirm` |
+| Ordem de escrita e departamento (`WriteOrderTest`) | §5.1 (ordem canônica autorizar→validar→transação→escrever), §6.4/§6.6/§6.8/§6.10, §15 (`DepartmentScope`/`department_id`) |
 | Fronteiras de calendário (`CalendarBoundaryTest`) | §3.1 (23:59:59 em `America/Sao_Paulo`), §7, §8 (`CalendarWindow`) |
 | Escopo de turma por período (`SchoolClassTermScopeTest`) | §4.4 (unique com `school_term_id`), §6.2 (`store`/`import`/`search` escopados), §7 (`SchoolTermLocator`) |
 

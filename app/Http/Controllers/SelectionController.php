@@ -16,8 +16,10 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\Frequency;
 use App\Models\Course;
+use App\Enums\SelectionStatus;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
+use App\Services\DepartmentScope;
 use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\DB;
 use Session;
@@ -75,32 +77,16 @@ class SelectionController extends Controller
      */
     public function store(StoreSelectionRequest $request)
     {
+        // 1. Autorizar
         if(!Gate::allows('Selecionar monitor')){
             abort(403);
         }
 
+        // 2. Validar pré-condições (nenhuma escrita antes daqui)
         $validated = $request->validated();
 
-        $inscricao = Enrollment::find($validated['enrollment_id']);
-
-        if($inscricao->selection){
-            Frequency::whereBelongsTo($inscricao->selection->student)->whereBelongsTo($inscricao->selection->schoolclass)->delete();
-            $inscricao->selection->selfevaluation()->delete();
-            $inscricao->selection->instructorevaluation()->delete();
-            $inscricao->selection->delete();
-        }
-
-        $validated['student_id'] = $inscricao->student->id;
-        $validated['school_class_id'] = $inscricao->schoolclass->id;
-        $validated['requisition_id'] = $inscricao->schoolclass->requisition->id;
-        $validated['codpescad'] = Auth::user()->codpes;
-        $validated['sitatl'] = "Ativo";
-
-        $course = Course::getCourseFromReplicado($inscricao->student, $inscricao->schoolclass->schoolterm);
-
-        if($course){
-            Course::updateOrCreate(["student_id"=>$inscricao->student->id,"schoolterm_id"=>$inscricao->schoolclass->schoolterm->id],$course);
-        }
+        $inscricao = Enrollment::with(['student', 'schoolclass.department', 'schoolclass.schoolterm'])
+            ->findOrFail($validated['enrollment_id']);
 
         $schoolterm = app(SchoolTermLocator::class)->forStage('selecao');
 
@@ -109,27 +95,39 @@ class SelectionController extends Controller
             return back();
         }
 
+        $this->authorizeDepartment($inscricao->schoolclass);
+
         if($inscricao->student->selections()
                               ->whereHas('schoolclass', function ($query) use ($schoolterm) { return $query->whereBelongsTo($schoolterm); })
                               ->where('school_class_id', '!=', $inscricao->schoolclass->id)->exists()){
             Session::flash('alert-warning', 'Aluno já foi eleito monitor de outra turma.');
             return back();
         }
-        
-        if(Auth::user()->hasRole(['Secretaria', 'Administrador','Presidente de Comissão'])){
+
+        $course = Course::getCourseFromReplicado($inscricao->student, $inscricao->schoolclass->schoolterm);
+
+        // 3. Escrever somente dentro de transação
+        DB::transaction(function () use ($inscricao, $validated, $course) {
+            if($inscricao->selection){
+                Frequency::whereBelongsTo($inscricao->selection->student)->whereBelongsTo($inscricao->selection->schoolclass)->delete();
+                $inscricao->selection->selfevaluation()->delete();
+                $inscricao->selection->instructorevaluation()->delete();
+                $inscricao->selection->delete();
+            }
+
+            $validated['student_id'] = $inscricao->student_id;
+            $validated['school_class_id'] = $inscricao->school_class_id;
+            $validated['requisition_id'] = $inscricao->schoolclass->requisition->id;
+            $validated['codpescad'] = Auth::user()->codpes;
+            $validated['sitatl'] = SelectionStatus::Ativo->value;
+
+            if($course){
+                Course::updateOrCreate(["student_id"=>$validated['student_id'],"schoolterm_id"=>$inscricao->schoolclass->schoolterm->id],$course);
+            }
+
             $selecao = Selection::firstOrCreate($validated);
             Frequency::createFromSelection($selecao);
-        }elseif(Auth::user()->hasRole('Membro Comissão')){
-            $docente = Instructor::where(['codpes'=>Auth::user()->codpes])->first();
-            if($inscricao->schoolclass->department == $docente->department){
-                $selecao = Selection::firstOrCreate($validated);
-                Frequency::createFromSelection($selecao);
-            }else{
-                abort(403);
-            }
-        }else{
-            abort(403);
-        }
+        });
 
         return back();
     }
@@ -186,7 +184,7 @@ class SelectionController extends Controller
             $authorized = true;
         }elseif(Auth::user()->hasRole('Membro Comissão')){
             $docente = Instructor::where(['codpes'=>Auth::user()->codpes])->first();
-            $authorized = $selection->schoolclass->department_id === $docente?->department_id;
+            $authorized = DepartmentScope::sameDepartmentId($selection->schoolclass->department_id, $docente?->department_id);
         }else{
             $authorized = false;
         }
@@ -263,59 +261,79 @@ class SelectionController extends Controller
 
     public function selectUnenrolled(SelectUnenrolledSelectionRequest $request){
         $validated = $request->validated();
-        
-        $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],Student::getFromReplicadoByCodpes($validated['codpes']));
-        $validated['student_id'] = $estudante->id;
-        unset($validated['codpes']);
 
-        if(Enrollment::where(['school_class_id'=>$validated['school_class_id'],
-                             'student_id'=>$validated['student_id']])->first()){
+        $schoolclass = SchoolClass::with('department')->findOrFail($validated['school_class_id']);
+
+        // Autorização antes de qualquer escrita (inclusive Student::updateOrCreate).
+        $this->authorizeDepartment($schoolclass);
+
+        $estudante = Student::where('codpes', $validated['codpes'])->first();
+
+        if($estudante && Enrollment::where(['school_class_id'=>$validated['school_class_id'],
+                             'student_id'=>$estudante->id])->exists()){
             Session::flash('alert-warning', 'O aluno já está inscrito nesta turma, caso ele não 
                 esteja na lista de inscritos, entrar em contato com a Secretaria de Monitoria');
             return back();
-        }elseif($estudante->hasSelectionInOpenSchoolTerm()){
+        }elseif($estudante && $estudante->hasSelectionInOpenSchoolTerm()){
             Session::flash('alert-warning', 'Este aluno já foi eleito monitor da turma ' . 
                 $estudante->getSelectionFromOpenSchoolTerm()->schoolclass->codtur . ' da disciplina ' .
                 $estudante->getSelectionFromOpenSchoolTerm()->schoolclass->coddis);
             return back();
-        }elseif(!$estudante->getSchoolRecordFromOpenSchoolTerm()){
+        }elseif(!$estudante || !$estudante->getSchoolRecordFromOpenSchoolTerm()){
             Session::flash('alert-warning', 'Este aluno não subiu o histórico escolar no período letivo virgente');
             return back();
         }
 
-        $validated['codpescad'] = Auth::user()->codpes;
+        DB::transaction(function () use ($validated, $schoolclass) {
+            $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],Student::getFromReplicadoByCodpes($validated['codpes']));
 
-        $inscricao = Enrollment::create([
-            'student_id'=>$validated['student_id'],
-            'school_class_id' => $validated['school_class_id'],
-            'disponibilidade_diurno' => 0,
-            'disponibilidade_noturno' => 0,
-            'voluntario' => 0,
-            'observacoes' => 'Eleição feita sem inscrição por ' . Auth::user()->name,
-            'preferencia_horario' => 'Indiferente',
-        ]);
+            $inscricao = Enrollment::create([
+                'student_id'=>$estudante->id,
+                'school_class_id' => $validated['school_class_id'],
+                'disponibilidade_diurno' => 0,
+                'disponibilidade_noturno' => 0,
+                'voluntario' => 0,
+                'observacoes' => 'Eleição feita sem inscrição por ' . Auth::user()->name,
+                'preferencia_horario' => 'Indiferente',
+            ]);
 
-        $validated['enrollment_id'] = $inscricao->id;
-        
-        $validated['sitatl'] = "Ativo";
+            $selection = $validated;
+            $selection['student_id'] = $estudante->id;
+            unset($selection['codpes']);
+            $selection['enrollment_id'] = $inscricao->id;
+            $selection['sitatl'] = SelectionStatus::Ativo->value;
+            $selection['codpescad'] = Auth::user()->codpes;
+            $selection['requisition_id'] = $schoolclass->requisition->id;
 
-        $validated['requisition_id'] = SchoolClass::where(['id'=>$validated['school_class_id']])->first()->requisition->id;
+            $selecao = Selection::firstOrCreate($selection);
 
-        if(Auth::user()->hasRole(['Secretaria', 'Administrador'])){
-            $selecao = Selection::firstOrCreate($validated);
-        }elseif(Auth::user()->hasRole('Membro Comissão')){
-            $docente = Instructor::where(['codpes'=>Auth::user()->codpes])->first();
-            if($inscricao->schoolclass->department == $docente->department){
-                $selecao = Selection::firstOrCreate($validated);
-            }else{
-                abort(403);
-            }
-        }else{
-            abort(403);
+            Frequency::createFromSelection($selecao);
+        });
+
+        return back();
+    }
+
+    /**
+     * Autoriza a atuação sobre a turma por departamento, antes de qualquer
+     * escrita. Secretaria/Admin/Presidente atuam em qualquer departamento;
+     * Membro Comissão apenas no próprio.
+     */
+    private function authorizeDepartment(SchoolClass $schoolclass): void
+    {
+        $user = Auth::user();
+
+        if($user->hasRole(['Secretaria', 'Administrador', 'Presidente de Comissão'])){
+            return;
         }
 
-        Frequency::createFromSelection($selecao);
-        
-        return back();
+        if($user->hasRole('Membro Comissão')){
+            $docente = Instructor::where('codpes', $user->codpes)->first();
+
+            if(DepartmentScope::sameDepartmentId($schoolclass->department_id, $docente?->department_id)){
+                return;
+            }
+        }
+
+        abort(403);
     }
 }

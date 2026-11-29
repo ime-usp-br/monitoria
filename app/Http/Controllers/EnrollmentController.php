@@ -13,6 +13,7 @@ use App\Models\SchoolTerm;
 use App\Models\Scholarship;
 use App\Models\Selection;
 use App\Services\SchoolTermLocator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Auth;
 use Session;
@@ -119,16 +120,18 @@ class EnrollmentController extends Controller
         unset($validated['scholarships']);
 
         $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
-        
-        foreach(SchoolClass::whereBelongsTo($schoolterm)->where("coddis",SchoolClass::find($validated["school_class_id"])->coddis)->get() as $schoolclass){
-            $validated["school_class_id"] = $schoolclass->id;
 
-            $enrollment = Enrollment::create($validated);
+        DB::transaction(function () use ($validated, $schoolterm, $scholarships) {
+            foreach(SchoolClass::whereBelongsTo($schoolterm)->where("coddis",SchoolClass::find($validated["school_class_id"])->coddis)->get() as $schoolclass){
+                $validated["school_class_id"] = $schoolclass->id;
 
-            foreach($scholarships as $scholarship_id){
-                $enrollment->others_scholarships()->attach(Scholarship::find($scholarship_id));
+                $enrollment = Enrollment::create($validated);
+
+                foreach($scholarships as $scholarship_id){
+                    $enrollment->others_scholarships()->attach(Scholarship::find($scholarship_id));
+                }
             }
-        }
+        });
 
 
         return redirect('/enrollments');
@@ -211,17 +214,19 @@ class EnrollmentController extends Controller
         ->whereHas("student", function($query)use($enrollment){
             $query->where("id", $enrollment->student->id);})->get();
 
-        foreach($enrollments as $e){
-            $e->others_scholarships()->detach();
+        DB::transaction(function () use ($enrollments, $validated, $scholarships) {
+            foreach($enrollments as $e){
+                $e->others_scholarships()->detach();
 
-            foreach($scholarships as $scholarship_id){
-                $e->others_scholarships()->attach(Scholarship::find($scholarship_id));
+                foreach($scholarships as $scholarship_id){
+                    $e->others_scholarships()->attach(Scholarship::find($scholarship_id));
+                }
+
+                $validated["school_class_id"] = $e->schoolclass->id;
+
+                $e->update($validated);
             }
-
-            $validated["school_class_id"] = $e->schoolclass->id;
-
-            $e->update($validated);
-        }
+        });
 
         return redirect('/enrollments');
     }
@@ -262,11 +267,13 @@ class EnrollmentController extends Controller
             return back();
         }
 
-        Enrollment::whereHas("schoolclass", function($query)use($enrollment){
-                $query->whereBelongsTo($enrollment->schoolclass->schoolterm)
-                    ->where("coddis",$enrollment->schoolclass->coddis);
-            })->whereHas("student", function($query)use($enrollment){
-                $query->where("id", $enrollment->student->id);})->delete();
+        DB::transaction(function () use ($enrollment) {
+            Enrollment::whereHas("schoolclass", function($query)use($enrollment){
+                    $query->whereBelongsTo($enrollment->schoolclass->schoolterm)
+                        ->where("coddis",$enrollment->schoolclass->coddis);
+                })->whereHas("student", function($query)use($enrollment){
+                    $query->where("id", $enrollment->student->id);})->delete();
+        });
 
         return redirect('/enrollments');
     }

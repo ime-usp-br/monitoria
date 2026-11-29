@@ -341,6 +341,8 @@ O sistema permanece um **monólito Laravel padrão**. A organização cirúrgica
 
 **Auditoria transversal (`P0-C04`):** `AuditLogger` registra os eventos críticos dos fluxos acima em `audit_logs` imutável, sempre na mesma transação da operação. Nenhum fluxo escreve auditoria por fora do serviço.
 
+**Ordem canônica de escrita (`P0-C09`, `TEC-02`):** todos os `store`/`update`/`destroy` críticos seguem a ordem invariável *autorizar → validar pré-condições → abrir `DB::transaction` → escrever*. `SelectionController@store/selectUnenrolled`, `RequisitionController@store/update`, `EnrollmentController@store/update/destroy`, `SchoolClassController@store/update/import`, `UserController@update`, `SchoolRecordController@store/update`, `TutorController@revoke/turnInto*` e `SchoolTermService@create/update` só alteram dados depois das guardas e executam operações multi-tabela atomicamente. Falha em autorização ou pré-condição não deixa escrita parcial. Departamentos são comparados exclusivamente por `department_id` inteiro via `App\Services\DepartmentScope` (`sameDepartment`, `sameDepartmentId`, `instructorDepartment`), nunca por `==` entre instâncias Eloquent.
+
 **Bloqueio de exclusão (`P0-C06`, `DEC-05`):** `DeletionGuard` é a fonte única de verdade sobre exclusão física. `canDelete(Model)` devolve `allowed`, `reason` e `dependencies`; todo `destroy()` real executa `Gate → DeletionGuard → DB::transaction → AuditLogger::emptyRecordDeleted → delete`. Cadastros com histórico são bloqueados no serviço e no banco (FKs `restrict`), e a UI mostra o motivo. O modal reutilizável `resources/views/partials/deleteConfirm.blade.php` resume a entidade e as dependências e confirma por **botão explícito** ("Excluir cadastro vazio"), sem digitação da palavra `EXCLUIR`.
 
 Textos soltos de situação são substituídos por **Enums/constantes centralizadas** para: estados da monitoria (`Aguardando Confirmação`, `Recusado`, `Ativo`, `Concluído`, `Desligado`), estados do período letivo (`Em Preparação`, `Em Andamento`, `Encerrado`) e frequências de envio de e-mail.
@@ -426,9 +428,9 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 |--------|--------|---------------|
 | `index` | Deve ser `Docente`; período vigente da etapa (`Em Preparação`/`Em Andamento`); período de solicitação ativo; período vigente == período em solicitação | Lista as turmas do docente no período de solicitação (turmas em que é instrutor). |
 | `create` | `criar solicitação de monitor`; a turma deve ter `isInstructor(codpes do usuário)` e estar no período de solicitação | Exibe formulário. |
-| `store` | `criar solicitação de monitor` | Define `instructor_id` = instrutor do usuário autenticado. Cria a solicitação; anexa atividades (`Activity::firstOrCreate`); cria recomendações (atualizando/criando alunos a partir do Replicado por `codpes`); anexa `others_scholarships`. |
+| `store` | `criar solicitação de monitor` | Valida em `store` as mesmas pré-condições do `create` (usuário é instrutor da turma e a turma está no período de solicitação) **antes** de escrever; define `instructor_id` = instrutor do usuário autenticado e, dentro de `DB::transaction`, cria a solicitação, anexa atividades (`Activity::firstOrCreate`), cria recomendações (atualizando/criando alunos a partir do Replicado por `codpes`) e anexa `others_scholarships`. |
 | `edit` | `editar solicitação de monitor`; turma própria + período de solicitação | Formulário de edição. |
-| `update` | `editar solicitação de monitor` | Desanexa/reanexa atividades; exclui e recria recomendações; desanexa/reanexa bolsas; atualiza a solicitação. |
+| `update` | `editar solicitação de monitor` | Em `DB::transaction`: desanexa/reanexa atividades; exclui e recria recomendações; desanexa/reanexa bolsas; atualiza a solicitação. |
 | `destroy` | `deletar solicitação de monitor` | `DeletionGuard` bloqueia solicitação com seleções (qualquer estado) ou recomendações; solicitação vazia desanexa atividades/bolsas, audita e exclui. |
 
 > **Implementado no `P0-C06` (`DEC-12B` / `DEC-05`):** `destroy` usa
@@ -447,10 +449,10 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 |--------|--------|---------------|
 | `index` | `Aluno`; período de inscrições; existe período vigente; período vigente == período de inscrições | Se o aluno não possui histórico escolar para o período vigente → redireciona para `schoolRecords.create`. Lista as turmas do período de inscrições; mescla turmas já inscritas primeiro, depois as não inscritas ordenadas por `coddis`. |
 | `create` | `Aluno`; período de inscrições | **Guarda de máximo:** conta `coddis` distintos em que o aluno está inscrito nas turmas do período; se `>= schoolterm->max_enrollments` → aviso "excedeu o número máximo de inscrições". |
-| `store` | `Aluno`; período de inscrições | Define `student_id` = aluno do usuário autenticado. **Para cada turma da mesma `coddis` no período de inscrições** cria uma inscrição (inscrever-se numa disciplina inscreve em todas as suas turmas) e anexa bolsas. |
+| `store` | `Aluno`; período de inscrições | Define `student_id` = aluno do usuário autenticado. **Para cada turma da mesma `coddis` no período de inscrições** cria uma inscrição (inscrever-se numa disciplina inscreve em todas as suas turmas) e anexa bolsas, tudo em `DB::transaction`. |
 | `edit` | `Aluno`; período de inscrições | Formulário de edição. |
-| `update` | `Aluno`; período de inscrições | Normaliza booleanos `voluntario`/`disponibilidade_*`. Atualiza **todas as inscrições do mesmo aluno + coddis no período**, ressincronizando as bolsas de cada uma. |
-| `destroy` | `Aluno`; período de inscrições | Busca todas as inscrições do aluno+coddis no período. Se alguma possuir `Selection` → bloqueia a exclusão ("você foi selecionado... comunique a comissão"). Caso contrário, exclui todas. |
+| `update` | `Aluno`; período de inscrições | Normaliza booleanos `voluntario`/`disponibilidade_*`. Atualiza **todas as inscrições do mesmo aluno + coddis no período**, ressincronizando as bolsas de cada uma, em `DB::transaction`. |
+| `destroy` | `Aluno`; período de inscrições | Busca todas as inscrições do aluno+coddis no período. Se alguma possuir `Selection` → bloqueia a exclusão ("você foi selecionado... comunique a comissão"). Caso contrário, exclui todas em `DB::transaction`. |
 | `showAll` | `visualizar todos inscritos` | Lista alunos com inscrições no período escolhido, ordenados por nome. |
 
 ### 6.7 Histórico Escolar — `SchoolRecordController`
@@ -468,10 +470,10 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | Método | Guarda | Comportamento normativo (`DEC-03`/`DEC-04`; alvo Fase 2) |
 |--------|--------|---------------|
 | `index` | `Selecionar monitor` | Exige período vigente. `Secretaria/Admin/Presidente`: todas as solicitações de turmas do período vigente, ordenadas por departamento. `Membro Comissão`: solicitações apenas do próprio departamento. O `Vice-Presidente` tem visão global de inscritos/históricos pelas telas de inscrição/histórico (`DEC-16`), mas **não** acessa a tela de seleção por não possuir `Selecionar monitor`; só o Presidente seleciona em todos os departamentos (`DEC-11`). |
-| `store` | `Selecionar monitor` | Dado `enrollment_id`: cria a seleção com `sitatl=Selecionado` (Aguardando Confirmação) e `codpescad`=usuário, **sem frequências**. Repopula `Course` do Replicado para o aluno+período. **Bloqueio:** aluno já com monitoria vigente (`Selecionado`/`Ativo`) em outra turma → aviso; **proibida** qualquer limpeza destrutiva da seleção anterior (`DEC-03`). Guarda de papel por departamento (`Membro` apenas no próprio). |
-| `destroy` | `Preterir monitor` | Permitido **apenas** para seleção `Aguardando Confirmação`, sem frequência/avaliação, com guarda de departamento e `DeletionGuard`; a remoção é transacional e registra `selection.preterided` na auditoria. Para `Ativo`/`Concluído`/`Desligado`, a operação é bloqueada e a saída é **Desligar** (`DEC-03`, `DEC-05`). |
+| `store` | `Selecionar monitor` | Dado `enrollment_id`: valida período da etapa, unicidade (outra turma) e escopo de departamento **antes** de abrir `DB::transaction`; só então repopula `Course` do Replicado e cria/atualiza a seleção. No estado atual (`P0-C09`) a seleção ainda nasce `Ativo` e cria frequências; o ciclo `Aguardando Confirmação` e a remoção da limpeza destrutiva entram no `P0-C11`/`P0-C12` (`DEC-03`). Guarda de papel por departamento via `DepartmentScope` (`Membro` apenas no próprio). |
+| `destroy` | `Preterir monitor` | Autoriza (papel + `department_id`) antes de qualquer leitura destrutiva, aplica `DeletionGuard` e remove em `DB::transaction` com `selection.preterided`. A regra definitiva `Preterir só Aguardando Confirmação` é fechada no `P0-C12`. |
 | `enrollments` | `Selecionar monitor` | Lista inscrições de uma turma: já selecionados por último, alunos com seleção no período primeiro, recomendados primeiro. |
-| `selectUnenrolled` | implícita via papéis | Para eleger aluno **sem inscrição prévia**: valida que não está inscrito na turma, não tem monitoria vigente em outra turma e possui histórico escolar. Cria `Enrollment` padrão com observação e a seleção `Selecionado` **sem frequências**, registrando `selecionado_sem_inscricao=true`, autor e motivo (`DEC-04`). |
+| `selectUnenrolled` | implícita via papéis | Autoriza o departamento **antes** de qualquer escrita (inclusive `Student::updateOrCreate`), valida que não está inscrito na turma, não tem monitoria vigente em outra turma e possui histórico escolar; em `DB::transaction` cria `Enrollment` padrão, a seleção e as frequências. A formalização de `selecionado_sem_inscricao`/autor/motivo entra no `P0-C12` (`DEC-04`). |
 
 #### 6.8.1 Ciclo de vida normativo da monitoria (`DEC-03`, `DEC-04`, `TEC-02`)
 
@@ -526,8 +528,8 @@ Regras normativas:
 | Método | Guarda | Comportamento normativo (`DEC-11`/`DEC-12B`; alvo Fase 2) |
 |--------|--------|---------------|
 | `index` | Logado; baseado em papel | `Admin/Secretaria/Presidente/Vice`: todas as seleções do período. `Membro Comissão`: seleções do próprio departamento. `Docente`: seleções das turmas em que é **docente atual**. Outros → 403. |
-| `revoke` | `Secretaria/Admin` | Bloqueia se a seleção não for `Ativo`. Exclui frequências **futuras não registradas** (mês posterior ao atual; o código atual usa `mês >= mês atual` e também remove o mês corrente — ajuste previsto na Fase 2, `DEC-03`). Define `sitatl=Desligado`, `motdes` (do request validado), `dtafimvin=hoje`. |
-| `turnIntoVolunteer` / `turnIntoNonVolunteer` | `Secretaria/Admin` | Bloqueia se não `Ativo`. Altera o flag `voluntario` da inscrição vinculada. |
+| `revoke` | `Secretaria/Admin` | Bloqueia se a seleção não for `Ativo`. Em `DB::transaction`, exclui frequências **futuras não registradas** e define `sitatl=Desligado`, `motdes` (do request validado), `dtafimvin=hoje`. A regra definitiva de meses (`month > mês atual`, preservando o mês corrente e as avaliações) é fechada no `P0-C12` (`DEC-03`). |
+| `turnIntoVolunteer` / `turnIntoNonVolunteer` | `Secretaria/Admin` | Bloqueia se não `Ativo`. Altera o flag `voluntario` da inscrição vinculada em `DB::transaction`. |
 
 > **[Alvo Fase 2 — DEC-11 / DEC-12B]:** desligamento e alternância de
 > voluntário ficam habilitados apenas para monitorias **Ativas**; a alteração de
@@ -698,17 +700,17 @@ Esses controllers de recurso existem, mas **todos os métodos são stubs vazios*
 
 ### 7.2 Eleição de um monitor (criação de seleção)
 ```
-SelectionController@store (alvo Fase 2)
- ├─ autorização: 'Selecionar monitor'
- ├─ validar pré-condições (inscrição, janela, histórico, limite, unicidade)
+SelectionController@store
+ ├─ autorização: 'Selecionar monitor'                (P0-C09)
+ ├─ validar pré-condições (inscrição, janela, histórico, limite, unicidade, departamento via department_id)
  ├─ abrir DB::transaction
- ├─ definir student_id, school_class_id, requisition_id (solicitação correta), codpescad, sitatl=Selecionado
+ ├─ definir student_id, school_class_id, requisition_id (solicitação correta), codpescad, sitatl
  ├─ repopular Course do aluno+período (Replicado)
  ├─ guarda: aluno não pode ter monitoria vigente em outra turma (Selecionado/Ativo)
  ├─ guarda de papel/departamento (Membro apenas no próprio departamento)
- └─ Selection::create — SEM criar frequências
+ └─ Selection::firstOrCreate + efeitos do estado
 ```
-A confirmação (`sitatl=Ativo`) é que chama `Frequency::createFromSelection(months ativos)`. A recusa (`Recusado`) libera aluno e vaga. Não existe mais a limpeza destrutiva da seleção anterior.
+No `P0-C09` a ordem canônica e a comparação por `department_id` já valem, mas a seleção ainda nasce `Ativo` com frequências. No `P0-C11` ela passa a nascer `Aguardando Confirmação` **sem frequências**: a confirmação (`sitatl=Ativo`) é que chama `Frequency::createFromSelection(months ativos)`, a recusa (`Recusado`) libera aluno e vaga e o `P0-C12` remove a limpeza destrutiva da seleção anterior.
 
 ### 7.3 Desligamento, Preterição e remanejamento
 ```
@@ -977,6 +979,8 @@ Regras de acesso complementares:
 - **Higiene de acessos:** Secretaria/Admin revisam semestralmente a lista de membros da Comissão na abertura do período.
 
 Views e controllers devem obedecer exatamente a esta matriz (fim das divergências entre menu, Policy e controller).
+
+**Comparação de departamento (`P0-C09`):** toda checagem de escopo usa `App\Services\DepartmentScope` ou o `department_id` inteiro (`sameDepartment`/`sameDepartmentId`/`instructorDepartment`). É proibido comparar models de `Department` com `==`, que depende de atributos internos e já produziu autorização indevida em `SelectionController`.
 
 > **[Alvo Fase 2 — DEC-11 / DEC-12B / DEC-16 / TEC-08]:** aplicar a matriz no
 > seeder, nas Policies e nos controllers; remover `Monitor`; conceder seleção ao

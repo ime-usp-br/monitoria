@@ -8,6 +8,7 @@ use Spatie\Permission\Models\Role;
 use App\Http\Requests\UserRequest;
 use App\Http\Requests\UserSearchRequest;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Uspdev\Replicado\Pessoa;
 use Auth;
 use Illuminate\Support\Facades\Gate;
@@ -112,9 +113,11 @@ class UserController extends Controller
             abort(403, 'Apenas administradores podem gerenciar o papel de Administrador.');
         }
 
-        $usuario->roles()->detach();
-        $usuario->assignRole($validated['roles']);
-        $usuario->update($validated);
+        DB::transaction(function () use ($usuario, $validated) {
+            $usuario->roles()->detach();
+            $usuario->assignRole($validated['roles']);
+            $usuario->update($validated);
+        });
         return redirect('/users');
         
     }

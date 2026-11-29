@@ -94,6 +94,19 @@ class RequisitionController extends Controller
 
         $validated = $request->validated();
 
+        // Pré-condições de negócio (mesmas do create) antes de qualquer escrita.
+        $turma = SchoolClass::findOrFail($validated['school_class_id']);
+        $instructor = Instructor::where(['codpes'=>Auth::user()->codpes])->first();
+
+        if(!$instructor || !$turma->isInstructor(Auth::user()->codpes)){
+            abort(403);
+        }
+
+        if(!$turma->isRequisitionPeriod()){
+            Session::flash('alert-warning', 'Período de solicitação de monitores encerrado');
+            return back();
+        }
+
         $activities = $validated['activities'];
         unset($validated['activities']);
 
@@ -103,24 +116,26 @@ class RequisitionController extends Controller
         $scholarships = array_key_exists('scholarships', $validated) ? $validated['scholarships'] : [];
         unset($validated['scholarships']);
 
-        $validated['instructor_id'] = Instructor::where(['codpes'=>Auth::user()->codpes])->first()->id;
+        $validated['instructor_id'] = $instructor->id;
 
-        $requisition = Requisition::create($validated);
+        DB::transaction(function () use ($validated, $activities, $recommendations, $scholarships) {
+            $requisition = Requisition::create($validated);
 
-        foreach($activities as $act){
-            $requisition->activities()->attach(Activity::firstOrCreate(['description'=>$act]));
-        }
+            foreach($activities as $act){
+                $requisition->activities()->attach(Activity::firstOrCreate(['description'=>$act]));
+            }
 
-        foreach($recommendations as $recommendation){
-            Recommendation::create([
-                'student_id'=>Student::updateOrCreate(["codpes"=>$recommendation["codpes"]],Student::getFromReplicadoByCodpes($recommendation['codpes']))->id,
-                'requisition_id'=>$requisition->id
-            ]);
-        }
+            foreach($recommendations as $recommendation){
+                Recommendation::create([
+                    'student_id'=>Student::updateOrCreate(["codpes"=>$recommendation["codpes"]],Student::getFromReplicadoByCodpes($recommendation['codpes']))->id,
+                    'requisition_id'=>$requisition->id
+                ]);
+            }
 
-        foreach($scholarships as $scholarship_id){
-            $requisition->others_scholarships()->attach(Scholarship::find($scholarship_id));
-        }
+            foreach($scholarships as $scholarship_id){
+                $requisition->others_scholarships()->attach(Scholarship::find($scholarship_id));
+            }
+        });
 
         return redirect('/requisitions');
     }
@@ -191,25 +206,27 @@ class RequisitionController extends Controller
         $scholarships = array_key_exists('scholarships', $validated) ? $validated['scholarships'] : [];
         unset($validated['scholarships']);
 
-        $requisition->activities()->detach();
-        foreach($activities as $act){
-            $requisition->activities()->attach(Activity::firstOrCreate(['description'=>$act]));
-        }
+        DB::transaction(function () use ($requisition, $validated, $activities, $recommendations, $scholarships) {
+            $requisition->activities()->detach();
+            foreach($activities as $act){
+                $requisition->activities()->attach(Activity::firstOrCreate(['description'=>$act]));
+            }
 
-        $requisition->recommendations()->delete();
-        foreach($recommendations as $recommendation){
-            Recommendation::create([
-                'student_id'=>Student::updateOrCreate(["codpes"=>$recommendation["codpes"]],Student::getFromReplicadoByCodpes($recommendation['codpes']))->id,
-                'requisition_id'=>$requisition->id
-            ]);
-        }
+            $requisition->recommendations()->delete();
+            foreach($recommendations as $recommendation){
+                Recommendation::create([
+                    'student_id'=>Student::updateOrCreate(["codpes"=>$recommendation["codpes"]],Student::getFromReplicadoByCodpes($recommendation['codpes']))->id,
+                    'requisition_id'=>$requisition->id
+                ]);
+            }
 
-        $requisition->others_scholarships()->detach();
-        foreach($scholarships as $scholarship_id){
-            $requisition->others_scholarships()->attach(Scholarship::find($scholarship_id));
-        }
-        
-        $requisition->update($validated);
+            $requisition->others_scholarships()->detach();
+            foreach($scholarships as $scholarship_id){
+                $requisition->others_scholarships()->attach(Scholarship::find($scholarship_id));
+            }
+
+            $requisition->update($validated);
+        });
 
         return redirect('/requisitions');
     }

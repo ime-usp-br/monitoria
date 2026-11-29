@@ -18,6 +18,7 @@ use App\Models\Student;
 use App\Models\Frequency;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
+use App\Services\DepartmentScope;
 use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
@@ -108,44 +109,55 @@ class SchoolClassController extends Controller
 
         $validated = $request->validated();
         $schoolTerm = SchoolTerm::find($validated["periodoId"]);
-        $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
-            ->where(array_intersect_key($validated, array_flip(array('codtur', 'coddis'))))->first();
 
-        if(!$schoolclass){
-            $schoolclass = new SchoolClass;
+        // Docente só cria turma no próprio departamento (Secretaria/Admin, qualquer um).
+        if(!Auth::user()->hasRole(['Secretaria', 'Administrador'])){
+            $instructor = Instructor::where('codpes', Auth::user()->codpes)->first();
 
-            $schoolclass->fill($validated);
-
-            $schoolclass->schoolterm()->associate($schoolTerm);
-            $schoolclass->save();
-
-            foreach($validated['instrutores'] as $instructor){
-                $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor['codpes'])));
+            if(!$instructor || !DepartmentScope::sameDepartmentId($instructor->department_id, $validated['department_id'])){
+                abort(403);
             }
-
-            if(array_key_exists('horarios', $validated)){
-                foreach($validated['horarios'] as $classSchedule){
-                    $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
-                }
-            }
-            $schoolclass->save();
-        }elseif(!$schoolclass->instructors()->exists()){
-            foreach($validated['instrutores'] as $instructor){
-                $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor['codpes'])));
-            }
-    
-            $schoolclass->classschedules()->detach();
-            if(array_key_exists('horarios', $validated)){
-                foreach($validated['horarios'] as $classSchedule){
-                    $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
-                }
-            }
-    
-            $schoolclass->update($validated);            
-        }else{
-            Session::flash("alert-warning", "Já existe uma turma cadastrada com esse código de turma e código de disciplina");
-            return back();
         }
+
+        DB::transaction(function () use ($validated, $schoolTerm) {
+            $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
+                ->where(array_intersect_key($validated, array_flip(array('codtur', 'coddis'))))->first();
+
+            if(!$schoolclass){
+                $schoolclass = new SchoolClass;
+
+                $schoolclass->fill($validated);
+
+                $schoolclass->schoolterm()->associate($schoolTerm);
+                $schoolclass->save();
+
+                foreach($validated['instrutores'] as $instructor){
+                    $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor['codpes'])));
+                }
+
+                if(array_key_exists('horarios', $validated)){
+                    foreach($validated['horarios'] as $classSchedule){
+                        $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
+                    }
+                }
+                $schoolclass->save();
+            }elseif(!$schoolclass->instructors()->exists()){
+                foreach($validated['instrutores'] as $instructor){
+                    $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor['codpes'])));
+                }
+
+                $schoolclass->classschedules()->detach();
+                if(array_key_exists('horarios', $validated)){
+                    foreach($validated['horarios'] as $classSchedule){
+                        $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
+                    }
+                }
+
+                $schoolclass->update($validated);
+            }else{
+                Session::flash("alert-warning", "Já existe uma turma cadastrada com esse código de turma e código de disciplina");
+            }
+        });
 
         return redirect('/schoolclasses');
     }
@@ -197,21 +209,27 @@ class SchoolClassController extends Controller
 
         $validated = $request->validated();
 
-        $schoolclass->instructors()->detach();
-        foreach($validated['instrutores'] as $instructor){
-            $nompes = Pessoa::obterNome($instructor['codpes']);
-            $instructor['nompes'] = $nompes;
-            $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
-        }
+        $canManageInstructors = Auth::user()->hasRole(['Secretaria', 'Administrador']);
 
-        $schoolclass->classschedules()->detach();
-        if(array_key_exists('horarios', $validated)){
-            foreach($validated['horarios'] as $classSchedule){
-                $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
+        DB::transaction(function () use ($schoolclass, $validated, $canManageInstructors) {
+            if($canManageInstructors){
+                $schoolclass->instructors()->detach();
+                foreach($validated['instrutores'] as $instructor){
+                    $nompes = Pessoa::obterNome($instructor['codpes']);
+                    $instructor['nompes'] = $nompes;
+                    $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
+                }
             }
-        }
 
-        $schoolclass->update($validated);
+            $schoolclass->classschedules()->detach();
+            if(array_key_exists('horarios', $validated)){
+                foreach($validated['horarios'] as $classSchedule){
+                    $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
+                }
+            }
+
+            $schoolclass->update($validated);
+        });
 
         return redirect('/schoolclasses');
     }
@@ -260,25 +278,27 @@ class SchoolClassController extends Controller
         }else{
             $turmas = SchoolClass::getFromReplicadoBySchoolTerm($schoolTerm);
 
-            foreach($turmas as $turma){
-                $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
-                    ->where(array_intersect_key($turma, array_flip(array('codtur', 'coddis'))))->first();
-    
-                if(!$schoolclass){
-                    $schoolclass = new SchoolClass;
-                    $schoolclass->fill($turma);
-                    $schoolclass->save();
-            
-                    foreach($turma['instructors'] as $instructor){
-                        $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor["codpes"])));
+            DB::transaction(function () use ($turmas, $schoolTerm) {
+                foreach($turmas as $turma){
+                    $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
+                        ->where(array_intersect_key($turma, array_flip(array('codtur', 'coddis'))))->first();
+
+                    if(!$schoolclass){
+                        $schoolclass = new SchoolClass;
+                        $schoolclass->fill($turma);
+                        $schoolclass->save();
+
+                        foreach($turma['instructors'] as $instructor){
+                            $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor["codpes"])));
+                        }
+
+                        foreach($turma['class_schedules'] as $classSchedule){
+                            $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
+                        }
+                        $schoolclass->save();
                     }
-        
-                    foreach($turma['class_schedules'] as $classSchedule){
-                        $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
-                    }
-                    $schoolclass->save();
                 }
-            }
+            });
         }
 
         return redirect("/schoolclasses");

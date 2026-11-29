@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateSchoolRecordRequest;
 use App\Http\Requests\DownloadSchoolRecordRequest;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 use App\Models\SchoolRecord;
 use App\Models\SchoolTerm;
 use App\Models\Student;
@@ -61,16 +62,18 @@ class SchoolRecordController extends Controller
 
         $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
 
-        $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
+        DB::transaction(function () use ($validated, $schoolterm) {
+            $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
 
-        $historico = new SchoolRecord;
+            $historico = new SchoolRecord;
 
-        $historico->file_path = $path;
+            $historico->file_path = $path;
 
-        $historico->schoolterm()->associate($schoolterm);
-        $historico->student()->associate(Student::where(['codpes'=>Auth::user()->codpes])->first());
+            $historico->schoolterm()->associate($schoolterm);
+            $historico->student()->associate(Student::where(['codpes'=>Auth::user()->codpes])->first());
 
-        $historico->save();
+            $historico->save();
+        });
         
         return redirect(route('enrollments.index'));
     }
@@ -119,11 +122,13 @@ class SchoolRecordController extends Controller
 
         $schoolterm = SchoolTerm::getSchoolTermInEnrollmentPeriod();
 
-        $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
+        DB::transaction(function () use ($validated, $schoolterm, $schoolRecord) {
+            $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
 
-        $schoolRecord->file_path = $path;
+            $schoolRecord->file_path = $path;
 
-        $schoolRecord->save();
+            $schoolRecord->save();
+        });
 
         Session::flash('alert-success', 'Histórico atualizado com sucesso');
         
