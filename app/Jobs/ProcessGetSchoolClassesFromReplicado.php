@@ -13,75 +13,100 @@ use App\Models\SchoolTerm;
 use App\Models\SchoolClass;
 use App\Models\ClassSchedule;
 use App\Models\Instructor;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
-class ProcessGetSchoolClassesFromReplicado implements ShouldQueue
+class ProcessGetSchoolClassesFromReplicado implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, IsMonitored;
 
     private $schoolterm;
-    /**
-     * Create a new job instance.
-     *
-     * @return void
-     */
+
+    public $timeout = 3600;
+
+    public $tries = 1;
+
+    public $uniqueFor = 3600;
+
     public function __construct(SchoolTerm $schoolterm)
     {
         $this->schoolterm = $schoolterm;
     }
 
-    public $timeout = 3600;
+    public function uniqueId(): string
+    {
+        return 'schoolclasses:'.$this->schoolterm->getKey();
+    }
 
     public function progressCooldown(): int
     {
-        return 1; 
+        return 1;
     }
 
     /**
-     * Execute the job.
-     *
-     * @return void
+     * Importa/atualiza turmas de forma aditiva: nunca remove turmas,
+     * inscrições ou seleções existentes.
      */
-    public function handle()
+    public function handle(): void
     {
         $this->queueProgress(0);
 
         $turmas = SchoolClass::getFromReplicadoBySchoolTerm($this->schoolterm);
 
+        if ($turmas === []) {
+            $this->queueProgress(100);
+
+            return;
+        }
+
         $this->queueProgress(20);
-        $t = count($turmas);
-        $n = 0;
+        $total = count($turmas);
+        $processed = 0;
 
-        foreach($turmas as $turma){
+        foreach ($turmas as $turma) {
             $schoolclass = SchoolClass::whereBelongsTo($this->schoolterm)
-                ->where(array_intersect_key($turma, array_flip(array('codtur', 'coddis'))))->first();
+                ->where(array_intersect_key($turma, array_flip(['codtur', 'coddis'])))
+                ->first();
 
-            if(!$schoolclass){
-                $schoolclass = new SchoolClass;
+            if (! $schoolclass) {
+                $schoolclass = new SchoolClass();
                 $schoolclass->fill($turma);
                 $schoolclass->save();
             }
 
-            $schoolclass->instructors()->detach();
-            foreach($turma['instructors'] as $instructor){
-                $schoolclass->instructors()->attach(Instructor::updateOrCreate(
-                    ['codpes' => $instructor['codpes']],
-                    [
-                        'nompes' => $instructor['nompes'],
-                        'nome_social' => $instructor['nome_social'] ?? null,
-                        'codema' => $instructor['codema'],
-                        'department_id' => $instructor['department_id'],
-                    ]
-                ));
+            foreach ($turma['instructors'] as $instructor) {
+                $schoolclass->instructors()->syncWithoutDetaching([
+                    Instructor::updateOrCreate(
+                        ['codpes' => $instructor['codpes']],
+                        [
+                            'nompes' => $instructor['nompes'],
+                            'nome_social' => $instructor['nome_social'] ?? null,
+                            'codema' => $instructor['codema'],
+                            'department_id' => $instructor['department_id'],
+                        ]
+                    )->getKey(),
+                ]);
             }
-    
-            $schoolclass->classschedules()->detach();
-            foreach($turma['class_schedules'] as $classSchedule){
-                $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
+
+            foreach ($turma['class_schedules'] as $classSchedule) {
+                $schoolclass->classschedules()->syncWithoutDetaching([
+                    ClassSchedule::firstOrCreate($classSchedule)->getKey(),
+                ]);
             }
             $schoolclass->save();
 
-            $n += 1;
-            $this->queueProgress(20 + floor($n*80/$t));
+            $processed++;
+            $this->queueProgress(20 + (int) floor($processed * 80 / $total));
         }
+    }
+
+    public function failed(Throwable $exception): void
+    {
+        Log::error('Falha na importação de turmas do Replicado.', [
+            'school_term_id' => $this->schoolterm->getKey(),
+            'year' => $this->schoolterm->year,
+            'period' => $this->schoolterm->period,
+            'exception' => $exception->getMessage(),
+        ]);
     }
 }

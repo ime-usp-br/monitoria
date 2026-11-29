@@ -58,18 +58,44 @@ class SchoolClassController extends Controller
             return back();
         }
         
-        if(Auth::user()->hasRole('Docente') && !Auth::user()->hasRole("Membro Comissão")){
-            $turmas = $schoolterm ? SchoolClass::whereHas('instructors', function($query) { 
-                return $query->where('instructors.codpes', Auth::user()->codpes); 
-            })->whereBelongsTo($schoolterm)->get() : [];
-        }elseif(Auth::user()->hasRole("Membro Comissão") && !Auth::user()->hasRole("Secretaria")){
-            $turmas = $schoolterm ? SchoolClass::whereBelongsTo($schoolterm)
-                ->whereBelongsTo(Instructor::where(['codpes'=>Auth::user()->codpes])->first()->department)->get() : [];
-        }else{
-            $turmas = $schoolterm ? SchoolClass::whereBelongsTo($schoolterm)->get() : [];
+        $turmas = $this->filteredSchoolClasses($schoolterm, $validated['search'] ?? null)->paginate(20)->withQueryString();
+
+        $deleteDecisions = [];
+        if(Auth::user()->hasAnyPermission(['editar turma', 'deletar turma'])){
+            $deleteDecisions = app(DeletionGuard::class)->schoolClassDecisions($turmas->getCollection());
         }
 
-        return view('schoolclasses.index', compact(['turmas', 'schoolterm']));
+        return view('schoolclasses.index', compact(['turmas', 'schoolterm', 'deleteDecisions']));
+    }
+
+    private function filteredSchoolClasses(SchoolTerm $schoolterm, ?string $search)
+    {
+        $query = SchoolClass::query()
+            ->whereBelongsTo($schoolterm)
+            ->with(['department', 'classschedules', 'instructors'])
+            ->withCount(['selections', 'enrollments']);
+
+        if(Auth::user()->hasRole('Docente') && !Auth::user()->hasRole("Membro Comissão")){
+            $query->whereHas('instructors', fn ($query) => $query->where('instructors.codpes', Auth::user()->codpes));
+        }elseif(Auth::user()->hasRole("Membro Comissão") && !Auth::user()->hasRole("Secretaria")){
+            $department = DepartmentScope::instructorDepartment(Auth::user());
+
+            if ($department === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('department_id', $department->getKey());
+            }
+        }
+
+        if ($search) {
+            $query->where(function ($query) use ($search) {
+                $query->where('coddis', 'like', '%'.$search.'%')
+                    ->orWhere('codtur', 'like', '%'.$search.'%')
+                    ->orWhere('nomdis', 'like', '%'.$search.'%');
+            });
+        }
+
+        return $query->orderBy('coddis')->orderBy('codtur');
     }
 
     /**
@@ -282,33 +308,16 @@ class SchoolClassController extends Controller
         $validated = $request->validated();
         $schoolTerm = SchoolTerm::find($validated["periodoId"]);
         
-        if (config('monitoria.is_supervisor')) {
+        try {
             ProcessGetSchoolClassesFromReplicado::dispatch($schoolTerm);
-        }else{
-            $turmas = SchoolClass::getFromReplicadoBySchoolTerm($schoolTerm);
+        } catch (\Throwable $exception) {
+            report($exception);
+            Session::flash('alert-danger', 'Não foi possível enfileirar a importação de turmas: '.$exception->getMessage());
 
-            DB::transaction(function () use ($turmas, $schoolTerm) {
-                foreach($turmas as $turma){
-                    $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
-                        ->where(array_intersect_key($turma, array_flip(array('codtur', 'coddis'))))->first();
-
-                    if(!$schoolclass){
-                        $schoolclass = new SchoolClass;
-                        $schoolclass->fill($turma);
-                        $schoolclass->save();
-
-                        foreach($turma['instructors'] as $instructor){
-                            $schoolclass->instructors()->attach(Instructor::firstOrCreate(Instructor::getFromReplicadoByCodpes($instructor["codpes"])));
-                        }
-
-                        foreach($turma['class_schedules'] as $classSchedule){
-                            $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
-                        }
-                        $schoolclass->save();
-                    }
-                }
-            });
+            return redirect("/schoolclasses");
         }
+
+        Session::flash('alert-info', 'Importação de turmas enfileirada. Acompanhe o progresso em Monitor de Filas.');
 
         return redirect("/schoolclasses");
     }
@@ -321,12 +330,23 @@ class SchoolClassController extends Controller
 
         $validated = $request->validated();
 
-        $schoolterm = array_key_exists('periodoId', $validated) ? SchoolTerm::find($validated['periodoId']) : [];
+        $schoolterm = array_key_exists('periodoId', $validated) ? SchoolTerm::find($validated['periodoId']) : null;
 
-        $turmas = $schoolterm ? SchoolClass::whereBelongsTo($schoolterm)
-                         ->where('coddis', $validated['coddis'])->get() : [];
+        if (! $schoolterm) {
+            $turmas = SchoolClass::whereRaw('1 = 0')->paginate(20);
 
-        return view('schoolclasses.index', compact(['turmas', 'schoolterm']));
+            return view('schoolclasses.index', ['turmas' => $turmas, 'schoolterm' => null, 'deleteDecisions' => []]);
+        }
+
+        $search = $validated['search'] ?? $validated['coddis'] ?? null;
+        $turmas = $this->filteredSchoolClasses($schoolterm, $search)->paginate(20)->withQueryString();
+
+        $deleteDecisions = [];
+        if(Auth::user()->hasAnyPermission(['editar turma', 'deletar turma'])){
+            $deleteDecisions = app(DeletionGuard::class)->schoolClassDecisions($turmas->getCollection());
+        }
+
+        return view('schoolclasses.index', compact(['turmas', 'schoolterm', 'deleteDecisions']));
     }
 
     public function enrollments(SchoolClass $schoolclass)

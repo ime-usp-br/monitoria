@@ -35,6 +35,8 @@ class CertificateController extends Controller
         }
 
         $validated = $request->validated();
+        $isManager = Auth::user()->hasRole(["Secretaria", "Administrador"]);
+        $studentId = Student::where("codpes", Auth::user()->codpes)->value("id");
 
         if(isset($validated['periodoId'])){
             $schoolterm = SchoolTerm::find($validated['periodoId']);
@@ -50,15 +52,45 @@ class CertificateController extends Controller
             return back();
         }
 
-        if(Auth::user()->hasRole(["Secretaria", "Administrador"])){
-            $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
-                $query->whereBelongsTo($schoolterm);
-            })->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->get()->sortBy("student.nompes");
-        }elseif(Auth::user()->hasRole("Aluno") or $hasSelection){
-            $selections = Selection::whereBelongsTo(Student::where("codpes", Auth::user()->codpes)->first())
-                ->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])
-                ->get()->sortBy(["schoolclass.schoolterm.year", "schoolclass.schoolterm.period"])->reverse();
+        $query = Selection::query()
+            ->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])
+            ->with([
+                'student',
+                'schoolclass.schoolterm',
+                'requisition.instructor',
+                'certificateRequests',
+            ])
+            ->join('school_classes', 'school_classes.id', '=', 'selections.school_class_id')
+            ->join('school_terms', 'school_terms.id', '=', 'school_classes.school_term_id')
+            ->select('selections.*');
+
+        if ($isManager) {
+            $query->where('school_classes.school_term_id', $schoolterm->id)
+                ->join('students', 'students.id', '=', 'selections.student_id')
+                ->addSelect('students.nompes as student_name')
+                ->orderBy('students.nompes');
+        } else {
+            $query->where('selections.student_id', $studentId)
+                ->orderByDesc('school_terms.year')
+                ->orderByDesc('school_terms.period');
         }
+
+        if (! empty($validated['search'])) {
+            $search = $validated['search'];
+            $query->where(function ($query) use ($search) {
+                $query->whereHas('student', function ($query) use ($search) {
+                    $query->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('nome_social', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%');
+                })->orWhereHas('schoolclass', function ($query) use ($search) {
+                    $query->where('coddis', 'like', '%'.$search.'%')
+                        ->orWhere('codtur', 'like', '%'.$search.'%')
+                        ->orWhere('nomdis', 'like', '%'.$search.'%');
+                });
+            });
+        }
+
+        $selections = $query->paginate(20)->withQueryString();
 
         if($selections->isEmpty()){
             Session::flash("alert-warning", "Você não realizou nenhuma monitoria.");

@@ -18,6 +18,12 @@
 
             @include('users.modals.search')
 
+            <form method="GET" action="{{ route('users.index') }}" class="form-inline justify-content-center mb-3">
+                <input class="form-control mr-2" type="search" name="search"
+                    value="{{ request('search') }}" placeholder="Nome, e-mail ou N.º USP">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             @if (count($usuarios) > 0)
                 <table class="table table-bordered table-striped table-hover">
                     <tr>
@@ -46,6 +52,9 @@
                         </tr>
                     @endforeach
                 </table>
+                <div class="d-flex justify-content-center">
+                    {{ $usuarios->links() }}
+                </div>
             @else
                 <p class="text-center">Não há usuários cadastrados</p>
             @endif

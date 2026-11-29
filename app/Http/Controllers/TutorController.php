@@ -38,30 +38,69 @@ class TutorController extends Controller
             return back();
         }
 
-        if(Auth::check()){
-            if(Auth::user()->hasRole(["Administrador", "Secretaria", "Presidente de Comissão"])){
-                $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
-                    $query->whereBelongsTo($schoolterm);
-                })->get()->sortBy("student.nompes");
-            }elseif(Auth::user()->hasRole("Membro Comissão")){
-                $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
-                    $query->whereBelongsTo(Instructor::where("codpes",Auth::user()->codpes)->first()->department)
-                        ->whereBelongsTo($schoolterm);
-                    })->get()->sortBy("student.nompes");
-            }elseif(Auth::user()->hasRole("Docente")){
-                $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
-                    $query->whereBelongsTo($schoolterm);
-                })->whereHas("requisition", function($query){
-                    $query->whereBelongsTo(Instructor::where("codpes", Auth::user()->codpes)->first());
-                })->get()->sortBy("student.nompes");
-            }else{
-                abort(403);
-            }
-        }else{
+        if(!Auth::check()){
             abort(403);
         }
 
-        return view('tutors.index', compact(['selections', 'schoolterm']));
+        $user = Auth::user();
+        $search = $validated['search'] ?? null;
+
+        if(!$user->hasAnyRole(['Administrador', 'Secretaria', 'Presidente de Comissão', 'Vice Presidente de Comissão', 'Membro Comissão', 'Docente'])){
+            abort(403);
+        }
+
+        $query = Selection::query()
+            ->whereHas('schoolclass', fn ($query) => $query->whereBelongsTo($schoolterm))
+            ->with([
+                'student.courses',
+                'student.frequencies',
+                'schoolclass',
+                'enrollment',
+                'selfevaluation',
+            ]);
+
+        if ($user->hasRole('Membro Comissão') && ! $user->hasAnyRole(['Administrador', 'Secretaria', 'Presidente de Comissão', 'Vice Presidente de Comissão'])) {
+            $department = \App\Services\DepartmentScope::instructorDepartment($user);
+
+            if ($department === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereHas('schoolclass', fn ($query) => $query->where('department_id', $department->getKey()));
+            }
+        } elseif ($user->hasRole('Docente') && ! $user->hasAnyRole(['Administrador', 'Secretaria', 'Presidente de Comissão', 'Vice Presidente de Comissão'])) {
+            $instructorId = Instructor::where('codpes', $user->codpes)->value('id');
+            $query->whereHas('requisition', fn ($query) => $query->where('instructor_id', $instructorId));
+        }
+
+        if ($search) {
+            $query->where(function ($query) use ($search) {
+                $query->whereHas('student', function ($query) use ($search) {
+                    $query->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('nome_social', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%')
+                        ->orWhere('codema', 'like', '%'.$search.'%');
+                })->orWhereHas('schoolclass', function ($query) use ($search) {
+                    $query->where('coddis', 'like', '%'.$search.'%')
+                        ->orWhere('codtur', 'like', '%'.$search.'%')
+                        ->orWhere('nomdis', 'like', '%'.$search.'%');
+                });
+            });
+        }
+
+        $pendingQuery = (clone $query)->where('sitatl', SelectionStatus::AguardandoConfirmacao->value);
+        $pending = (clone $pendingQuery)->count();
+        $overdue = (clone $pendingQuery)->whereNotNull('confirm_sent_at')
+            ->where('confirm_sent_at', '<', now()->subDays(3))
+            ->count();
+
+        $selections = $query
+            ->join('students', 'students.id', '=', 'selections.student_id')
+            ->select('selections.*')
+            ->orderBy('students.nompes')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('tutors.index', compact(['selections', 'schoolterm', 'pending', 'overdue']));
     }
 
     public function revoke(RevokeTutoringRequest $request, Selection $selection)

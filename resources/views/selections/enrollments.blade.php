@@ -55,12 +55,9 @@
                 Alunos Inscritos
             </h4>
 
-            @php
-                $pendentes = $inscricoes->filter(fn ($inscricao) => $inscricao->selection && $inscricao->selection->sitatl === \App\Enums\SelectionStatus::AguardandoConfirmacao->value);
-            @endphp
-            @if($pendentes->isNotEmpty())
+            @if($pending > 0)
                 <div class="alert alert-info">
-                    {{ $pendentes->count() }} monitor(es) aguardam confirmação do aluno. Enquanto não confirmarem,
+                    {{ $pending }} monitor(es) aguardam confirmação do aluno. Enquanto não confirmarem,
                     não recebem frequência e não podem ser desligados — use <b>Preterir</b> para liberar a vaga.
                 </div>
             @endif
@@ -84,7 +81,13 @@
 
             @include('selections.modals.selectUnenrolledStudentModal')
 
-            @if (count($turma->enrollments) > 0)
+            <form method="GET" action="{{ route('selections.enrollments', $turma) }}" class="form-inline justify-content-center mb-3">
+                <input class="form-control mr-2" type="search" name="search"
+                    value="{{ request('search') }}" placeholder="Nome, N.º USP ou e-mail">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
+            @if ($inscricoes->total() > 0)
                 <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
                     <tr class="text-center">
                         <th>N.° USP</th>
@@ -102,20 +105,26 @@
                     </tr>
 
                     @foreach($inscricoes as $inscricao)
+                        @php
+                            $schoolrecord = $inscricao->student->schoolrecords->firstWhere('schoolterm_id', $schoolterm?->id);
+                            $otherSelection = $inscricao->student->selections->first(fn ($selection) => (int) $selection->school_class_id !== (int) $turma->id && (int) $selection->schoolclass?->school_term_id === (int) $schoolterm?->id);
+                        @endphp
                         <tr class="text-center">
                             <td >{{ $inscricao->student->codpes }}</td>
-                            <td class="text-left" style="{{ $inscricao->hasOtherSelectionInOpenSchoolTerm() ? 'text-decoration: Line-Through;white-space: nowrap;' : 'white-space: nowrap;'}}">{{ $inscricao->student->nome_exibicao }}</td>
+                            <td class="text-left" style="{{ $otherSelection ? 'text-decoration: Line-Through;white-space: nowrap;' : 'white-space: nowrap;'}}">{{ $inscricao->student->nome_exibicao }}</td>
                             <td>
-                                <form method="POST" action="{{ route('schoolrecords.download') }}" target="_blank">
-                                    @csrf
-                                    <input type='hidden' name='schoolrecord_id' value="{{ $inscricao->student->getSchoolRecordFromOpenSchoolTerm()->id }}">
-                                    <button class="btn btn-link"
-                                        data-toggle="tooltip" data-placement="top"
-                                        title="Baixar Histórico Escolar"
-                                    >
-                                        Download
-                                    </button>
-                                </form>                            
+                                @if($schoolrecord)
+                                    <form method="POST" action="{{ route('schoolrecords.download') }}" target="_blank">
+                                        @csrf
+                                        <input type='hidden' name='schoolrecord_id' value="{{ $schoolrecord->id }}">
+                                        <button class="btn btn-link"
+                                            data-toggle="tooltip" data-placement="top"
+                                            title="Baixar Histórico Escolar"
+                                        >
+                                            Download
+                                        </button>
+                                    </form>
+                                @endif
                             </td>
                             <td>{{ $inscricao->disponibilidade_diurno ? 'Sim' : 'Não'}}</td>
                             <td>{{ $inscricao->disponibilidade_noturno ? 'Sim' : 'Não'}}</td>
@@ -137,7 +146,7 @@
                             </td>
                             <td>
                                 @if($turma->requisition)
-                                    {{ $turma->requisition->isStudentRecommended($inscricao->student) ? 'Sim' : 'Não' }} <br/>
+                                    {{ $turma->requisition?->recommendations->contains('student_id', $inscricao->student_id) ? 'Sim' : 'Não' }} <br/>
                                 @endif
                             </td>
                             <td>
@@ -181,10 +190,10 @@
                                     @else
                                         <span class="text-muted">Monitoria encerrada</span>
                                     @endif
-                                @elseif($inscricao->hasOtherSelectionInOpenSchoolTerm())
+                                @elseif($otherSelection)
                                     Já foi eleito monitor da turma
-                                    {{ $inscricao->student->getSelectionFromOpenSchoolTerm()->schoolclass->codtur }} da disciplina
-                                    {{ $inscricao->student->getSelectionFromOpenSchoolTerm()->schoolclass->coddis }}
+                                    {{ $otherSelection->schoolclass->codtur }} da disciplina
+                                    {{ $otherSelection->schoolclass->coddis }}
                                 @else
                                     <form method="POST" action="{{ route('selections.store') }}">
                                         <input name="enrollment_id" value="{{$inscricao->id}}" type="hidden">
@@ -196,6 +205,9 @@
                         </tr>
                     @endforeach
                 </table>
+                <div class="d-flex justify-content-center">
+                    {{ $inscricoes->links() }}
+                </div>
             @else
                 <p class="text-center">Não há inscrições para monitoria nesta disciplina</p>
             @endif

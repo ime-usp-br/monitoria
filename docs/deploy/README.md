@@ -42,6 +42,12 @@ Princípios:
 - Dev, homologação e produção diferem apenas em valores de variáveis.
 - Nenhum segredo no repositório; nenhuma porta publicada pela aplicação.
 - Logs em stdout/stderr; healthcheck em `/up`; `restart: unless-stopped`.
+- Pool PHP-FPM versionado em `docker/php/www.conf` (copiado pelo `Dockerfile`):
+  `pm=dynamic`, `pm.max_children=20`, `pm.start_servers=4`,
+  `pm.min_spare_servers=2`, `pm.max_spare_servers=8`, `pm.max_requests=500`,
+  `request_terminate_timeout=60s` e `memory_limit=256M`. Dimensione
+  `pm.max_children` pela memória do host (cada child ~40–60 MB) e mantenha o
+  worker da fila com timeout compatível com importações/relatórios.
 
 ## 2. Ambientes
 
@@ -259,6 +265,11 @@ Migrations (`DEC-08`):
   estão aplicadas; testar as pendentes (incluindo a atualização da tabela
   `queue_monitor`) em homologação; aplicar em janela rápida combinada.
 - O worker e o `scheduler` nunca rodam migrations nem seeders.
+- **Índices (`P1-C08`, `DEC-18`):** a migration `add_performance_indexes` é
+  idempotente e aditiva; verifica `information_schema.statistics` e só cria o
+  que não existe, sem duplicar as uniques de `self_evaluations`,
+  `instructor_evaluations`, `courses` e `users.codpes`. Rode-a no mesmo rito de
+  3 passos e confira `EXPLAIN` das listagens paginadas em homologação.
 - O padrão do `.env.example` é `RUN_MIGRATIONS=false`. Em dev local, defina
   `RUN_MIGRATIONS=true` apenas no `.env` da máquina; nunca no Portainer de
   homologação/produção.

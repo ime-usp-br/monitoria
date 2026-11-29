@@ -18,22 +18,13 @@ class UserController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function index()
+    public function index(UserSearchRequest $request)
     {
         if(!Gate::allows('editar usuario')){
             abort(403);
         }
 
-        $perfisEspeciais = ['Administrador', 'Secretaria', 'Membro Comissão', 'Presidente de Comissão', 'Vice Presidente de Comissão'];
-        $usuarios = User::whereHas('roles', function($q) use ($perfisEspeciais){ 
-                        return $q->whereIn('name', $perfisEspeciais);})->orderBy('users.name')->get()
-                    ->merge(
-                    User::whereDoesntHave('roles', function($q) use ($perfisEspeciais){ 
-                        return $q->whereIn('name', $perfisEspeciais);})->orderBy('users.name')->get());
-
-        $roles = Role::all();
-
-        return view('users.index', compact('usuarios', 'roles'));
+        return $this->listUsers($request->validated());
     }
 
     /**
@@ -149,27 +140,37 @@ class UserController extends Controller
             abort(403);
         }
 
-        $validated = $request->validated();
+        return $this->listUsers($request->validated());
+    }
 
-        $nome = $validated["name"];
-        $perfis = $validated["roles"] ?? [];
-        $codpes = $validated["codpes"];
+    private function listUsers(array $validated)
+    {
+        $perfisEspeciais = ['Administrador', 'Secretaria', 'Membro Comissão', 'Presidente de Comissão', 'Vice Presidente de Comissão'];
+        $nome = $validated['name'] ?? null;
+        $codpes = $validated['codpes'] ?? null;
+        $perfis = $validated['roles'] ?? [];
+        $search = $validated['search'] ?? null;
 
-        $usuarios = new User;
+        $usuarios = User::query()
+            ->with('roles')
+            ->withCount(['roles as special_roles_count' => fn ($query) => $query->whereIn('name', $perfisEspeciais)])
+            ->when($nome, fn ($query) => $query->where('name', 'like', '%'.$nome.'%'))
+            ->when($codpes, fn ($query) => $query->where('codpes', 'like', $codpes.'%'))
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%');
+                });
+            })
+            ->when($perfis, fn ($query) => $query->role($perfis))
+            ->orderByDesc('special_roles_count')
+            ->orderBy('name')
+            ->paginate(20)
+            ->withQueryString();
+
         $roles = Role::all();
 
-        $usuarios = $usuarios->when($nome, function ($query) use ($nome) {
-            return $query->where("name", "like", "%".$nome."%");
-        })->when($codpes, function ($query) use ($codpes) {
-            return $query->where("codpes", "like", $codpes);
-        });
-
-        if($perfis){
-            $usuarios = $usuarios->role($perfis);
-        }
-
-        $usuarios = $usuarios->orderBy("name", "asc");
-        $usuarios = $usuarios->get();
         return view('users.index', compact('usuarios', 'roles'));
     }
 

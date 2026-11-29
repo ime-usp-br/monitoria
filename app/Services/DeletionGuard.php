@@ -18,6 +18,7 @@ use App\Models\SelfEvaluation;
 use App\Models\Student;
 use App\Support\SelectionStatusMachine;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class DeletionGuard
 {
@@ -81,6 +82,40 @@ class DeletionGuard
             'reason' => 'Entidade sem regra de exclusão definida.',
             'dependencies' => [],
         ];
+    }
+
+    /**
+     * Avalia várias turmas em lote, evitando N+1 nas listagens paginadas.
+     *
+     * @return array<int, array{allowed: bool, reason: string|null, dependencies: array<int, array{label: string, count: int}>}>
+     */
+    public function schoolClassDecisions(Collection $classes): array
+    {
+        $ids = $classes->pluck('id')->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $counts = [
+            'inscrições' => Enrollment::whereIn('school_class_id', $ids)
+                ->selectRaw('school_class_id, count(*) as total')->groupBy('school_class_id')->pluck('total', 'school_class_id'),
+            'monitorias (seleções)' => Selection::whereIn('school_class_id', $ids)
+                ->selectRaw('school_class_id, count(*) as total')->groupBy('school_class_id')->pluck('total', 'school_class_id'),
+            'solicitações docentes' => Requisition::whereIn('school_class_id', $ids)
+                ->selectRaw('school_class_id, count(*) as total')->groupBy('school_class_id')->pluck('total', 'school_class_id'),
+            'frequências' => Frequency::whereIn('school_class_id', $ids)
+                ->selectRaw('school_class_id, count(*) as total')->groupBy('school_class_id')->pluck('total', 'school_class_id'),
+        ];
+
+        return $classes->mapWithKeys(function (SchoolClass $class) use ($counts) {
+            return [$class->id => $this->evaluate([
+                'inscrições' => (int) ($counts['inscrições'][$class->id] ?? 0),
+                'monitorias (seleções)' => (int) ($counts['monitorias (seleções)'][$class->id] ?? 0),
+                'solicitações docentes' => (int) ($counts['solicitações docentes'][$class->id] ?? 0),
+                'frequências' => (int) ($counts['frequências'][$class->id] ?? 0),
+            ])];
+        })->all();
     }
 
     /**

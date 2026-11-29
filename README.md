@@ -307,27 +307,21 @@ php artisan sync:class-instructors --class=123
 
 ### Importação de turmas pela tela
 
-O comportamento **atual** da tela de importação depende da flag
-`IS_SUPERVISOR_CONFIG`:
+A tela de importação (**Turmas → Importar do Jupiter**) **sempre enfileira** o
+job `ProcessGetSchoolClassesFromReplicado`:
 
-- `IS_SUPERVISOR_CONFIG=true`: o controller `SchoolClassController@import`
-  despacha o job `ProcessGetSchoolClassesFromReplicado` (fila) e o progresso é
+- o controller `SchoolClassController@import` despacha o job e o progresso é
   consultado pelo monitor de filas;
-- `IS_SUPERVISOR_CONFIG=false`: a importação roda de forma **síncrona** no
-  próprio request, via `SchoolClass::getFromReplicadoBySchoolTerm`.
+- o job é `ShouldBeUnique` por período letivo (`$tries=1`, `timeout=3600`),
+  evitando importações concorrentes;
+- a importação é **aditiva**: turmas existentes são atualizadas, mas nunca
+  apagadas; docentes e horários são anexados com `syncWithoutDetaching`,
+  preservando vínculos manuais feitos pela Secretaria;
+- falhas são registradas de forma explícita no monitor de filas/`failed()`.
 
-Essa flag é lida por `config('monitoria.is_supervisor')` (definida em
-`config/monitoria.php`). Nenhum código de runtime chama `env()` diretamente, de
-modo que `config:cache` reflete o valor do Portainer. O padrão aprovado é que
-essa decisão continue vindo de `config/*.php`, nunca de `env()` em runtime.
-
-> **[Alvo Fase 2 — DEC-18]:** a importação de turmas passará a rodar
-> **sempre em segundo plano (fila)**, com timeout compatível e **exibição
-> explícita do erro na tela** quando falhar (fim do travamento silencioso em
-> 0%). A política para docentes passa a ser **aditiva**: o Replicado adiciona
-> docentes sem apagar os que a Secretaria tenha vinculado manualmente à turma.
-> O job atual ainda desanexa e reanexa instrutores, podendo remover vínculos
-> manuais; isso será corrigido na Fase 2.
+`IS_SUPERVISOR_CONFIG` permanece apenas como telemetria/configuração histórica
+e **não** alterna mais entre execução síncrona e fila. Nenhum código de runtime
+chama `env()` diretamente; o valor vem de `config/monitoria.php`.
 
 ### Importação do banco antigo (CSV)
 

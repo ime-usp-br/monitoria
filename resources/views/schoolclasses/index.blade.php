@@ -68,6 +68,15 @@
             </p>
             @include('schoolclasses.modals.search')
 
+            <form method="GET" action="{{ route('schoolclasses.index') }}" class="form-inline justify-content-center mb-3">
+                @if($schoolterm)
+                    <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
+                @endif
+                <input class="form-control mr-2" type="search" name="search"
+                    value="{{ request('search') }}" placeholder="Código ou nome da disciplina/turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             @if (count($turmas) > 0)
                 <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
                     <tr>
@@ -100,7 +109,7 @@
                                 @endforeach
                             </td>
                             <td class="text-center">
-                                @if($turma->selections()->exists())
+                                @if($turma->selections_count > 0)
                                     <a href="/schoolclasses/{{$turma->id}}/electedTutors" class="btn btn-outline-dark btn-sm">Monitores</a>
                                 @else
                                     Nenhum Monitor
@@ -118,7 +127,7 @@
                                     </a>
                                 @endif
                                 @if(Auth::user()->hasPermissionTo('deletar turma'))
-                                    @php $decision = app(\App\Services\DeletionGuard::class)->canDelete($turma); @endphp
+                                    @php $decision = $deleteDecisions[$turma->id] ?? ['allowed' => false, 'reason' => 'Sem permissão para excluir.', 'dependencies' => []]; @endphp
                                     @if($decision['allowed'])
                                         <a class="text-danger text-decoration-none"
                                             data-toggle="modal"
@@ -145,6 +154,9 @@
                         </tr>
                     @endforeach
                 </table>
+                <div class="d-flex justify-content-center">
+                    {{ $turmas->links() }}
+                </div>
             @else
                 <p class="text-center">Não há turmas cadastradas</p>
             @endif

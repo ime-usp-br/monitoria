@@ -366,6 +366,13 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 ### 5.2 Decisões transversais de desempenho, privacidade, idioma e limpeza
 
 - **Paginação (`DEC-18`):** listagens grandes (inscritos, monitores, turmas, frequências, atestados, usuários e docentes) usam **paginação no servidor obrigatoriamente combinada com busca/filtros no servidor**, para localizar qualquer aluno, número USP, disciplina ou docente em todas as páginas. O pool PHP-FPM é versionado e dimensionado para picos semestrais.
+
+> **Implementado (`P1-C08`, `DEC-18`/`TEC-10`/`TEC-12`):** paginação + busca no
+> servidor em inscritos, monitores, turmas, atestados, usuários e inscrições por
+> turma; índices aditivos/idempotentes; N+1 removido com `with`/`withCount`/
+> ordenação SQL (sem `sort()` em PHP) e importação de turmas sempre em fila
+> (`ShouldBeUnique`), aditiva e com falha explícita; pool `docker/php/www.conf`
+> versionado.
 - **Privacidade (`DEC-16`, `DEC-17`):** minimização de dados; remoção de telefone pessoal das listagens e da consulta de sexo; aviso preventivo nos campos livres (*"Evite inserir dados médicos ou informações pessoais sensíveis"*); no relatório interno em PDF mantêm-se nomes e cursos, **removendo a exposição de e-mails na listagem impressa**; **Aviso de Privacidade** curto no rodapé e na inscrição, informando finalidade, quem acessa, cookies essenciais e retenção, e esclarecendo que dados cadastrais oficiais vêm do Júpiter/Replicado e devem ser retificados junto à Secretaria de Graduação. Atendimento a titulares pelo canal `monitoria@ime.usp.br`; dados e arquivos restritos à infraestrutura institucional USP, **sem armazenamento externo (ex.: Amazon S3)**; Sentry/GlitchTip com `send_default_pii = false` e sem valores de SQL.
 - **Idioma e acessibilidade (`DEC-22`, `TEC-11`):** sistema oficialmente **monolíngue em `pt-BR`**, sem infraestrutura de tradução; conformidade prática **WCAG 2.1/2.2 Nível AA** nos fluxos principais (teclado, rótulos, contraste e zoom), mantendo o tema institucional USP/Bootstrap. Inclui `<html lang="pt-BR">`, `locale = 'pt_BR'` e traduções do Laravel em português, IDs únicos, `<label for>` associados, `<main>`/`<nav>`/`<thead scope>`, `role="dialog"`, `role="alert"`/`aria-live`, nomes acessíveis em botões de ícone, trava contra duplo clique e páginas 403/404/500 em português. Limites de formulário visíveis, feedback de sucesso/erro por campo e alerta ao sair de formulário longo sem salvar.
 - **Correções técnicas pontuais (`TEC-10`):** classe de e-mail correta no teste de avaliação do docente; leitura apenas de atributos existentes em `MailTemplateContext`; `periodoId` incluído no modal de busca de turmas; falha explícita no atestado sem `CERTIFICATE_SECRETARIA_EMAIL`; nomes de gráficos sem colisão e `create_graphs.py` robusto a `courses` vazio; `ShouldBeUnique` real e proteção contra divisão por zero em jobs; `CspReportController` sem `user:pass@`; `school_term_id` obrigatório nas buscas de turma em `store`/importação.
@@ -377,10 +384,9 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 - **Tema visual (`DEC-24`):** o `laravel-usp-theme` adaptado deve ser espelhado na organização institucional `ime-usp-br`, com commit/tag travados no `composer.json`.
 - **Banco (`DEC-18`):** MariaDB 10.5 mantido até o DevOps disponibilizar novo servidor; nomes de colunas/rotas legados não são renomeados (`DEC-25`).
 
-> **[Alvo Fase 2 — DEC-16 / DEC-17 / DEC-22 / DEC-23 / DEC-24 / DEC-25]:**
-> implementar paginação com busca no servidor, Aviso de Privacidade, revisão de
-> acessibilidade/idioma, limpeza dos stubs e isolamento dos arquivos de
-> simulação E2E do runtime de produção.
+> **[Alvo Fase 2 — DEC-22 / DEC-23 / DEC-24 / DEC-25]:**
+> revisão de acessibilidade/idioma, limpeza dos stubs e isolamento dos arquivos
+> de simulação E2E do runtime de produção.
 
 ---
 
@@ -414,19 +420,17 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 | `edit` | `editar turma` | Formulário de edição. |
 | `update` | `editar turma` | Desanexa e reanexa instrutores (usando `Pessoa::obterNome`) e horários; atualiza a turma. |
 | `destroy` | `deletar turma` | `DeletionGuard` bloqueia se houver inscrições, solicitações, seleções ou frequências. Turma vazia: desanexa instrutores/horários, audita e exclui em transação (`DEC-05`, sem cascata destrutiva). |
-| `import` | `importar turmas do replicado` | Se `IS_SUPERVISOR_CONFIG=true`, despacha o job `ProcessGetSchoolClassesFromReplicado`; senão, importa de forma síncrona via `SchoolClass::getFromReplicadoBySchoolTerm`. Em ambos os caminhos, a busca por `(codtur, coddis)` usa `whereBelongsTo($schoolTerm)`. |
+| `import` | `importar turmas do replicado` | **Sempre** despacha o job `ProcessGetSchoolClassesFromReplicado` (fila, `ShouldBeUnique` por período); a busca por `(codtur, coddis)` usa `whereBelongsTo($schoolTerm)`. Erros de enfileiramento/processamento são exibidos e registrados no monitor de filas. |
 | `search` | `visualizar turma` | Filtra turmas de um período por `coddis`. |
 | `enrollments` | `visualizar inscrição` | Renderiza a view de inscrições da turma. |
 | `electedTutors` | `registrar frequencia` | Renderiza a view de monitores eleitos de uma turma. |
 
-**Configuração da flag (`TEC-09` / `DIV-CTR-007`):** `IS_SUPERVISOR_CONFIG` é lida por `config('monitoria.is_supervisor')`, definida em `config/monitoria.php`. Com `config:cache`, o valor refletido é o do Portainer no momento do cache; não há `env()` no controller.
+**Configuração da flag (`TEC-09` / `DIV-CTR-007`):** `IS_SUPERVISOR_CONFIG` permanece apenas como telemetria/configuração histórica; não decide mais síncrono vs. fila. A importação é **sempre** enfileirada (`DEC-18`).
 
-> **[Alvo Fase 2 — DEC-18]:** a importação de turmas passa a rodar
-> **sempre em fila**, com timeout compatível e **erro explícito na tela** em
-> caso de falha. A política de docentes passa a ser **aditiva**: o Replicado
-> adiciona professores sem apagar os vínculos manuais feitos pela Secretaria. O
-> perfil **Docente** não altera a lista de professores da turma; essa alteração
-> é exclusiva da Secretaria/Admin ou da sincronização do Replicado (`DEC-11`).
+> **Implementado (`P1-C08`, `DEC-18`/`TEC-10`/`TEC-12`):** importação de turmas
+> sempre em fila (`ShouldBeUnique` por período, `$tries=1`, `$timeout=3600`),
+> aditiva (docentes manuais preservados com `syncWithoutDetaching`), sem
+> divisão por zero com lista vazia e falhas registradas em `failed()`.
 
 ### 6.3 Docentes — `InstructorController`
 
@@ -701,7 +705,7 @@ Esses controllers de recurso existem, mas **todos os métodos são stubs vazios*
 
 ### 7.1 Ciclo anual de monitoria (ponta a ponta)
 1. **Admin/Secretaria cria um Período Letivo Em Preparação** (`schoolterms.create` → `store`): envia o edital em PDF, define as janelas de solicitação/inscrição/avaliação. O `SchoolTermService` rejeita `(ano, semestre)` duplicado e garante no máximo 1 preparação e 1 andamento; sem sobrescrita silenciosa e com auditoria.
-2. **Turmas são importadas do Replicado** (`schoolclasses.import`): hoje síncrona ou via fila conforme `IS_SUPERVISOR_CONFIG`; o padrão normativo é **sempre fila**, com erro explícito na tela e política aditiva de docentes (`DEC-18`).
+2. **Turmas são importadas do Replicado** (`schoolclasses.import`): **sempre** via fila (`ProcessGetSchoolClassesFromReplicado`, `ShouldBeUnique` por período), com progresso no monitor de filas, falha explícita e política aditiva de docentes (`DEC-18`).
 3. **Professores solicitam monitores** (`requisitions.create` → `store`): escolhem uma turma que ministram, número de monitores, prioridade, atividades, recomendações opcionais e outras bolsas declaradas.
 4. **Alunos se inscrevem** (`enrollments`): enviam primeiro o **histórico escolar**; depois se inscrevem nas disciplinas (inscrevendo em **todas as turmas** daquela `coddis`), indicando disponibilidade, preferência por voluntário, horário e outras bolsas. O limite por `coddis` é validado no servidor.
 5. **A comissão seleciona os monitores** (`selections`): elege o aluno, que fica **Aguardando Confirmação** (`Selecionado`) **sem frequências**. A Secretaria dispara a convocação; o aluno **confirma** (vira `Ativo` e cria frequências) ou **recusa** (vira `Recusado`, liberando vaga e aluno). A seleção permanece aberta para reposições.
@@ -804,10 +808,10 @@ tem `Cache::lock('scheduler:close-terms', 300)`. O heartbeat
 ## 9. Jobs e Filas em Segundo Plano
 
 ### 9.1 `ProcessGetSchoolClassesFromReplicado`
-- Despachado por `SchoolClassController@import` quando `IS_SUPERVISOR_CONFIG=true` (comportamento atual; o alvo é sempre fila — `DEC-18`).
+- Despachado por `SchoolClassController@import` **sempre** para a fila (`DEC-18`).
 - Monitorado via `romanzipp` (progresso 0→100).
-- `timeout = 3600`.
-- Para cada turma de `SchoolClass::getFromReplicadoBySchoolTerm(periodo)`: find-or-create por `(codtur,coddis)`, desanexar + reanexar instrutores (`updateOrCreate` por nompes+codpes), desanexar + reanexar horários, salvar.
+- `implements ShouldBeUnique` (`uniqueId` por `school_term_id`), `$tries=1`, `$timeout=3600`.
+- Para cada turma de `SchoolClass::getFromReplicadoBySchoolTerm(periodo)`: find-or-create por `(codtur,coddis)`, adiciona instrutores/horários com `syncWithoutDetaching` (preserva vínculos manuais), salvar. Lista vazia conclui em 100% sem divisão por zero; `failed()` registra erro explícito.
 
 > **[Alvo Fase 2 — DEC-18]:** a reanexação destrutiva de instrutores será
 > trocada por **política aditiva**: docentes do Replicado são adicionados sem
@@ -947,12 +951,12 @@ Configuração: `config/replicado.php` lê `REPLICADO_HOST/PORT/DATABASE/...`,
 - **Minimização (`P1-C07`):** telefone pessoal removido das listagens da Comissão; consulta de sexo (`sexpes`) eliminada; redação neutra em e-mails, telas e atestados. Membros de Comissão ficam restritos ao próprio departamento; Presidente/Vice/Secretaria/Admin mantêm visão global.
 - **Configuração compatível com cache:** nenhuma chamada direta a `env()` fora de `config/*.php`; configurações críticas validadas no boot.
 
-> **Implementado (`P1-C03`, `DEC-12`/`TEC-10`):** adaptador centralizado, cache
-> curto, tolerância a falhas sem revogação de papéis, nome social e `codpes`
-> único. Permanece como melhoria de desempenho a revisão de índices/consultas
-> sem N+1 (`users.codpes` já é único; curso, avaliações, pivôs,
-> `queue_monitor.name` e `frequencies(month, registered)`) e a memoização da
-> leitura do semestre ativo por requisição.
+> **Implementado (`P1-C08`, `DEC-18`/`TEC-12`):** índices aditivos e idempotentes
+> em `students(nompes)`, `school_classes(school_term_id, department_id)`,
+> `selections(school_term_id, sitatl)`, `selections(school_class_id, sitatl)`,
+> pivôs, `queue_monitor(name/progress)`, `courses(schoolterm_id)` e
+> `users(name)`; `users.codpes`, avaliações e curso permanecem únicos sem
+> duplicação. Listagens paginadas com busca no servidor e N+1 removido.
 
 ---
 

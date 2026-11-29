@@ -53,6 +53,7 @@ RUN pip3 install --break-system-packages --no-cache-dir -r /tmp/python-requireme
 WORKDIR /var/www
 
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+COPY docker/php/www.conf /usr/local/etc/php-fpm.d/zz-monitoria.conf
 
 # ---------------------------------------------------------------------------
 # Assets (Vite)

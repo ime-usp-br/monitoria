@@ -16,15 +16,11 @@
 
             <h4 class='text-center mb-3'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
 
-            @php
-                $aguardando = $selections->filter(fn ($s) => $s->status_enum === \App\Enums\SelectionStatus::AguardandoConfirmacao);
-                $vencidas = $aguardando->filter(fn ($s) => $s->isOverdueConfirmation());
-            @endphp
-            @if($aguardando->isNotEmpty())
+            @if($pending > 0)
                 <div class="alert alert-info">
-                    {{ $aguardando->count() }} monitor(es) aguardam confirmação do aluno.
-                    @if($vencidas->isNotEmpty())
-                        <b>{{ $vencidas->count() }}</b> convocação(ões) passaram do prazo informativo de 3 dias.
+                    {{ $pending }} monitor(es) aguardam confirmação do aluno.
+                    @if($overdue > 0)
+                        <b>{{ $overdue }}</b> convocação(ões) passaram do prazo informativo de 3 dias.
                     @endif
                     Monitores pendentes não aparecem na frequência, atestado ou avaliações.
                 </div>
@@ -43,6 +39,13 @@
                     Escolher Semestre
                 </a>
             </p>
+
+            <form method="GET" action="{{ route('tutors.index') }}" class="form-inline justify-content-center mb-3">
+                <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
+                <input class="form-control mr-2" type="search" name="search"
+                    value="{{ request('search') }}" placeholder="Monitor, disciplina ou turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
 
             @if (count($selections) > 0)
                 <table id="table_id" class="table table-bordered table-striped table-hover" style="font-size:12px;">
@@ -90,7 +93,7 @@
                             </td>
                             <td class="text-left">{{ $selection->student->nome_exibicao }}</td>
                             <td class="text-left">{{ $selection->student->codema }}</td>
-                            <td class="text-left">{{ $selection->student->courses()->whereBelongsTo($selection->schoolclass->schoolterm)->first()->nomcur ?? "Não Encontrado" }}</td>
+                            <td class="text-left">{{ $selection->student->courses->firstWhere('schoolterm_id', $schoolterm->id)->nomcur ?? "Não Encontrado" }}</td>
                             <td>
                                 {{ $selection->sitatl }}
                                 @if($selection->status_enum === \App\Enums\SelectionStatus::AguardandoConfirmacao)
@@ -149,14 +152,19 @@
                                 @endif
                             </td>
                             @foreach(range(3,6) as $month)
-                                <td>{{ $selection->student->frequencies()->where(['school_class_id'=>$selection->schoolclass->id, 'month'=>($schoolterm->period == '1° Semestre' ? $month : $month+5)])->exists() ? 
-                                        $selection->student->frequencies()->where(['school_class_id'=>$selection->schoolclass->id, 'month'=>($schoolterm->period == '1° Semestre' ? $month : $month+5)])->first()->registered ? 'S' : 'N' : 'N' }}</td>
+                                @php
+                                    $registered = $selection->student->frequencies->first(fn ($frequency) => (int) $frequency->school_class_id === (int) $selection->school_class_id && (int) $frequency->month === (int) ($schoolterm->period === '1° Semestre' ? $month : $month + 5))->registered ?? false;
+                                @endphp
+                                <td>{{ $registered ? 'S' : 'N' }}</td>
                             @endforeach        
                         </tr>
                     @endforeach
 
                     </tbody>
                 </table>
+                <div class="d-flex justify-content-center">
+                    {{ $selections->links() }}
+                </div>
             @else
                 <p class="text-center">Não há monitores</p>
             @endif

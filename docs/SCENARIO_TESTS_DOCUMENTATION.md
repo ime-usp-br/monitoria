@@ -302,15 +302,16 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele acessa `schoolclasses.import`
 - **Então** o job `ProcessGetSchoolClassesFromReplicado` é despachado para a fila, independentemente de `IS_SUPERVISOR_CONFIG`
 - **E** a página responde imediatamente sem aguardar a importação
-- **E** falhas exibem erro explícito na tela, sem travamento silencioso
-- **[Alvo Fase 2 — DEC-18]:** hoje o import ainda é síncrono quando `IS_SUPERVISOR_CONFIG=false`; a flag será removida.
+- **E** falhas de enfileiramento/processamento exibem erro explícito, sem travamento silencioso
 
-### CEN-SCHOOLCLASS-009 — Importação em fila é aditiva para docentes
+### CEN-SCHOOLCLASS-009 — Importação em fila é aditiva e única para docentes
 - **Dado** uma turma com docentes vinculados manualmente pela Secretaria
 - **Quando** o job `ProcessGetSchoolClassesFromReplicado` executa
-- **Então** docentes vindos do Replicado são adicionados
+- **Então** docentes vindos do Replicado são adicionados com `syncWithoutDetaching`
 - **E** nenhum docente vinculado manualmente é removido
 - **E** horários e demais dados da turma são sincronizados
+- **E** o job é `ShouldBeUnique` por `school_term_id` (`$tries=1`, `timeout=3600`)
+- **E** lista vazia conclui em 100% sem divisão por zero; falhas reais são registradas em `failed()`
 
 ### CEN-SCHOOLCLASS-010 — Index com escopo de papel: Docente vê apenas as próprias turmas
 - **Dado** turmas T1 (do docente) e T2 (de outro docente) no período selecionado
@@ -712,6 +713,23 @@ Para todos os cenários, assumir disponíveis:
 - **E** respostas autenticadas com dados pessoais enviam `Permissions-Policy` e `Cache-Control: no-store`
 - **E** o relatório CSP remove `userinfo` das URLs
 
+### CEN-PERF-001 — Paginação com busca no servidor em todas as listagens (`DEC-18`)
+- **Dado** inscritos, monitores, turmas, atestados, usuários e inscrições por turma
+- **Quando** a listagem é acessada com `search` e `page`
+- **Então** o controller devolve `LengthAwarePaginator` e o filtro roda no banco
+- **E** a busca encontra registros fora da página 1 e os links preservam o filtro
+
+### CEN-PERF-002 — Índices aditivos sem duplicar uniques
+- **Dado** o banco MariaDB migrado
+- **Então** existem índices para ordenação/filtros (`students.nompes`, pivôs, `queue_monitor`, frequências etc.)
+- **E** `self_evaluations.selection_id`, `instructor_evaluations.selection_id`, `courses(student_id, schoolterm_id)` e `users.codpes` permanecem únicos e sem duplicação
+
+### CEN-PERF-003 — N+1 removido nas listagens
+- **Dado** uma listagem com vários alunos/monitores
+- **Quando** a página é renderizada
+- **Então** o número de consultas não cresce linearmente por linha (`QueryBudgetTest`)
+- **E** `sort()`/`sortBy()` de coleção foram substituídos por ordenação SQL e `with`/`withCount`
+
 ---
 
 ## 8. Cenários — Seleção de Monitores (`Selection`)
@@ -820,8 +838,9 @@ Para todos os cenários, assumir disponíveis:
 ### CEN-SELECTION-014 — enrollments lista inscrições com ordenação especial
 - **Dado** uma turma com inscrições: aluno já selecionado no período vigente, aluno recomendado, demais alunos
 - **Quando** um usuário com `Selecionar monitor` acessa `selections.enrollments` da turma
-- **Então** a listagem apresenta: já selecionados por último, alunos com seleção no período vigente primeiro, e alunos recomendados primeiro (ordem original após a inversão documentada)
-- **E** alunos sem seleção/recomendação aparecem no meio
+- **Então** a listagem é paginada no servidor com busca por nome/N.º USP/e-mail
+- **E** a ordem é calculada em SQL: não selecionados primeiro, alunos com seleção no período vigente primeiro e recomendados primeiro
+- **E** não há `sort()`/carregamento lazy por linha (`DEC-18`)
 
 ### CEN-SELECTION-015 — selectUnenrolled cria seleção sem inscrição prévia, marcada como exceção (`DEC-04`)
 - **Dado** um aluno válido com histórico escolar no período, sem inscrição na turma e sem outra monitoria vigente
@@ -1554,8 +1573,15 @@ mais `CEN-OLDDB-*` na suíte ativa; `/olddb`, `/olddb/import` e
 
 ### CEN-JOB-002 — Configuração do job de turmas
 - **Dado** o job `ProcessGetSchoolClassesFromReplicado`
-- **Então** `timeout=3600` e está monitorado pelo `romanzipp`
+- **Então** `timeout=3600`, `$tries=1` e está monitorado pelo `romanzipp`
+- **E** `implements ShouldBeUnique` com `uniqueId` por `school_term_id`
 - **E** ele é sempre despachado pela fila, independentemente de `IS_SUPERVISOR_CONFIG`
+
+### CEN-JOB-003 — Importação vazia não divide por zero
+- **Dado** que o Replicado não retorna turmas
+- **Quando** o job executa
+- **Então** conclui em 100% sem exceção de divisão por zero
+- **E** `failed()` registra erro explícito quando a falha é real do Replicado
 
 ---
 
@@ -1747,6 +1773,7 @@ Esta matriz mapeia cada grupo de cenários às seções da [documentação técn
 | `CEN-STUDENT-*` / `CEN-SCHOOLRECORD-*` | §6.5, §6.7, §13 (Student), §14 |
 | `CEN-ENROLLMENT-*` (001–016) | §6.6, §7.6 (multi-turmas), §7.7 (guarda de desinscrição), §14 |
 | `CEN-PRIVACY-*` (001–003) | §5.2 (minimização), §9, §10.4, §11.5, §13 |
+| `CEN-PERF-*` (001–003) | §5.2 (paginação/desempenho), §7.1 (importação), §9.1, §10.4, §13 |
 | `CEN-SELECTION-*` (001–018) | §6.8.1 (5 estados, preterir vs. desligar, unicidade), §7.2–7.3, §8 (frequência na confirmação), §4.14 |
 | `CEN-FREQUENCY-*` (001–011) | §6.9, §7.5 (janela mensal), §11.3 (URLs assinadas temporárias) |
 | `CEN-TUTOR-*` (001–011) | §6.10, §7.3 (desligamento), §7.4 (voluntário) |

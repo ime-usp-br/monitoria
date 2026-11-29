@@ -25,6 +25,7 @@ class ShowAllEnrollmentRequest extends FormRequest
     {
         $rules = [
             'periodoId' => 'sometimes|numeric',
+            'search' => 'nullable|string|max:255',
         ];
 
         return $rules;

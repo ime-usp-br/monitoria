@@ -11,6 +11,7 @@ use App\Observers\ReportCacheObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -58,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        Paginator::useBootstrap();
+
         ProductionConfigValidator::assertValid($this->app->isProduction(), [
             'app_env' => config('monitoria.app_env'),
             'app_debug' => (bool) config('app.debug'),

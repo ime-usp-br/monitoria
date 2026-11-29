@@ -168,9 +168,9 @@ class SchoolClassScenarioTest extends ScenarioTestCase
         ]);
     }
 
-    public function test_cen_schoolclass_008_import_sincrono_quando_is_supervisor_config_falso()
+    public function test_cen_schoolclass_008_import_sempre_enfileirado()
     {
-        $this->setEnv('IS_SUPERVISOR_CONFIG', 'false');
+        Queue::fake();
         $secretaria = $this->secretaria();
         $term = $this->createOpenTerm();
 
@@ -178,9 +178,8 @@ class SchoolClassScenarioTest extends ScenarioTestCase
             ->patch('/schoolclasses/import', ['periodoId' => $term->id])
             ->assertRedirect('/schoolclasses');
 
-        $this->assertDatabaseHas('school_classes', ['coddis' => 'MAC0110', 'school_term_id' => $term->id]);
-        $this->assertDatabaseHas('departments', ['nomabvset' => 'MAC']);
-        $this->assertDatabaseHas('class_schedules', ['diasmnocp' => 'seg']);
+        Queue::assertPushed(ProcessGetSchoolClassesFromReplicado::class);
+        $this->assertDatabaseMissing('school_classes', ['school_term_id' => $term->id]);
     }
 
     public function test_cen_schoolclass_009_import_em_fila_quando_is_supervisor_config_true()

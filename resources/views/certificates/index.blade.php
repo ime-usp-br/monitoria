@@ -26,6 +26,15 @@
                 </p>
             @endif
 
+            <form method="GET" action="{{ route('certificates.index') }}" class="form-inline justify-content-center mb-3">
+                @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))
+                    <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
+                @endif
+                <input class="form-control mr-2" type="search" name="search"
+                    value="{{ request('search') }}" placeholder="Monitor, disciplina ou turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             @if (count($selections) > 0)
                 <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
                     <tr>
@@ -67,7 +76,7 @@
                             @endphp
                             <td class="text-left" style="max-width:600px;">{{ $label }}</td>
                             @php
-                                $lastRequest = $selection->certificateRequests()->latest('id')->first();
+                                $lastRequest = $selection->certificateRequests->sortByDesc('id')->first();
                             @endphp
                             <td class="text-center">
                                 @if($lastRequest)
@@ -93,6 +102,9 @@
                         </tr>
                     @endforeach
                 </table>
+                <div class="d-flex justify-content-center">
+                    {{ $selections->links() }}
+                </div>
             @else
                 <p class="text-center">Você não concluiu nenhuma monitoria.</p>
             @endif

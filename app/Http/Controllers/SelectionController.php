@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreSelectionRequest;
 use App\Http\Requests\UpdateSelectionRequest;
 use App\Http\Requests\SelectUnenrolledSelectionRequest;
+use App\Http\Requests\IndexSelectionEnrollmentRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use App\Models\Selection;
@@ -233,46 +234,62 @@ class SelectionController extends Controller
         return back();
     }
 
-    public function enrollments(SchoolClass $schoolclass)
+    public function enrollments(IndexSelectionEnrollmentRequest $request, SchoolClass $schoolclass)
     {
         if(!Gate::allows('Selecionar monitor')){
             abort(403);
         }
 
-        $turma = $schoolclass;
+        $turma = SchoolClass::with([
+            'department',
+            'requisition.instructor',
+            'requisition.activities',
+            'requisition.recommendations.student',
+            'requisition.others_scholarships',
+            'instructors',
+        ])->findOrFail($schoolclass->id);
 
-        $inscricoes = $schoolclass->enrollments;
+        $schoolterm = app(SchoolTermLocator::class)->forStage('inscricao');
+        $search = $request->validated()['search'] ?? null;
 
-        $inscricoes = $inscricoes->sort(function($a,$b){
-            if($a->selection and !$b->selection){
-                return 1;
-            }elseif(!$a->selection and $b->selection){
-                return -1;
-            }
+        $query = Enrollment::query()
+            ->where('enrollments.school_class_id', $turma->id)
+            ->with([
+                'student.schoolrecords',
+                'student.selections.schoolclass',
+                'selection',
+                'others_scholarships',
+            ])
+            ->join('students', 'students.id', '=', 'enrollments.student_id')
+            ->select('enrollments.*')
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('students.nompes', 'like', '%'.$search.'%')
+                        ->orWhere('students.nome_social', 'like', '%'.$search.'%')
+                        ->orWhere('students.codpes', 'like', $search.'%')
+                        ->orWhere('students.codema', 'like', '%'.$search.'%');
+                });
+            })
+            ->orderByRaw(
+                'case when exists (select 1 from selections s where s.enrollment_id = enrollments.id) then 1 else 0 end'
+            )
+            ->orderByRaw(
+                'case when exists (select 1 from selections s where s.student_id = enrollments.student_id and s.school_term_id = ?) then 0 else 1 end',
+                [$schoolterm?->id ?? 0]
+            )
+            ->orderByRaw(
+                'case when exists (select 1 from recommendations r where r.student_id = enrollments.student_id and r.requisition_id = ?) then 0 else 1 end',
+                [$turma->requisition?->id ?? 0]
+            )
+            ->orderBy('students.nompes');
 
-            if($a->student->hasSelectionInOpenSchoolTerm() and !$b->student->hasSelectionInOpenSchoolTerm()){
-                return -1;
-            }elseif(!$a->student->hasSelectionInOpenSchoolTerm() and $b->student->hasSelectionInOpenSchoolTerm()){
-                return 1;
-            }
+        $pending = (clone $query)
+            ->whereHas('selection', fn ($query) => $query->where('sitatl', SelectionStatus::AguardandoConfirmacao->value))
+            ->count();
 
-            if($a->schoolclass->requisition->recommendations){
-                $aIsRecommended = $a->schoolclass->requisition->recommendations()->whereHas("student",function($query)use($a){
-                    $query->where("codpes",$a->student->codpes);
-                })->first();
-                $bIsRecommended = $b->schoolclass->requisition->recommendations()->whereHas("student",function($query)use($b){
-                    $query->where("codpes",$b->student->codpes);
-                })->first();
+        $inscricoes = $query->paginate(20)->withQueryString();
 
-                if($aIsRecommended and !$bIsRecommended){
-                    return 1;
-                }elseif(!$aIsRecommended and $bIsRecommended){
-                    return -1;
-                }
-            }
-        })->reverse();
-
-        return view('selections.enrollments', compact(['turma', 'inscricoes']));
+        return view('selections.enrollments', compact(['turma', 'inscricoes', 'schoolterm', 'pending']));
     }
 
     public function selectUnenrolled(SelectUnenrolledSelectionRequest $request){

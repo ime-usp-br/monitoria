@@ -27,6 +27,7 @@ class UserSearchRequest extends FormRequest
             'name' => 'nullable',
             'codpes' => 'nullable',
             'roles' => 'array',
+            'search' => 'nullable|string|max:255',
         ];
 
         return $rules;

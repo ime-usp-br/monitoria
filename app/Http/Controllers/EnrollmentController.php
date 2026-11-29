@@ -353,19 +353,39 @@ class EnrollmentController extends Controller
             $departmentId = DepartmentScope::instructorDepartment($user)?->getKey();
 
             if ($departmentId === null) {
-                $alunos = collect();
+                $alunos = Student::whereRaw('1 = 0')->paginate(20);
 
                 return view('enrollments.showAll', compact(['alunos', 'schoolterm']));
             }
         }
 
-        $alunos = Student::whereHas("enrollments.schoolclass", function($query)use($schoolterm, $departmentId){
-            $query->whereBelongsTo($schoolterm);
+        $search = $validated['search'] ?? null;
 
-            if ($departmentId !== null) {
-                $query->where("department_id", $departmentId);
-            }
-        })->get()->sortBy("nompes");
+        $alunos = Student::query()
+            ->whereHas("enrollments.schoolclass", function($query)use($schoolterm, $departmentId){
+                $query->whereBelongsTo($schoolterm);
+
+                if ($departmentId !== null) {
+                    $query->where("department_id", $departmentId);
+                }
+            })
+            ->with([
+                'schoolrecords' => fn ($query) => $query->where('schoolterm_id', $schoolterm->id),
+                'enrollments' => fn ($query) => $query
+                    ->whereHas('schoolclass', fn ($query) => $query->whereBelongsTo($schoolterm))
+                    ->with(['schoolclass', 'others_scholarships']),
+            ])
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('nome_social', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%')
+                        ->orWhere('codema', 'like', '%'.$search.'%');
+                });
+            })
+            ->orderBy('nompes')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('enrollments.showAll', compact(['alunos', 'schoolterm']));
     }
