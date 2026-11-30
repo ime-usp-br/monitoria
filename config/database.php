@@ -98,7 +98,8 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'schema' => 'public',
-            'sslmode' => 'prefer',
+            // Produção exige require/verify-ca/verify-full (validado no boot).
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
             'connect_timeout' => $dbConnectTimeout,
         ],
 

@@ -88,6 +88,9 @@ return [
     ],
 
     'health' => [
+        // Host enviado pelo healthcheck interno. É aceito por TrustHosts mesmo
+        // quando difere do APP_URL (probe interno pelo nome do serviço).
+        'host' => (string) env('HEALTHCHECK_HOST', ''),
         'scheduler_max_age_seconds' => (int) env('HEALTH_SCHEDULER_MAX_AGE', 300),
         // Dead-man's switch externo: o heartbeat é gravado a cada minuto; 90s
         // detecta a primeira execução perdida sem falso positivo de jitter.

@@ -124,10 +124,25 @@ class DockerConfigTest extends ScenarioTestCase
             'BULKHEAD_AUTHENTICATED_PER_MINUTE',
             'monitoria:health --readiness',
             'condition: service_healthy',
-            'HEALTHCHECK_HOST',
         ] as $setting) {
             $this->assertStringContainsString($setting, $compose, $setting);
         }
+
+        // O healthcheck roda no `web`, mas o TrustHosts é avaliado no `app`
+        // (php-fpm). A variável precisa estar no anchor compartilhado por
+        // app/worker/scheduler/watchdog, não apenas no serviço `web`.
+        $anchorStart = strpos($compose, 'x-app-environment: &app-environment');
+        $this->assertNotFalse($anchorStart, 'anchor x-app-environment ausente');
+
+        $anchorEnd = strpos($compose, "\nservices:", $anchorStart);
+        $this->assertNotFalse($anchorEnd, 'delimitador services ausente');
+
+        $appEnvironment = substr($compose, $anchorStart, $anchorEnd - $anchorStart);
+        $this->assertStringContainsString(
+            'HEALTHCHECK_HOST: ${HEALTHCHECK_HOST:-}',
+            $appEnvironment,
+            'HEALTHCHECK_HOST deve integrar o anchor x-app-environment usado pelo serviço app.'
+        );
 
         $database = File::get(config_path('database.php'));
         $this->assertStringContainsString("env('DB_CONNECT_TIMEOUT', 5)", $database);

@@ -91,12 +91,25 @@ class AppServiceProvider extends ServiceProvider
             return $correlationId === null ? [] : ['correlation_id' => $correlationId];
         });
 
+        $defaultConnection = (string) config('database.default');
+        $defaultDatabase = (array) config('database.connections.'.$defaultConnection, []);
+
         ProductionConfigValidator::assertValid($this->app->isProduction(), [
             'app_env' => config('monitoria.app_env'),
             'app_debug' => (bool) config('app.debug'),
             'app_key' => (string) config('app.key'),
             'certificate_secretaria_email' => (string) config('certificate.secretaria_email'),
             'external_report_token' => (string) config('services.external_report.token'),
+            'app_url' => (string) config('app.url'),
+            'force_https' => (bool) config('monitoria.force_https'),
+            'senhaunica_dev' => config('senhaunica.dev'),
+            'senhaunica_debug' => (bool) config('senhaunica.debug'),
+            'senhaunica_disable_loginas' => (bool) config('senhaunica.disableLoginas'),
+            'trusted_proxies' => (array) config('monitoria.trusted_proxies', []),
+            'mail_encryption' => config('mail.mailers.smtp.encryption'),
+            'db_driver' => (string) ($defaultDatabase['driver'] ?? ''),
+            'db_options' => (array) ($defaultDatabase['options'] ?? []),
+            'db_sslmode' => (string) ($defaultDatabase['sslmode'] ?? ''),
         ]);
 
         // Bulkhead por rota (DOS-006 / DTC-003): cada rota possui seu próprio

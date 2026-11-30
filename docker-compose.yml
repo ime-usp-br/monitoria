@@ -68,7 +68,9 @@ x-app-environment: &app-environment
   DB_WAIT_TIMEOUT: ${DB_WAIT_TIMEOUT:-120}
   DEPLOY_READY_TIMEOUT: ${DEPLOY_READY_TIMEOUT:-180}
   DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-5}
+  # TLS do banco (DTC-008): MySQL/MariaDB usa o CA; PostgreSQL usa o sslmode.
   MYSQL_ATTR_SSL_CA: ${MYSQL_ATTR_SSL_CA:-}
+  DB_SSLMODE: ${DB_SSLMODE:-prefer}
 
   # Vazio usa o perfil automático de REPLICA_COUNT. Sobrescreva apenas para
   # forçar um driver específico (ex.: FILESYSTEM_DRIVER=shared em NFS).
@@ -115,13 +117,17 @@ x-app-environment: &app-environment
 
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
   FORCE_HTTPS: ${FORCE_HTTPS:-false}
+  # Host aceito pelo TrustHosts no container `app` (php-fpm); o healthcheck
+  # roda no `web`, mas a validação do Host acontece no `app`. Sem propagar,
+  # um HEALTHCHECK_HOST diferente do APP_URL seria rejeitado com 400.
+  HEALTHCHECK_HOST: ${HEALTHCHECK_HOST:-}
 
   MAIL_MAILER: ${MAIL_MAILER:-smtp}
   MAIL_HOST: ${MAIL_HOST:-}
   MAIL_PORT: ${MAIL_PORT:-587}
   MAIL_USERNAME: ${MAIL_USERNAME:-}
   MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-  MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-null}
+  MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@example.com}
   MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Sistema de Monitoria}
 

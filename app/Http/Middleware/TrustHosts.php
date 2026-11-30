@@ -30,7 +30,11 @@ class TrustHosts extends Middleware
     {
         $host = parse_url((string) config('app.url'), PHP_URL_HOST);
 
-        $hosts = array_filter([$host]);
+        // Host explícito do healthcheck interno (HEALTHCHECK_HOST). Permite
+        // que o probe alcance o serviço pelo nome interno sem ser barrado.
+        $healthHost = trim((string) config('monitoria.health.host', ''));
+
+        $hosts = array_filter([$host, $healthHost]);
 
         if (! app()->isProduction()) {
             $hosts[] = 'localhost';

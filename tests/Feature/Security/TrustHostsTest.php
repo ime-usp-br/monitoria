@@ -10,6 +10,15 @@ use Tests\TestCase;
 
 class TrustHostsTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // `Request::setTrustedHosts()` é estático e persiste entre testes no
+        // mesmo processo; zere para que cada caso avalie a própria config.
+        Request::setTrustedHosts([]);
+    }
+
     public function test_host_desconhecido_e_rejeitado_em_producao(): void
     {
         $original = $this->app['env'];
@@ -41,6 +50,27 @@ class TrustHostsTest extends TestCase
             $this->assertSame(200, $response->getStatusCode());
         } finally {
             $this->app['env'] = $original;
+        }
+    }
+
+    public function test_host_explicito_do_healthcheck_e_aceito_em_producao(): void
+    {
+        $originalEnv = $this->app['env'];
+        $originalHost = config('monitoria.health.host');
+
+        $this->app['env'] = 'production';
+        config(['monitoria.health.host' => 'monitoria-prod-web']);
+
+        try {
+            $middleware = new TrustHosts($this->app);
+            $request = Request::create('http://monitoria-prod-web/');
+
+            $response = $middleware->handle($request, fn () => new Response('ok'));
+
+            $this->assertSame(200, $response->getStatusCode());
+        } finally {
+            $this->app['env'] = $originalEnv;
+            config(['monitoria.health.host' => $originalHost]);
         }
     }
 }

@@ -90,13 +90,89 @@ class ConfigurationHygieneTest extends TestCase
     public function test_production_boot_accepts_valid_configuration(): void
     {
         $this->bootInProduction([
-            'app.debug' => false,
             'app.key' => 'base64:'.base64_encode(str_repeat('a', 32)),
-            'certificate.secretaria_email' => 'secretaria@ime.usp.br',
-            'services.external_report.token' => 'token-de-teste',
         ]);
 
         $this->addToAssertionCount(1);
+    }
+
+    public function test_production_boot_rejects_app_url_without_https(): void
+    {
+        $this->assertBootFailsWith('APP_URL', ['app.url' => 'http://monitoria.example.com']);
+    }
+
+    public function test_production_boot_rejects_force_https_disabled(): void
+    {
+        $this->assertBootFailsWith('FORCE_HTTPS', ['monitoria.force_https' => false]);
+    }
+
+    public function test_production_boot_rejects_senhaunica_dev(): void
+    {
+        $this->assertBootFailsWith('SENHAUNICA_DEV', [
+            'senhaunica.dev' => 'http://senhaunica:3141/wsusuario/oauth',
+        ]);
+    }
+
+    public function test_production_boot_rejects_senhaunica_debug(): void
+    {
+        $this->assertBootFailsWith('SENHAUNICA_DEBUG', ['senhaunica.debug' => true]);
+    }
+
+    public function test_production_boot_rejects_enabled_impersonation(): void
+    {
+        $this->assertBootFailsWith('SENHAUNICA_DISABLE_LOGINAS', [
+            'senhaunica.disableLoginas' => false,
+        ]);
+    }
+
+    public function test_production_boot_rejects_wildcard_trusted_proxies(): void
+    {
+        $this->assertBootFailsWith('TRUSTED_PROXIES', ['monitoria.trusted_proxies' => ['*']]);
+    }
+
+    public function test_production_boot_rejects_insecure_mail_encryption(): void
+    {
+        $this->assertBootFailsWith('MAIL_ENCRYPTION', [
+            'mail.mailers.smtp.encryption' => null,
+        ]);
+    }
+
+    public function test_production_boot_rejects_mysql_without_tls(): void
+    {
+        $this->assertBootFailsWith('MYSQL_ATTR_SSL_CA', [
+            'database.default' => 'mysql',
+            'database.connections.mysql.driver' => 'mysql',
+            'database.connections.mysql.options' => [\PDO::ATTR_TIMEOUT => 5],
+        ]);
+    }
+
+    public function test_production_boot_rejects_postgres_without_tls(): void
+    {
+        $this->assertBootFailsWith('PostgreSQL', [
+            'database.default' => 'pgsql',
+            'database.connections.pgsql.driver' => 'pgsql',
+            'database.connections.pgsql.sslmode' => 'prefer',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function assertBootFailsWith(string $needle, array $overrides): void
+    {
+        try {
+            $this->bootInProduction($overrides);
+            $this->fail('Boot deveria falhar em produção com configuração insegura.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString($needle, $exception->getMessage());
+        }
+    }
+
+    private function mysqlTlsCaKey(): int
+    {
+        return defined('PDO::MYSQL_ATTR_SSL_CA')
+            ? (int) constant('PDO::MYSQL_ATTR_SSL_CA')
+            : 1009;
     }
 
     /**
@@ -104,24 +180,35 @@ class ConfigurationHygieneTest extends TestCase
      */
     private function bootInProduction(array $overrides): void
     {
-        $originalEnv = $this->app['env'];
-        $originalConfig = [
-            'app.debug' => config('app.debug'),
-            'app.key' => config('app.key'),
-            'monitoria.app_env' => config('monitoria.app_env'),
-            'certificate.secretaria_email' => config('certificate.secretaria_email'),
-            'services.external_report.token' => config('services.external_report.token'),
-        ];
-
-        $this->app['env'] = 'production';
-
-        config(array_merge([
+        $values = array_merge([
             'app.debug' => false,
             'app.key' => 'base64:'.base64_encode(str_repeat('b', 32)),
             'monitoria.app_env' => 'production',
             'certificate.secretaria_email' => 'secretaria@ime.usp.br',
             'services.external_report.token' => 'token-de-teste',
-        ], $overrides));
+            'app.url' => 'https://monitoria.example.com',
+            'monitoria.force_https' => true,
+            'senhaunica.dev' => 'no',
+            'senhaunica.debug' => false,
+            'senhaunica.disableLoginas' => true,
+            'monitoria.trusted_proxies' => ['127.0.0.1', '::1'],
+            'mail.mailers.smtp.encryption' => 'tls',
+            'database.default' => 'mysql',
+            'database.connections.mysql.driver' => 'mysql',
+            'database.connections.mysql.options' => [
+                $this->mysqlTlsCaKey() => '/etc/ssl/certs/ca-certificates.crt',
+            ],
+        ], $overrides);
+
+        $originalEnv = $this->app['env'];
+        $originalConfig = [];
+
+        foreach (array_keys($values) as $key) {
+            $originalConfig[$key] = config($key);
+        }
+
+        $this->app['env'] = 'production';
+        config($values);
 
         try {
             (new AppServiceProvider($this->app))->boot();
