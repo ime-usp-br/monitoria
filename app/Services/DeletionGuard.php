@@ -25,9 +25,11 @@ class DeletionGuard
 {
     /**
      * Avalia se o cadastro pode ser excluído fisicamente, listando as
-     * dependências de histórico que bloqueiam a operação.
+     * dependências de histórico que bloqueiam a operação. Para identidades
+     * bloqueadas por FK `RESTRICT`, retorna também a alternativa de
+     * anonimização.
      *
-     * @return array{allowed: bool, reason: string|null, dependencies: array<int, array{label: string, count: int}>}
+     * @return array{allowed: bool, reason: string|null, dependencies: array<int, array{label: string, count: int}>, anonymization?: array{available: bool, action: string, command: string, message: string}}
      */
     public function canDelete(Model $record): array
     {
@@ -50,14 +52,14 @@ class DeletionGuard
         }
 
         if ($record instanceof Student) {
-            return $this->evaluate([
+            return $this->offerAnonymization($record, $this->evaluate([
                 'inscrições' => Enrollment::whereBelongsTo($record)->count(),
                 'monitorias (seleções)' => Selection::whereBelongsTo($record)->count(),
                 'frequências' => Frequency::whereBelongsTo($record)->count(),
                 'registros de curso' => Course::whereBelongsTo($record)->count(),
                 'históricos escolares' => SchoolRecord::whereBelongsTo($record)->count(),
                 'recomendações' => Recommendation::whereBelongsTo($record)->count(),
-            ]);
+            ]));
         }
 
         if ($record instanceof Instructor) {
@@ -65,7 +67,7 @@ class DeletionGuard
             // autoria congelada de seleções, avaliações e atestados. As FKs
             // desses vínculos são RESTRICT, então o guard precisa enxergá-los
             // para bloquear a exclusão antes do DELETE (RGN-008 / INV-008).
-            return $this->evaluate([
+            return $this->offerAnonymization($record, $this->evaluate([
                 'solicitações docentes' => Requisition::whereBelongsTo($record)->count(),
                 'monitorias (seleções)' => Selection::where(function ($query) use ($record) {
                     $query->where('instructor_id', $record->getKey())
@@ -73,7 +75,7 @@ class DeletionGuard
                 })->count(),
                 'avaliações docentes' => InstructorEvaluation::where('instructor_id', $record->getKey())->count(),
                 'atestados' => CertificateRequest::where('instructor_id', $record->getKey())->count(),
-            ]);
+            ]));
         }
 
         if ($record instanceof Requisition) {
@@ -150,6 +152,40 @@ class DeletionGuard
             . ').';
 
         return ['allowed' => false, 'reason' => $reason, 'dependencies' => $present];
+    }
+
+    /**
+     * Quando o hard delete é bloqueado por FK `restrictOnDelete`, o guard
+     * oferece a anonimização in-place como alternativa (DOS-012 / INV-009 /
+     * RGN-013). A identidade nunca é apagada: nome, codpes, e-mail e nome
+     * social são substituídos pelo job de expurgo, preservando agregados.
+     *
+     * @param  array{allowed: bool, reason: string|null, dependencies: array<int, array{label: string, count: int}>}  $decision
+     * @return array{allowed: bool, reason: string|null, dependencies: array<int, array{label: string, count: int}>, anonymization?: array{available: bool, action: string, command: string, message: string}}
+     */
+    private function offerAnonymization(Model $record, array $decision): array
+    {
+        if ($decision['allowed'] || ! $this->supportsAnonymization($record)) {
+            return $decision;
+        }
+
+        $message = 'Alternativa: anonimizar os dados pessoais de forma irreversível (monitoria:purge-personal-data), preservando o histórico e as referências.';
+
+        $decision['anonymization'] = [
+            'available' => true,
+            'action' => 'anonymize',
+            'command' => 'monitoria:purge-personal-data',
+            'message' => $message,
+        ];
+
+        $decision['reason'] = trim(((string) $decision['reason']).' '.$message);
+
+        return $decision;
+    }
+
+    private function supportsAnonymization(Model $record): bool
+    {
+        return $record instanceof Student || $record instanceof Instructor;
     }
 
     /**

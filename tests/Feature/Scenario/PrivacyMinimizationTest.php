@@ -3,12 +3,15 @@
 namespace Tests\Feature\Scenario;
 
 use App\Enums\SelectionStatus;
+use App\Models\AuditLog;
 use App\Models\Instructor;
 use App\Models\InstructorEvaluation;
 use App\Models\Scholarship;
 use App\Models\SelfEvaluation;
 use App\Models\Student;
+use App\Services\AuditLogger;
 use App\Services\Reports\ReportService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
@@ -286,5 +289,53 @@ class PrivacyMinimizationTest extends ScenarioTestCase
         $this->assertNotEmpty(config('certificate.coordination_name'));
         $this->assertNotEmpty(config('certificate.coordination_role'));
         $this->assertFalse(File::exists(storage_path('app/images/ZaraSignature.png')));
+    }
+
+    public function test_ctn_017_trilha_de_auditoria_e_anonimizada_sem_perder_o_evento(): void
+    {
+        $env = $this->seedEnvironment();
+        $actor = $env['aluno'];
+
+        $log = AuditLog::record(AuditLogger::SELECTION_CREATED, [
+            'actor_id' => $actor->id,
+            'actor_codpes' => (string) $actor->codpes,
+            'entity_type' => \App\Models\Selection::class,
+            'entity_id' => 1,
+            'before' => null,
+            'after' => [
+                'codpes' => (string) $actor->codpes,
+                'student' => ['nompes' => 'Aluno Credo', 'email' => 'aluno@ime.usp.br'],
+                'recommendations' => ['11111111', '22222222'],
+                'comments' => 'texto pessoal',
+                'sitatl' => 'Ativo',
+            ],
+        ]);
+
+        DB::table('audit_logs')->where('id', $log->id)->update([
+            'created_at' => now()->subYears(20),
+        ]);
+
+        $eventsBefore = AuditLog::where('action', AuditLogger::SELECTION_CREATED)->count();
+
+        $this->artisan('monitoria:purge-personal-data')->assertExitCode(0);
+
+        $fresh = AuditLog::find($log->id);
+
+        $this->assertNotNull($fresh);
+        $this->assertSame(AuditLogger::SELECTION_CREATED, $fresh->action);
+        $this->assertNull($fresh->actor_id);
+        $this->assertSame('', $fresh->actor_codpes);
+        $this->assertSame('***', $fresh->after['codpes']);
+        $this->assertSame('***', $fresh->after['student']['nompes']);
+        $this->assertSame('***', $fresh->after['student']['email']);
+        $this->assertSame('***', $fresh->after['comments']);
+        $this->assertSame(['***', '***'], $fresh->after['recommendations']);
+        $this->assertSame('Ativo', $fresh->after['sitatl']);
+
+        // O evento continua existindo; nada é apagado da trilha.
+        $this->assertSame(
+            $eventsBefore,
+            AuditLog::where('action', AuditLogger::SELECTION_CREATED)->count()
+        );
     }
 }

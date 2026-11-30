@@ -12,7 +12,9 @@ use App\Models\Selection;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AuditLogger
@@ -38,6 +40,7 @@ class AuditLogger
     public const SELF_EVALUATION_SUBMITTED = 'self_evaluation.submitted';
     public const INSTRUCTOR_EVALUATION_SUBMITTED = 'instructor_evaluation.submitted';
     public const ACCESS_DENIED = 'access.denied';
+    public const PRIVACY_PURGED = 'privacy.purged';
 
     /**
      * @param  array<string, mixed>|null  $before
@@ -74,6 +77,58 @@ class AuditLogger
             'ip' => $context['ip'],
             'user_agent' => $context['user_agent'],
         ]);
+    }
+
+    /**
+     * Anonimiza a trilha acima do prazo sem apagar o evento (RGN-013 / CTN-017).
+     *
+     * `AuditLog` é imutável pelo ORM; a retenção usa o query builder para
+     * substituir o ator e mascarar PII em `before`/`after`, preservando
+     * `action`, `entity_type`, `entity_id` e a contagem de eventos.
+     */
+    public function anonymizeExpired(Carbon $cutoff, PiiAnonymizer $anonymizer): int
+    {
+        $rows = DB::table('audit_logs')
+            ->where('created_at', '<', $cutoff)
+            ->get(['id', 'before', 'after']);
+
+        $affected = 0;
+
+        foreach ($rows as $row) {
+            $before = $this->decodePayload($row->before);
+            $after = $this->decodePayload($row->after);
+
+            DB::table('audit_logs')->where('id', $row->id)->update([
+                'actor_id' => null,
+                'actor_codpes' => '',
+                'ip' => null,
+                'user_agent' => null,
+                'before' => $before === null ? null : json_encode($anonymizer->scrubPayload($before)),
+                'after' => $after === null ? null : json_encode($anonymizer->scrubPayload($after)),
+            ]);
+
+            $affected++;
+        }
+
+        return $affected;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function decodePayload(mixed $payload): ?array
+    {
+        if ($payload === null) {
+            return null;
+        }
+
+        if (is_array($payload)) {
+            return $payload;
+        }
+
+        $decoded = json_decode((string) $payload, true);
+
+        return is_array($decoded) ? $decoded : null;
     }
 
     /**

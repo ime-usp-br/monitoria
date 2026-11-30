@@ -6,6 +6,7 @@ use App\Mail\Concerns\HasOutboxHeader;
 use App\Models\CertificateRequest;
 use App\Models\MailOutbox;
 use Illuminate\Mail\Mailable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -98,6 +99,19 @@ class MailOutboxService
             'status' => MailOutbox::STATUS_FAILED,
             'error' => $error,
         ]);
+    }
+
+    /**
+     * Elimina linhas de outbox acima do prazo de retenção (DOS-012 / RGN-013).
+     *
+     * A outbox guarda destinatário, assunto e payload serializado com PII. É
+     * tratada antes de `certificate_requests` porque a FK
+     * `mail_outbox.certificate_request_id` é `RESTRICT`; apagar a linha-filha
+     * libera a referência sem tocar no histórico do atestado.
+     */
+    public function purgeExpired(Carbon $cutoff): int
+    {
+        return MailOutbox::where('created_at', '<', $cutoff)->delete();
     }
 
     private function dispatch(Mailable $mailable, string $recipient, MailOutbox $outbox): void

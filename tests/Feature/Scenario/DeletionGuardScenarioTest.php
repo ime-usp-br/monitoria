@@ -9,6 +9,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
 use App\Models\Student;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
 
 class DeletionGuardScenarioTest extends ScenarioTestCase
@@ -214,6 +215,38 @@ class DeletionGuardScenarioTest extends ScenarioTestCase
 
         $this->assertSessionHasWarningContaining('Aguardando Confirmação');
         $this->assertDatabaseHas('selections', ['id' => $active->id]);
+    }
+
+    public function test_ctn_017_exclusao_bloqueada_por_fk_oferece_anonimizacao_e_expurgo_preserva_agregados(): void
+    {
+        $admin = $this->admin();
+        $student = $this->createStudent(['nompes' => 'Aluno Com PII']);
+        $enrollment = $this->createEnrollment(['student_id' => $student->id]);
+
+        DB::table('students')->where('id', $student->id)->update([
+            'created_at' => now()->subYears(20),
+            'updated_at' => now()->subYears(20),
+        ]);
+
+        $this->from('/')->actingAs($admin)
+            ->delete('/students/'.$student->id)
+            ->assertRedirect('/');
+
+        // Hard delete bloqueado por FK RESTRICT, mas com alternativa explícita.
+        $this->assertSessionHasWarningContaining('anonimiz');
+        $this->assertDatabaseHas('students', ['id' => $student->id]);
+
+        $this->artisan('monitoria:purge-personal-data')->assertExitCode(0);
+
+        $clean = $student->fresh();
+        $this->assertSame('Titular anonimizado', $clean->nompes);
+        $this->assertTrue(str_starts_with((string) $clean->codpes, 'anon-'));
+
+        // Agregado institucional permanece referenciando a identidade anonimizada.
+        $this->assertDatabaseHas('enrollments', [
+            'id' => $enrollment->id,
+            'student_id' => $student->id,
+        ]);
     }
 
     public function test_modal_de_confirmacao_exibe_resumo_sem_digitacao_de_excluir(): void

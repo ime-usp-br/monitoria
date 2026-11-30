@@ -39,6 +39,14 @@ class ScheduledTasks
             ->hourly()
             ->withoutOverlapping(30);
 
+        // Retenção e expurgo de dados pessoais (DOS-012 / RGN-013 / ETP-021).
+        // Diário e idempotente; roda no mesmo lock de servidor do scheduler.
+        $schedule->command('monitoria:purge-personal-data')
+            ->name('monitoria:purge-personal-data')
+            ->dailyAt('03:30')
+            ->withoutOverlapping(120)
+            ->onOneServer();
+
         $schedule->call(fn () => $this->runScheduledEmails())
             ->name('monitoria:scheduled-emails')
             ->everyMinute()
