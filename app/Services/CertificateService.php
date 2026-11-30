@@ -35,7 +35,8 @@ class CertificateService
 
         if ($status === SelectionStatus::Concluido) {
             $minimum = max(1, (int) config('certificate.min_frequencies', 1));
-            $registered = Frequency::where('student_id', $selection->student_id)
+            $registered = Frequency::where('selection_id', $selection->getKey())
+                ->where('student_id', $selection->student_id)
                 ->where('school_class_id', $selection->school_class_id)
                 ->where('registered', true)
                 ->count();

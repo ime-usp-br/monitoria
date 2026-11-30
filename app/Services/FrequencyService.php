@@ -94,8 +94,24 @@ class FrequencyService
 
     public function selectionFor(Frequency $frequency): ?Selection
     {
+        if ($frequency->selection_id) {
+            return Selection::find($frequency->selection_id);
+        }
+
+        // Legado sem vínculo explícito: resolve apenas entre seleções eleitas,
+        // preferindo a vigente e, em seguida, a mais recente.
         return Selection::whereBelongsTo($frequency->schoolclass)
             ->whereBelongsTo($frequency->student)
+            ->whereIn('sitatl', [
+                SelectionStatus::Ativo->value,
+                SelectionStatus::Concluido->value,
+                'Concluido',
+            ])
+            ->orderByRaw(
+                "CASE WHEN sitatl = ? THEN 0 ELSE 1 END",
+                [SelectionStatus::Ativo->value]
+            )
+            ->orderByDesc('id')
             ->first();
     }
 

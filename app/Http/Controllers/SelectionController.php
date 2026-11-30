@@ -284,7 +284,11 @@ class SelectionController extends Controller
             abort(403);
         }
 
-        $hasPresence = Frequency::whereBelongsTo($selection->student)->whereBelongsTo($selection->schoolclass)->where("registered", true)->exists();
+        $hasPresence = Frequency::where('selection_id', $selection->id)
+            ->whereBelongsTo($selection->student)
+            ->whereBelongsTo($selection->schoolclass)
+            ->where("registered", true)
+            ->exists();
 
         if($hasPresence){
             Session::flash('alert-warning', 'Não é possível preterir o aluno, pois existe registro de presença na monitoria. Efetue o desligamento do aluno no menu Monitores.');
@@ -299,7 +303,10 @@ class SelectionController extends Controller
         }
 
         DB::transaction(function () use ($selection) {
-            Frequency::whereBelongsTo($selection->student)->whereBelongsTo($selection->schoolclass)->delete();
+            Frequency::where('selection_id', $selection->id)
+                ->whereBelongsTo($selection->student)
+                ->whereBelongsTo($selection->schoolclass)
+                ->delete();
             app(AuditLogger::class)->selectionPreterided($selection);
             $selection->delete();
         });

@@ -121,9 +121,11 @@ class TutorController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($selection, $validated) {
-            // Apaga apenas meses estritamente futuros e ainda não registrados;
-            // preserva o mês corrente, os meses passados e as avaliações.
-            Frequency::where('student_id', $selection->student_id)
+            // Apaga apenas meses estritamente futuros e ainda não registrados
+            // do vínculo desligado; preserva o mês corrente, os meses passados,
+            // as avaliações e as frequências de outros vínculos.
+            Frequency::where('selection_id', $selection->id)
+                ->where('student_id', $selection->student_id)
                 ->where('school_class_id', $selection->school_class_id)
                 ->where('registered', false)
                 ->where('month', '>', (int) now()->month)

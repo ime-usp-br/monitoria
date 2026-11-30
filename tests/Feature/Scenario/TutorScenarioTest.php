@@ -171,6 +171,57 @@ class TutorScenarioTest extends ScenarioTestCase
         $this->assertSame(0, (int) Enrollment::find($selection->enrollment_id)->fresh()->voluntario);
     }
 
+    public function test_ctn_006_revoke_preserva_vinculo_e_nao_toca_outro_vinculo()
+    {
+        Carbon::setTestNow(Carbon::create(2026, 8, 15, 12, 0));
+
+        try {
+            $fixture = $this->envWithSelection();
+            $selection = $fixture['selection'];
+            $outro = $this->createSelection([
+                'enrollment_id' => $selection->enrollment_id,
+                'sitatl' => 'Desligado',
+            ]);
+
+            $currentMonth = (int) now()->month;
+            $futureMonth = $currentMonth + 1;
+            $outroFutureMonth = $futureMonth + 1;
+
+            $atual = Frequency::create([
+                'selection_id' => $selection->id,
+                'student_id' => $selection->student_id,
+                'school_class_id' => $selection->school_class_id,
+                'month' => $currentMonth,
+                'registered' => false,
+            ]);
+            $futura = Frequency::create([
+                'selection_id' => $selection->id,
+                'student_id' => $selection->student_id,
+                'school_class_id' => $selection->school_class_id,
+                'month' => $futureMonth,
+                'registered' => false,
+            ]);
+            $outroRegistro = Frequency::create([
+                'selection_id' => $outro->id,
+                'student_id' => $outro->student_id,
+                'school_class_id' => $outro->school_class_id,
+                'month' => $outroFutureMonth,
+                'registered' => false,
+            ]);
+
+            $this->from('/tutors')->actingAs($fixture['env']['secretaria'])
+                ->patch('/tutors/revoke/'.$selection->id, ['motdes' => 'motivo'])
+                ->assertRedirect();
+
+            $this->assertSame($selection->id, (int) $atual->fresh()->selection_id);
+            $this->assertDatabaseMissing('frequencies', ['id' => $futura->id]);
+            $this->assertSame($outro->id, (int) $outroRegistro->fresh()->selection_id);
+            $this->assertDatabaseHas('frequencies', ['id' => $outroRegistro->id, 'selection_id' => $outro->id]);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_cen_tutor_011_alternancia_nao_altera_outras_inscricoes()
     {
         $fixture = $this->envWithSelection();

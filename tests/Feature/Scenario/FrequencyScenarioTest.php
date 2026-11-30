@@ -253,4 +253,33 @@ class FrequencyScenarioTest extends ScenarioTestCase
 
         $this->assertSame(0, (int) $frequency->fresh()->registered);
     }
+
+    public function test_ctn_006_reposicao_reaproveita_frequencias_sem_duplicar_meses()
+    {
+        $env = $this->seedEnvironment();
+
+        $anterior = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $criadas = Frequency::createFromSelection($anterior);
+        $ids = collect($criadas)->pluck('id')->sort()->values()->all();
+
+        $anterior->update(['sitatl' => 'Desligado']);
+
+        $novo = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $reaproveitadas = Frequency::createFromSelection($novo);
+
+        $frequencias = Frequency::where('student_id', $novo->student_id)
+            ->where('school_class_id', $novo->school_class_id)
+            ->orderBy('month')
+            ->get();
+
+        $this->assertCount(4, $frequencias);
+        $this->assertCount(4, $frequencias->pluck('month')->unique());
+        $this->assertSame($ids, $frequencias->pluck('id')->sort()->values()->all());
+        $this->assertCount(4, $reaproveitadas);
+
+        foreach ($frequencias as $frequency) {
+            $this->assertSame($novo->id, (int) $frequency->selection_id);
+            $this->assertSame((int) $env['term']->year, (int) $frequency->year);
+        }
+    }
 }

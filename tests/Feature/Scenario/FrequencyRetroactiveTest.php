@@ -143,4 +143,27 @@ class FrequencyRetroactiveTest extends ScenarioTestCase
         $this->assertSame($env['term']->id, $frequency->school_term_id);
         $this->assertTrue(Frequency::whereKey($frequency->id)->where('school_term_id', $env['term']->id)->exists());
     }
+
+    public function test_ctn_006_frequencia_reaproveitada_mantem_retificacao_e_novo_vinculo()
+    {
+        $env = $this->seedEnvironment();
+
+        $anterior = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $frequency = Frequency::createFromSelection($anterior)[1];
+
+        $anterior->update(['sitatl' => 'Desligado']);
+
+        $novo = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        Frequency::createFromSelection($novo);
+
+        $frequency->refresh();
+        $this->assertSame($novo->id, (int) $frequency->selection_id);
+        $this->assertSame((int) $env['term']->year, (int) $frequency->year);
+
+        $updateUrl = URL::signedRoute('frequencies.update', ['frequency' => $frequency->id]);
+
+        $this->from('/')->patch($updateUrl, ['registered' => 1])->assertRedirect('/');
+
+        $this->assertSame(1, (int) $frequency->fresh()->registered);
+    }
 }

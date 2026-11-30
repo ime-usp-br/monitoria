@@ -158,7 +158,8 @@ class DeletionGuard
         }
 
         return $this->evaluate([
-            'frequências' => Frequency::where('student_id', $selection->student_id)
+            'frequências' => Frequency::where('selection_id', $selection->getKey())
+                ->where('student_id', $selection->student_id)
                 ->where('school_class_id', $selection->school_class_id)
                 ->count(),
             'autoavaliação' => SelfEvaluation::whereBelongsTo($selection)->count(),
