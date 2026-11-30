@@ -1,9 +1,14 @@
+@php
+    $createRequired = $buttonText === "Cadastrar" ? "required" : "";
+@endphp
+
 <div class="row custom-form-group justify-content-center">
     <div class="col-12 col-md-6 text-md-right">
         <label for="codtur">Código da Turma {{ $buttonText === "Cadastrar" ? "*":"" }}</label>
     </div>
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="codtur" id="codtur"
+            inputmode="numeric" pattern="[0-9]+" title="Informe apenas dígitos" {{ $createRequired }}
             value="{{ old('codtur') ?? $turma->codtur ?? '' }}" {{ $buttonText === "Editar" ? "disabled":"" }}
             {!! \App\Support\FormFeedback::attributes($errors, 'codtur') !!}
         />
@@ -17,6 +22,7 @@
     </div>
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="coddis" id="coddis"
+            {{ $createRequired }}
             value="{{ old('coddis') ?? $turma->coddis ?? ''}}" {{ $buttonText === "Editar" ? "disabled":"" }}
             {!! \App\Support\FormFeedback::attributes($errors, 'coddis') !!}
         />
@@ -30,6 +36,7 @@
     </div>
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:520px;" type="text" name="nomdis" id="nomdis"
+            {{ $createRequired }}
             value="{{ old('nomdis') ?? $turma->nomdis ?? ''}}" {{ $buttonText === "Editar" ? "disabled":"" }}
             {!! \App\Support\FormFeedback::attributes($errors, 'nomdis') !!}
         />
@@ -43,6 +50,7 @@
     </div>
     <div class="col-12 col-md-6">
         <input class="custom-form-control" style="max-width:200px;" type="text" name="tiptur" id="tiptur"
+            {{ $createRequired }}
             value="{{ old('tiptur') ?? $turma->tiptur ?? ''}}" {{ $buttonText === "Editar" ? "disabled":"" }}
             {!! \App\Support\FormFeedback::attributes($errors, 'tiptur') !!}
         />
@@ -55,7 +63,7 @@
         <label for="department_id" >Departamento *</label>
     </div>
     <div class="col-12 col-md-6">
-        <select id="department_id" name="department_id" class="custom-form-control" style="max-width:520px;"
+        <select id="department_id" name="department_id" class="custom-form-control" style="max-width:520px;" required
             {!! \App\Support\FormFeedback::attributes($errors, 'department_id') !!}
         >
                 <option value="" {{ old('department_id') ? '' : 'selected'}}></option>
@@ -109,7 +117,7 @@
     <div class="col-12 col-md-6 text-md-right">
         <span class="font-weight-bold">Professor(a)</span>
     </div>
-    <div class="col-12 col-md-6">
+    <div class="col-12 col-md-6" aria-required="true">
         @foreach($turma->instructors as $instrutor)
             <div id="instrutor-{{ $instrutor->id }}">
                 <input id="instrutores[{{$instrutor->id}}][codpes]" name="instrutores[{{$instrutor->id}}][codpes]" type="hidden" value="{{ $instrutor->codpes }}">
@@ -148,6 +156,7 @@
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="dtainitur" id="dtainitur" autocomplete="off" placeholder="dd/mm/aaaa"
+            pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" title="Informe a data no formato dd/mm/aaaa" required
             value="{{ old('dtainitur') ?? $turma->dtainitur ?? ''}}"
             {!! \App\Support\FormFeedback::attributes($errors, 'dtainitur') !!}
         />
@@ -163,6 +172,7 @@
     <div class="col-12 col-md-6" style="white-space: nowrap;">
         <input class="custom-form-control custom-datepicker" style="max-width:200px;"
             type="text" name="dtafimtur" id="dtafimtur" autocomplete="off" placeholder="dd/mm/aaaa"
+            pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" title="Informe a data no formato dd/mm/aaaa" required
             value="{{ old('dtafimtur') ?? $turma->dtafimtur ?? ''}}"
             {!! \App\Support\FormFeedback::attributes($errors, 'dtafimtur') !!}
         />

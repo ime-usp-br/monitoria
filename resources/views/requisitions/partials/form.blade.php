@@ -63,7 +63,8 @@
                     <label for="requested_number" style="margin-top:5px;">Número de monitores solicitados:*</label>
                 </div>
                 <div class="col-lg-auto">
-                    <input class="custom-form-control" style="max-width:70px;"  type="number" min="1" step="1" name="requested_number" id="requested_number"
+                    <input class="custom-form-control" style="max-width:70px;"  type="number" min="1" step="1" required
+                        name="requested_number" id="requested_number"
                         value="{{ old('requested_number', $turma->requisition->requested_number ?? '1') }}"
                         {!! \App\Support\FormFeedback::attributes($errors, 'requested_number') !!}
                     />
@@ -77,7 +78,7 @@
                 <div class="col-lg-auto pr-0">
                     <span class="font-weight-bold">Atividade(s) que pretende atribuir ao(s) monitor(es):*</span>
                 </div>
-                <div class="col-lg-auto">
+                <div class="col-lg-auto" aria-required="true">
                     @foreach(['Atendimento a alunos',
                             'Correção de listas de exercícios',
                             'Fiscalização de provas'] as $activity)
@@ -98,7 +99,7 @@
                     <label for="priority" style="margin-top:5px;">De acordo com a sua avaliação, o<br> trabalho do monitor nesta disciplina é:*</label>
                 </div>
                 <div class="col-lg-auto">
-                    <select id="priority" name="priority" class="custom-form-control"
+                    <select id="priority" name="priority" class="custom-form-control" required
                         {!! \App\Support\FormFeedback::attributes($errors, 'priority') !!}
                     >
                         <option value=""></option>

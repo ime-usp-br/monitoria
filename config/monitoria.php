@@ -168,5 +168,26 @@ return [
     'forms' => [
         'comments_max' => 1000,
         'text_max' => 1000,
+        // Limite seguro em caracteres para a coluna `enrollments.observacoes`
+        // (TEXT, 65.535 bytes). O validador `max` do Laravel conta caracteres
+        // (mb_strlen), enquanto a coluna limita bytes; em UTF-8 o pior caso é
+        // 4 bytes/char, logo 16.383 caracteres = 65.532 bytes. A interface
+        // espelha este valor para evitar 1406 `Data too long` (RGN-021 / CTN-031).
+        'observacoes_max' => 16383,
+        // Domínio canônico de `enrollments.preferencia_horario`, usado tanto
+        // pelo select quanto pela regra `in:` do Form Request (RGN-021).
+        'enrollment_preference' => ['Diurno', 'Noturno', 'Indiferente'],
+        'mail_template_name_max' => 255,
+        'mail_template_subject_max' => 256,
+        'mail_template_body_max' => 8192,
+        'mail_frequencies' => [
+            'Manual',
+            'Única',
+            'Mensal',
+            'Inicio do período de avaliação',
+            'Final do período de avaliação',
+        ],
+        // Limites já impostos pelos Form Requests de período letivo.
+        'school_term_justificativa_max' => 500,
     ],
 ];

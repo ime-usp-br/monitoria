@@ -4,11 +4,9 @@ namespace Tests\Feature\Scenario;
 
 use App\Enums\SelectionStatus;
 use App\Models\Enrollment;
-use App\Models\SchoolClass;
+use App\Models\Scholarship;
 use App\Models\SchoolRecord;
 use App\Models\SchoolTerm;
-use App\Models\Scholarship;
-use App\Models\Selection;
 use App\Models\Student;
 
 class EnrollmentScenarioTest extends ScenarioTestCase
@@ -197,7 +195,7 @@ class EnrollmentScenarioTest extends ScenarioTestCase
                 'voluntario' => 1,
                 'disponibilidade_diurno' => 1,
                 'disponibilidade_noturno' => 1,
-                'preferencia_horario' => 'Manhã',
+                'preferencia_horario' => 'Diurno',
                 'observacoes' => 'quero monitoria',
                 'scholarships' => [$scholarship->id],
             ])
@@ -243,14 +241,17 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         $cases = [
             'school_class_id_nao_numerico' => ['school_class_id' => 'abc'],
             'preferencia_horario_ausente' => ['preferencia_horario' => null],
-            'observacoes_grande' => ['preferencia_horario' => 'Manhã', 'observacoes' => str_repeat('a', 65501)],
-            'bolsa_inexistente' => ['preferencia_horario' => 'Manhã', 'scholarships' => [999999]],
+            'observacoes_grande' => [
+                'preferencia_horario' => 'Diurno',
+                'observacoes' => str_repeat('a', (int) config('monitoria.forms.observacoes_max') + 1),
+            ],
+            'bolsa_inexistente' => ['preferencia_horario' => 'Diurno', 'scholarships' => [999999]],
         ];
 
         foreach ($cases as $key => $overrides) {
             $payload = array_merge([
                 'school_class_id' => $env['class']->id,
-                'preferencia_horario' => 'Manhã',
+                'preferencia_horario' => 'Diurno',
             ], $overrides);
             $this->actingAs($env['aluno'])->post('/enrollments', $payload)->assertSessionHasErrors();
         }
@@ -297,7 +298,7 @@ class EnrollmentScenarioTest extends ScenarioTestCase
 
         // payload sem os booleanos
         $this->actingAs($env['aluno'])->from('/enrollments')
-            ->put('/enrollments/'.$e1->id, ['preferencia_horario' => 'Manhã'])
+            ->put('/enrollments/'.$e1->id, ['preferencia_horario' => 'Diurno'])
             ->assertRedirect('/enrollments');
 
         $e1->refresh();
@@ -364,7 +365,7 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         $this->actingAs($env['aluno'])->from('/enrollments')
             ->post('/enrollments', [
                 'school_class_id' => $target->id,
-                'preferencia_horario' => 'Manhã',
+                'preferencia_horario' => 'Diurno',
             ])
             ->assertRedirect('/enrollments');
 

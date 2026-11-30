@@ -35,7 +35,7 @@
             $administratorFromEnvironment = $administratorFromEnvironment ?? false;
             $administratorSource = $administratorSource ?? 'LOG_AS_ADMINISTRATOR';
         @endphp
-        <fieldset {!! \App\Support\FormFeedback::attributes($errors, 'roles') !!}>
+        <fieldset aria-required="true" {!! \App\Support\FormFeedback::attributes($errors, 'roles') !!}>
             <legend class="sr-only">Perfis do usuário</legend>
             @foreach ($roles as $role)
                 @if ($role->name === 'Administrador')
@@ -61,7 +61,8 @@
                 @else
                     <div>
                         <input class="checkbox" type="checkbox" name="roles[]" id="role-{{ $role->id }}"
-                            value="{{ $role->name }}" {{ $usuario->roles->contains('name', $role->name) ? 'checked' : '' }} />
+                            value="{{ $role->name }}"
+                            {{ $usuario->roles->contains('name', $role->name) ? 'checked' : '' }} />
                         <label for="role-{{ $role->id }}">{{ $role->name }}</label>
                     </div>
                 @endif

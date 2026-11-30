@@ -183,30 +183,30 @@ function initMailTemplateFrequency() {
         if (value == 'Única') {
             $dateDiv.append(
                 '<div class="col-12 text-left"><label for="sending_date">Data*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" id="sending_date" autocomplete="off"></div>'
+                '<div class="col-12"><input class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" id="sending_date" autocomplete="off" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" title="Informe a data no formato dd/mm/aaaa" required></div>'
             );
             $('.custom-datepicker').datepicker({ showOn: 'both', buttonText: '<i class="far fa-calendar"></i>' });
         } else if (value == 'Mensal') {
             $dateDiv.append(
                 '<div class="col-12 text-left"><label for="sending_date">Dia*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" name="sending_date" id="sending_date"></div>'
+                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" step="1" name="sending_date" id="sending_date" required></div>'
             );
         } else if (value == 'Inicio do período de avaliação') {
             $dateDiv.append(
                 '<div class="col-12 text-left"><label for="sending_date">Dias após o inicio do período*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="0"></div>'
+                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="0" step="1" name="sending_date" id="sending_date" value="0" required></div>'
             );
         } else if (value == 'Final do período de avaliação') {
             $dateDiv.append(
                 '<div class="col-12 text-left"><label for="sending_date">Dias antes do final do período*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="0"></div>'
+                '<div class="col-12"><input class="custom-form-control" style="max-width:80px" type="number" min="0" step="1" name="sending_date" id="sending_date" value="0" required></div>'
             );
         }
 
         if (value != 'Manual') {
             $hourDiv.append(
                 '<div class="col-12 text-left"><label for="sending_hour">Hora*:</label></div>' +
-                '<div class="col-12"><input class="custom-form-control" style="max-width:100px" name="sending_hour" id="sending_hour" type="time"></div>'
+                '<div class="col-12"><input class="custom-form-control" style="max-width:100px" name="sending_hour" id="sending_hour" type="time" required></div>'
             );
         }
     });

@@ -1,3 +1,8 @@
+@php
+    $mailNameMax = (int) config('monitoria.forms.mail_template_name_max', 255);
+    $mailSubjectMax = (int) config('monitoria.forms.mail_template_subject_max', 256);
+    $mailBodyMax = (int) config('monitoria.forms.mail_template_body_max', 8192);
+@endphp
 
 <div class="custom-form-group align-items-center">
     <div class="col-md-12 text-lg-left">
@@ -5,6 +10,7 @@
     </div>
     <div class="col-md-12">
         <input class="custom-form-control" type="text" name="name" id="name"
+            maxlength="{{ $mailNameMax }}" required
             value="{{ old('name') ?? $mailtemplate->name ?? ''}}" 
             {!! \App\Support\FormFeedback::attributes($errors, 'name') !!}
         />
@@ -17,7 +23,7 @@
         <label for="description_and_mail_class">Aplicação*:</label>
     </div>
     <div class="col-md-12">
-        <select class="custom-form-control" type="text" name="description_and_mail_class" id="description_and_mail_class"
+        <select class="custom-form-control" name="description_and_mail_class" id="description_and_mail_class" required
             {!! \App\Support\FormFeedback::attributes($errors, 'description_and_mail_class') !!}
         >
                 <option value="" {{ ($mailtemplate->mail_class) ? '' : 'selected'}}></option>
@@ -44,18 +50,18 @@
             <label for="sending_frequency">Frequência de envio*:</label>
         </div>
         <div class="col-md-10">
-            <select class="custom-form-control" type="text" name="sending_frequency" id="sending_frequency"
+            <select class="custom-form-control" name="sending_frequency" id="sending_frequency" required
                 {!! \App\Support\FormFeedback::attributes($errors, 'sending_frequency') !!}
             >
                     <option value="" {{ ($mailtemplate->sending_frequency) ? '' : 'selected'}}></option>
 
-                @foreach ([
+                @foreach (config('monitoria.forms.mail_frequencies', [
                             "Manual",
                             "Única",
                             "Mensal",
                             "Inicio do período de avaliação",
                             "Final do período de avaliação"
-                        ] as $frequency)
+                        ]) as $frequency)
                     <option value='{{$frequency}}' {{ ( $mailtemplate->sending_frequency === $frequency) ? 'selected' : ''}}>{{ $frequency }}</option>
                 @endforeach
             </select>
@@ -69,6 +75,7 @@
             </div>
             <div class="col-12">
                 <input  class="custom-form-control custom-datepicker" style="max-width:130px" name="sending_date" autocomplete="off" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
+                    pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" title="Informe a data no formato dd/mm/aaaa" required
                     {!! \App\Support\FormFeedback::attributes($errors, 'sending_date') !!}
                 >
             </div>
@@ -77,7 +84,8 @@
                 <label for="sending_date">Dia*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="1" max="31" step="1" required
+                    name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
                     {!! \App\Support\FormFeedback::attributes($errors, 'sending_date') !!}
                 >
             </div>
@@ -86,7 +94,8 @@
                 <label for="sending_date">Dias após o inicio do período*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" step="1" required
+                    name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
                     {!! \App\Support\FormFeedback::attributes($errors, 'sending_date') !!}
                 >
             </div>
@@ -95,7 +104,8 @@
                 <label for="sending_date">Dias antes do final do período*:</label>
             </div>
             <div class="col-12">
-                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
+                <input  class="custom-form-control" style="max-width:80px" type="number" min="0" step="1" required
+                    name="sending_date" id="sending_date" value="{{ old('sending_date', $mailtemplate->sending_date) }}"
                     {!! \App\Support\FormFeedback::attributes($errors, 'sending_date') !!}
                 >
             </div>
@@ -108,7 +118,7 @@
                 <label for="sending_hour">Hora*:</label>
             </div>
             <div class="col-12">
-                <input class="custom-form-control" style="max-width:100px" name="sending_hour" type="time" id="sending_hour" value="{{ old('sending_hour', $mailtemplate->sending_hour) }}"
+                <input class="custom-form-control" style="max-width:100px" name="sending_hour" type="time" id="sending_hour" value="{{ old('sending_hour', $mailtemplate->sending_hour) }}" required
                     {!! \App\Support\FormFeedback::attributes($errors, 'sending_hour') !!}
                 >
             </div>
@@ -123,6 +133,7 @@
     </div>
     <div class="col-md-12">
         <input class="custom-form-control" type="text" name="subject" id="subject"
+            maxlength="{{ $mailSubjectMax }}" required
             value="{{ old('subject') ?? $mailtemplate->subject ?? ''}}" 
             {!! \App\Support\FormFeedback::attributes($errors, 'subject') !!}
         />
@@ -143,7 +154,7 @@
         </button>
     </div>
     <div class="col-md-12">
-        <textarea class="custom-form-control" name="body" id="bodymailtemplate"
+        <textarea class="custom-form-control" name="body" id="bodymailtemplate" maxlength="{{ $mailBodyMax }}" required
             {!! \App\Support\FormFeedback::attributes($errors, 'body') !!}
         >{{ old('body') ?? $mailtemplate->body ?? ''}}</textarea>
         @include('partials.fieldError', ['field' => 'body'])

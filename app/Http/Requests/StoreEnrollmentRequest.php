@@ -23,13 +23,20 @@ class StoreEnrollmentRequest extends FormRequest
      */
     public function rules()
     {
+        $observacoesMax = (int) config('monitoria.forms.observacoes_max', 16383);
+        $preferences = implode(',', (array) config('monitoria.forms.enrollment_preference', [
+            'Diurno',
+            'Noturno',
+            'Indiferente',
+        ]));
+
         $rules = [
             'school_class_id' => 'required|numeric|exists:App\Models\SchoolClass,id',
             'disponibilidade_diurno' => 'sometimes|bool',
             'disponibilidade_noturno' => 'sometimes|bool',
             'voluntario' => 'sometimes|bool',
-            'observacoes' => 'nullable|max:65500',
-            'preferencia_horario' => 'required',
+            'observacoes' => 'nullable|max:'.$observacoesMax,
+            'preferencia_horario' => 'required|in:'.$preferences,
             'scholarships' => 'sometimes|array',
             'scholarships.*' => 'required|numeric|exists:App\Models\Scholarship,id',
         ];

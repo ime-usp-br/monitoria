@@ -25,12 +25,23 @@ class StoreMailTemplateRequest extends FormRequest
      */
     public function rules()
     {
+        $nameMax = (int) config('monitoria.forms.mail_template_name_max', 255);
+        $subjectMax = (int) config('monitoria.forms.mail_template_subject_max', 256);
+        $bodyMax = (int) config('monitoria.forms.mail_template_body_max', 8192);
+        $frequencies = implode(',', (array) config('monitoria.forms.mail_frequencies', [
+            'Manual',
+            'Única',
+            'Mensal',
+            'Inicio do período de avaliação',
+            'Final do período de avaliação',
+        ]));
+
         $rules = [
-            'name' => 'required',
+            'name' => 'required|string|max:'.$nameMax,
             'description_and_mail_class' => 'required',
-            'subject' => ['required', 'max:256', new SafeMailTemplate(), new AllowedMailTemplatePlaceholders()],
-            'body' => ['required', 'max:8192', new SafeMailTemplate(), new AllowedMailTemplatePlaceholders()],
-            'sending_frequency' => 'required',
+            'subject' => ['required', 'max:'.$subjectMax, new SafeMailTemplate, new AllowedMailTemplatePlaceholders],
+            'body' => ['required', 'max:'.$bodyMax, new SafeMailTemplate, new AllowedMailTemplatePlaceholders],
+            'sending_frequency' => 'required|in:'.$frequencies,
             'sending_date' => 'required_unless:sending_frequency,Manual',
             'sending_hour' => 'required_unless:sending_frequency,Manual',
         ];

@@ -71,7 +71,8 @@
                     <label for="student_amount" style="margin-top:5px;">Quantos alunos, em média, você atendeu por plantão?*</label>
                 </div>
                 <div class="col-lg-auto">
-                    <input class="custom-form-control" style="max-width:100px;" type="text" name="student_amount" id="student_amount"
+                    <input class="custom-form-control" style="max-width:100px;" type="number" min="0" step="1" required
+                        name="student_amount" id="student_amount"
                         value="{{ old('student_amount') ?? $selection->selfevaluation->student_amount ?? ''}}"
                         {!! \App\Support\FormFeedback::attributes($errors, 'student_amount') !!}
                     />
@@ -83,7 +84,8 @@
                     <label for="homework_amount" style="margin-top:5px;">Quantas listas de exercício, em média, você corrigiu por mês?*</label>
                 </div>
                 <div class="col-lg-auto">
-                    <input class="custom-form-control" style="max-width:100px;" type="text" name="homework_amount" id="homework_amount"
+                    <input class="custom-form-control" style="max-width:100px;" type="number" min="0" step="1" required
+                        name="homework_amount" id="homework_amount"
                         value="{{ old('homework_amount') ?? $selection->selfevaluation->homework_amount ?? ''}}"
                         {!! \App\Support\FormFeedback::attributes($errors, 'homework_amount') !!}
                     />
@@ -110,7 +112,7 @@
                     <label for="workload" style="margin-top:5px;">Como você classificaria a carga de trabalho?*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
-                    <select class="custom-form-control" style="width:150px" type="text" name="workload" id="workload"
+                    <select class="custom-form-control" style="width:150px" name="workload" id="workload" required
                         {!! \App\Support\FormFeedback::attributes($errors, 'workload') !!}
                     >
                             <option value="" {{ old('workload') ? '' : ($selection->selfevaluation ? '' : 'selected') }}></option>

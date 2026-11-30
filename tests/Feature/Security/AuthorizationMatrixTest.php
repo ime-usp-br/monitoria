@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\SelfEvaluation;
 use App\Services\AuditLogger;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Scenario\ScenarioTestCase;
 
 class AuthorizationMatrixTest extends ScenarioTestCase
@@ -17,7 +18,7 @@ class AuthorizationMatrixTest extends ScenarioTestCase
         $other = $this->aluno();
 
         $this->actingAs($other)
-            ->put('/enrollments/'.$env['enrollment']->id, ['preferencia_horario' => 'Noite'])
+            ->put('/enrollments/'.$env['enrollment']->id, ['preferencia_horario' => 'Noturno'])
             ->assertForbidden();
 
         $this->actingAs($other)
@@ -28,10 +29,10 @@ class AuthorizationMatrixTest extends ScenarioTestCase
         $this->assertDatabaseHas('enrollments', ['id' => $env['enrollment']->id]);
 
         $this->actingAs($env['aluno'])
-            ->put('/enrollments/'.$env['enrollment']->id, ['preferencia_horario' => 'Noite'])
+            ->put('/enrollments/'.$env['enrollment']->id, ['preferencia_horario' => 'Noturno'])
             ->assertRedirect('/enrollments');
 
-        $this->assertSame('Noite', $env['enrollment']->fresh()->preferencia_horario);
+        $this->assertSame('Noturno', $env['enrollment']->fresh()->preferencia_horario);
     }
 
     public function test_self_evaluation_update_is_restricted_to_owner(): void
@@ -204,18 +205,18 @@ class AuthorizationMatrixTest extends ScenarioTestCase
     public function test_school_record_download_requires_record_id_and_permission(): void
     {
         $env = $this->seedEnvironment();
-        \Illuminate\Support\Facades\Storage::put($env["school_record"]->file_path, "pdf");
+        Storage::put($env['school_record']->file_path, 'pdf');
 
-        $this->actingAs($env["secretaria"])
-            ->post("/schoolrecords/download", ["path" => $env["school_record"]->file_path])
-            ->assertSessionHasErrors("schoolrecord_id");
+        $this->actingAs($env['secretaria'])
+            ->post('/schoolrecords/download', ['path' => $env['school_record']->file_path])
+            ->assertSessionHasErrors('schoolrecord_id');
 
-        $this->actingAs($env["secretaria"])
-            ->post("/schoolrecords/download", ["schoolrecord_id" => $env["school_record"]->id])
+        $this->actingAs($env['secretaria'])
+            ->post('/schoolrecords/download', ['schoolrecord_id' => $env['school_record']->id])
             ->assertOk();
 
-        $this->actingAs($env["aluno"])
-            ->post("/schoolrecords/download", ["schoolrecord_id" => $env["school_record"]->id])
+        $this->actingAs($env['aluno'])
+            ->post('/schoolrecords/download', ['schoolrecord_id' => $env['school_record']->id])
             ->assertForbidden();
     }
 

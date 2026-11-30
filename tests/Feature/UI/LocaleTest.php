@@ -30,6 +30,27 @@ class LocaleTest extends TestCase
         $this->assertStringContainsString('Próxima', __('pagination.next'));
     }
 
+    public function test_mensagens_da_paridade_de_validacao_estao_em_portugues(): void
+    {
+        $this->assertSame(
+            'O valor selecionado em preferência de horário é inválido.',
+            __('validation.in', ['attribute' => __('validation.attributes.preferencia_horario')])
+        );
+
+        $this->assertStringContainsString(
+            'observações',
+            __('validation.max.string', [
+                'attribute' => __('validation.attributes.observacoes'),
+                'max' => (int) config('monitoria.forms.observacoes_max'),
+            ])
+        );
+
+        $this->assertStringContainsString(
+            'perfis',
+            __('validation.required', ['attribute' => __('validation.attributes.roles')])
+        );
+    }
+
     public function test_pagina_404_esta_em_portugues_e_mantem_idioma(): void
     {
         $response = $this->get('/rota-que-nao-existe');

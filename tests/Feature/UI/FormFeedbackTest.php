@@ -7,6 +7,7 @@ use App\Http\Requests\StoreSelfEvaluationRequest;
 use App\Http\Requests\UpdateInstructorEvaluationRequest;
 use App\Http\Requests\UpdateSelfEvaluationRequest;
 use App\Models\User;
+use App\Support\CalendarWindow;
 use Tests\Feature\Scenario\ScenarioTestCase;
 
 class FormFeedbackTest extends ScenarioTestCase
@@ -60,6 +61,57 @@ class FormFeedbackTest extends ScenarioTestCase
             ->assertSee('id="period-error"', false);
     }
 
+    /**
+     * CTN-032 — a ação "Cadastrar" de período letivo só aparece para quem tem
+     * `criar periodo letivo`; visualizar não basta.
+     */
+    public function test_ctn_032_acao_cadastrar_de_periodo_so_aparece_com_permissao(): void
+    {
+        $docente = $this->docente();
+
+        $this->actingAs($docente)
+            ->get(route('schoolterms.index'))
+            ->assertOk()
+            ->assertDontSee(route('schoolterms.create'), false);
+
+        $secretaria = $this->secretaria();
+
+        $this->actingAs($secretaria)
+            ->get(route('schoolterms.index'))
+            ->assertOk()
+            ->assertSee(route('schoolterms.create'), false);
+    }
+
+    /**
+     * CTN-032 — múltiplos erros são apresentados por campo, cada um associado
+     * ao seu input por `aria-describedby`/`id` estável.
+     */
+    public function test_ctn_032_multiplos_erros_sao_associados_a_cada_campo(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->from(route('schoolterms.create'))
+            ->post(route('schoolterms.store'), [
+                'year' => '',
+                'period' => '',
+                'status' => '',
+            ])
+            ->assertSessionHasErrors(['year', 'period', 'status']);
+
+        $this->get(route('schoolterms.create'))
+            ->assertOk()
+            ->assertSee('O campo ano é obrigatório.')
+            ->assertSee('O campo período é obrigatório.')
+            ->assertSee('O campo estado é obrigatório.')
+            ->assertSee('aria-invalid="true" aria-describedby="year-error"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="period-error"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="status-error"', false)
+            ->assertSee('id="year-error"', false)
+            ->assertSee('id="period-error"', false)
+            ->assertSee('id="status-error"', false);
+    }
+
     public function test_acoes_irreversiveis_exigem_confirmacao(): void
     {
         $partial = (string) file_get_contents(resource_path('views/partials/deleteConfirm.blade.php'));
@@ -108,7 +160,7 @@ class FormFeedbackTest extends ScenarioTestCase
         $this->actingAs($env['docente'])
             ->get(route('requisitions.index'))
             ->assertOk()
-            ->assertSee(\App\Support\CalendarWindow::formatDateTime($env['requisition']->created_at))
+            ->assertSee(CalendarWindow::formatDateTime($env['requisition']->created_at))
             ->assertDontSee($env['requisition']->created_at->toDateTimeString());
     }
 

@@ -40,11 +40,13 @@
               <li>
                   <a href="{{ route('schoolterms.index') }}">Períodos Letivos</a>
 
-                  <ul>
-                      <li>
-                          <a href="{{ route('schoolterms.create') }}">Cadastrar</a>
-                      </li>
-                  </ul>
+                  @can("criar periodo letivo")
+                      <ul>
+                          <li>
+                              <a href="{{ route('schoolterms.create') }}">Cadastrar</a>
+                          </li>
+                      </ul>
+                  @endcan
               </li>
           @endcan
           @can("visualizar turma")

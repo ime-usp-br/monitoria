@@ -49,13 +49,11 @@
         <label for="preferencia_horario">Preferência de trabalhar no período*:</label>
     </div>
     <div class="col-12 col-md-6">
-        <select id="preferencia_horario" name="preferencia_horario" class="custom-form-control" style="max-width:200px;"
+        <select id="preferencia_horario" name="preferencia_horario" class="custom-form-control" style="max-width:200px;" required
             {!! \App\Support\FormFeedback::attributes($errors, 'preferencia_horario') !!}
         >
             <option value=""></option>
-            @foreach(['Diurno',
-                      'Noturno',
-                      'Indiferente'] as $preferencia)
+            @foreach(config('monitoria.forms.enrollment_preference', ['Diurno', 'Noturno', 'Indiferente']) as $preferencia)
                 <option value="{{ $preferencia }}" {{ isset($inscricao) ? ($inscricao->preferencia_horario==$preferencia ? 'selected' : '') : 
                     ($estudante->hasEnrollmentinEnrollmentPeriod() ? ($estudante->getEnrollmentsInEnrollmentPeriod()[0]->preferencia_horario == $preferencia ? 'selected' : '') : '') }}>{{ $preferencia }}</option>
             @endforeach
@@ -102,9 +100,12 @@
     <div class="col-12 col-md-6">
         <div>
             @include('partials.privacy-notice')
-            <textarea class="custom-form-control" name="observacoes" id="observacoes" maxlength="1000" style="max-width:400px;height:200px"
+            @php $observacoesMax = (int) config('monitoria.forms.observacoes_max', 16383); @endphp
+            <textarea class="custom-form-control" name="observacoes" id="observacoes" maxlength="{{ $observacoesMax }}"
+                style="max-width:400px;height:200px"
                 {!! \App\Support\FormFeedback::attributes($errors, 'observacoes') !!}
             >{{ old('observacoes', isset($inscricao) ? $inscricao->observacoes : '') }}</textarea>
+            <small class="form-text text-muted">Máximo de {{ number_format($observacoesMax, 0, ',', '.') }} caracteres.</small>
             @include('partials.fieldError', ['field' => 'observacoes'])
         </div>
     </div>

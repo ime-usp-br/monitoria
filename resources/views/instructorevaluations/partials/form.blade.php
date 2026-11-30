@@ -73,7 +73,7 @@
                     <label for="ease_of_contact" style="margin-top:5px;">Facilidade de contato:*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
-                    <select class="custom-form-control" style="width:150px" type="text" name="ease_of_contact" id="ease_of_contact"
+                    <select class="custom-form-control" style="width:150px" name="ease_of_contact" id="ease_of_contact" required
                         {!! \App\Support\FormFeedback::attributes($errors, 'ease_of_contact') !!}
                     >
                             <option value="" {{ old('ease_of_contact') ? '' : ($selection->instructorevaluation ? '' : 'selected') }}></option>
@@ -89,7 +89,7 @@
                     <label for="efficiency" style="margin-top:5px;">Eficiência:*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
-                    <select class="custom-form-control" style="width:150px" type="text" name="efficiency" id="efficiency"
+                    <select class="custom-form-control" style="width:150px" name="efficiency" id="efficiency" required
                         {!! \App\Support\FormFeedback::attributes($errors, 'efficiency') !!}
                     >
                             <option value="" {{ old('efficiency') ? '' : ($selection->instructorevaluation ? '' : 'selected') }}></option>
@@ -105,7 +105,7 @@
                     <label for="reliability" style="margin-top:5px;">Confiabilidade:*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
-                    <select class="custom-form-control" style="width:150px" type="text" name="reliability" id="reliability"
+                    <select class="custom-form-control" style="width:150px" name="reliability" id="reliability" required
                         {!! \App\Support\FormFeedback::attributes($errors, 'reliability') !!}
                     >
                             <option value="" {{ old('reliability') ? '' : ($selection->instructorevaluation ? '' : 'selected') }}></option>
@@ -121,7 +121,7 @@
                     <label for="overall" style="margin-top:5px;">Geral:*</label>
                 </div>
                 <div class="col-lg-auto lg-pb-3">
-                    <select class="custom-form-control" style="width:150px" type="text" name="overall" id="overall"
+                    <select class="custom-form-control" style="width:150px" name="overall" id="overall" required
                         {!! \App\Support\FormFeedback::attributes($errors, 'overall') !!}
                     >
                             <option value="" {{ old('overall') ? '' : ($selection->instructorevaluation ? '' : 'selected') }}></option>

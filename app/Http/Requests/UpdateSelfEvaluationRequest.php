@@ -24,13 +24,13 @@ class UpdateSelfEvaluationRequest extends FormRequest
     public function rules()
     {
         return [
-            'student_amount'=>'required|integer',
-            'homework_amount'=>'required|integer',
-            'secondary_activity'=>'sometimes',
-            'workload'=>'required|integer',
-            'workload_reason'=>'sometimes',
-            'comments'=>'sometimes|max:'.config('monitoria.forms.comments_max', 1000),
-            'justificativa'=>'nullable|string|max:1000',
+            'student_amount' => 'required|integer|min:0',
+            'homework_amount' => 'required|integer|min:0',
+            'secondary_activity' => 'sometimes',
+            'workload' => 'required|integer|in:0,1,2',
+            'workload_reason' => 'sometimes',
+            'comments' => 'sometimes|max:'.config('monitoria.forms.comments_max', 1000),
+            'justificativa' => 'nullable|string|max:1000',
         ];
     }
 }

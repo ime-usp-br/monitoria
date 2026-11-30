@@ -4,7 +4,6 @@ namespace Tests\Feature\Scenario;
 
 use App\Enums\SelectionStatus;
 use App\Models\Enrollment;
-use App\Models\SchoolClass;
 use App\Models\SchoolRecord;
 use App\Models\Selection;
 use App\Models\Student;
@@ -31,7 +30,7 @@ class EnrollmentEligibilityTest extends ScenarioTestCase
         $this->from('/enrollments')->actingAs($env['aluno'])
             ->post('/enrollments', [
                 'school_class_id' => $c3->id,
-                'preferencia_horario' => 'Manhã',
+                'preferencia_horario' => 'Diurno',
             ])
             ->assertSessionHasErrors('school_class_id');
 
@@ -51,7 +50,7 @@ class EnrollmentEligibilityTest extends ScenarioTestCase
         $this->from('/enrollments')->actingAs($env['aluno'])
             ->post('/enrollments', [
                 'school_class_id' => $env['class']->id,
-                'preferencia_horario' => 'Manhã',
+                'preferencia_horario' => 'Diurno',
             ])
             ->assertSessionHasErrors('school_record');
 
@@ -72,7 +71,7 @@ class EnrollmentEligibilityTest extends ScenarioTestCase
         $this->from('/enrollments')->actingAs($env['aluno'])
             ->post('/enrollments', [
                 'school_class_id' => $foreign->id,
-                'preferencia_horario' => 'Manhã',
+                'preferencia_horario' => 'Diurno',
             ])
             ->assertSessionHasErrors('school_class_id');
 
@@ -206,7 +205,7 @@ class EnrollmentEligibilityTest extends ScenarioTestCase
         $this->actingAs($env['aluno'])->from('/enrollments')
             ->post('/enrollments', [
                 'school_class_id' => $target->id,
-                'preferencia_horario' => 'Manhã',
+                'preferencia_horario' => 'Diurno',
             ])
             ->assertRedirect('/enrollments');
 
@@ -272,7 +271,7 @@ class EnrollmentEligibilityTest extends ScenarioTestCase
             $this->actingAs($env['aluno'])->from('/enrollments')
                 ->post('/enrollments', [
                     'school_class_id' => $target->id,
-                    'preferencia_horario' => 'Manhã',
+                    'preferencia_horario' => 'Diurno',
                 ])
                 ->assertSessionHasErrors('school_class_id');
 
