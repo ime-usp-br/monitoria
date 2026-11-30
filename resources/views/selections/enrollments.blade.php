@@ -134,7 +134,9 @@
 
                     @foreach($inscricoes as $inscricao)
                         @php
-                            $schoolrecord = $inscricao->student->schoolrecords->firstWhere('schoolterm_id', $schoolterm?->id);
+                            $schoolrecord = $inscricao->student->schoolrecords->first(
+                                fn ($record) => (int) $record->schoolterm_id === (int) $schoolterm?->id && $record->is_current
+                            ) ?? $inscricao->student->schoolrecords->firstWhere('schoolterm_id', $schoolterm?->id);
                             $otherSelection = $inscricao->student->selections->first(fn ($selection) => (int) $selection->school_class_id !== (int) $turma->id && (int) $selection->schoolclass?->school_term_id === (int) $schoolterm?->id);
                         @endphp
                         </thead>

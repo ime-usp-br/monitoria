@@ -51,10 +51,13 @@
                             <td class="text-center">{{ $inscricao->student->codpes }}</td>
                             <td style="white-space: nowrap;">{{ $inscricao->student->nome_exibicao }}</td>
                             <td class="text-center">
-                                @if($inscricao->student->schoolrecords()->whereBelongsTo($inscricao->schoolclass->schoolterm)->first())
+                                @php
+                                    $schoolrecord = $inscricao->student->currentSchoolRecordForTerm($inscricao->schoolclass->schoolterm);
+                                @endphp
+                                @if($schoolrecord)
                                     <form method="POST" action="{{ route('schoolrecords.download') }}" target="_blank">
                                         @csrf
-                                        <input type='hidden' name='schoolrecord_id' value="{{ $inscricao->student->schoolrecords()->whereBelongsTo($inscricao->schoolclass->schoolterm)->first()->id }}">
+                                        <input type='hidden' name='schoolrecord_id' value="{{ $schoolrecord->id }}">
                                         <button class="btn btn-link"
                                             data-toggle="tooltip" data-placement="top"
                                             title="Download" aria-label="Download"

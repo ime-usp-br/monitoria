@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use App\Models\SchoolRecord;
+use App\Models\SchoolTerm;
 use App\Models\Student;
 use App\Models\Enrollment;
 use App\Services\DepartmentScope;
@@ -63,20 +64,21 @@ class SchoolRecordController extends Controller
         }
 
         $validated = $request->validated();
+        $student = Student::where(['codpes'=>Auth::user()->codpes])->firstOrFail();
 
-        DB::transaction(function () use ($validated, $schoolterm) {
-            $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
+        // O I/O de storage fica fora da transação/lock para não reter o lock
+        // do aluno durante a escrita do arquivo (FIS-003).
+        $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
 
-            $historico = new SchoolRecord;
+        try {
+            $this->createVersion($student, $schoolterm, $path);
+        } catch (\Throwable $exception) {
+            // Se a transação falhar, o arquivo já gravado não deve ficar órfão.
+            Storage::delete($path);
 
-            $historico->file_path = $path;
+            throw $exception;
+        }
 
-            $historico->schoolterm()->associate($schoolterm);
-            $historico->student()->associate(Student::where(['codpes'=>Auth::user()->codpes])->first());
-
-            $historico->save();
-        });
-        
         return redirect(route('enrollments.index'));
     }
 
@@ -124,13 +126,26 @@ class SchoolRecordController extends Controller
 
         $validated = $request->validated();
 
-        DB::transaction(function () use ($validated, $schoolterm, $schoolRecord) {
-            $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
+        // O reenvio pela UI é o segundo envio real do aluno: deve gerar uma
+        // nova versão vigente e preservar a anterior (RGN-019/CTN-029).
+        abort_unless(
+            (int) $schoolRecord->schoolterm_id === (int) $schoolterm->getKey(),
+            403
+        );
 
-            $schoolRecord->file_path = $path;
+        $path = $validated['file']->store($schoolterm->year . $schoolterm->period[0]);
 
-            $schoolRecord->save();
-        });
+        try {
+            $this->createVersion(
+                Student::findOrFail($schoolRecord->student_id),
+                $schoolterm,
+                $path
+            );
+        } catch (\Throwable $exception) {
+            Storage::delete($path);
+
+            throw $exception;
+        }
 
         Session::flash('alert-success', 'Histórico atualizado com sucesso');
         
@@ -146,6 +161,40 @@ class SchoolRecordController extends Controller
     public function destroy(SchoolRecord $schoolRecord)
     {
         //
+    }
+
+    /**
+     * Cria uma nova versão vigente do histórico e desmarca as anteriores.
+     *
+     * A serialização por `lockForUpdate` no aluno garante que a numeração de
+     * versões e a marcação de vigência nunca concorram (CTN-029). O caminho do
+     * arquivo é recebido já gravado, mantendo o I/O fora da transação.
+     */
+    private function createVersion(Student $student, SchoolTerm $schoolterm, string $path): SchoolRecord
+    {
+        return DB::transaction(function () use ($student, $schoolterm, $path) {
+            Student::whereKey($student->getKey())->lockForUpdate()->firstOrFail();
+
+            $versions = SchoolRecord::where('student_id', $student->getKey())
+                ->where('schoolterm_id', $schoolterm->getKey());
+
+            $nextVersion = ((int) (clone $versions)->max('version')) + 1;
+
+            (clone $versions)->where('is_current', true)->update(['is_current' => false]);
+
+            $historico = new SchoolRecord;
+
+            $historico->file_path = $path;
+            $historico->version = $nextVersion;
+            $historico->is_current = true;
+
+            $historico->schoolterm()->associate($schoolterm);
+            $historico->student()->associate($student);
+
+            $historico->save();
+
+            return $historico;
+        });
     }
 
     public function download(DownloadSchoolRecordRequest $request)

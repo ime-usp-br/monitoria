@@ -104,9 +104,7 @@ class EnrollmentEligibility
         ?string $reason = null,
         ?User $actor = null
     ): void {
-        $hasRecord = $student->schoolrecords()
-            ->whereBelongsTo($term, 'schoolterm')
-            ->exists();
+        $hasRecord = $student->currentSchoolRecordForTerm($term) !== null;
 
         if ($hasRecord) {
             return;

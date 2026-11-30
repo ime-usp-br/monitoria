@@ -138,22 +138,31 @@ class StudentSchoolRecordScenarioTest extends ScenarioTestCase
         $this->actingAs($aluno)->post('/schoolRecords', ['file' => UploadedFile::fake()->create('x.pdf', 1100, 'application/pdf')])->assertSessionHasErrors('file');
     }
 
-    public function test_cen_schoolrecord_004_update_substitui_o_arquivo_no_lugar()
+    public function test_cen_schoolrecord_004_update_versiona_e_preserva_versao_anterior()
     {
         $term = $this->createOpenTerm();
         $student = $this->createStudent(['codpes' => $aluno = mt_rand(10000000, 99999999)]);
-        $this->createSchoolRecord($student, $term, '20261/antigo.pdf');
+        $original = $this->createSchoolRecord($student, $term, '20261/antigo.pdf');
         $alunoUser = $this->aluno(['codpes' => $student->codpes], $student);
-        $record = $student->schoolrecords()->first();
 
-        $this->actingAs($alunoUser)->from('/schoolRecords')
-            ->put('/schoolRecords/'.$record->id, ['file' => UploadedFile::fake()->create('novo.pdf', 100, 'application/pdf')])
+        $this->actingAs($alunoUser)->from('/enrollments')
+            ->patch('/schoolRecords/'.$original->id, ['file' => UploadedFile::fake()->create('novo.pdf', 100, 'application/pdf')])
             ->assertRedirect(route('enrollments.index'));
 
-        $record->refresh();
-        $this->assertSame(1, SchoolRecord::count());
-        $this->assertNotSame('20261/antigo.pdf', $record->file_path);
-        $this->assertStringNotContainsString('antigo', $record->file_path);
+        $records = SchoolRecord::where('student_id', $student->id)->orderBy('version')->get();
+
+        $this->assertCount(2, $records);
+        $this->assertSame([1, 2], $records->pluck('version')->all());
+        $this->assertSame(1, $records->where('is_current', true)->count());
+
+        $original->refresh();
+        $this->assertSame('20261/antigo.pdf', $original->file_path);
+        $this->assertFalse((bool) $original->is_current);
+
+        $current = $records->firstWhere('is_current', true);
+        $this->assertSame(2, (int) $current->version);
+        $this->assertNotSame('20261/antigo.pdf', $current->file_path);
+        $this->assertStringNotContainsString('antigo', $current->file_path);
     }
 
     public function test_cen_schoolrecord_005_download_valida_existencia_no_storage()
@@ -203,21 +212,83 @@ class StudentSchoolRecordScenarioTest extends ScenarioTestCase
         $this->assertDatabaseHas('school_records', ['id' => $record->id]);
     }
 
-    public function test_cen_schoolrecord_007_unicidade_de_historico_por_aluno_e_periodo()
+    public function test_ctn_029_dois_envios_mantem_uma_unica_versao_vigente_e_preservam_as_anteriores()
     {
-        $term = $this->createOpenTerm();
-        $student = $this->createStudent();
-        $this->createSchoolRecord($student, $term, '20261/um.pdf');
+        $this->createOpenTerm();
+        $aluno = $this->aluno();
+        $student = Student::where('codpes', $aluno->codpes)->firstOrFail();
 
-        try {
-            SchoolRecord::create([
-                'student_id' => $student->id,
-                'schoolterm_id' => $term->id,
-                'file_path' => '20261/dois.pdf',
-            ]);
-            $this->fail('Esperava violacao de unicidade em (student_id, schoolterm_id).');
-        } catch (\Illuminate\Database\QueryException $e) {
-            $this->assertSame(1, SchoolRecord::count());
-        }
+        $firstFile = UploadedFile::fake()->create('historico-v1.pdf', 100, 'application/pdf');
+        $this->actingAs($aluno)->from('/schoolRecords/create')
+            ->post('/schoolRecords', ['file' => $firstFile])
+            ->assertRedirect(route('enrollments.index'));
+
+        $first = SchoolRecord::where('student_id', $student->id)->firstOrFail();
+        $this->assertSame(1, (int) $first->version);
+        $this->assertTrue((bool) $first->is_current);
+
+        $secondFile = UploadedFile::fake()->create('historico-v2.pdf', 100, 'application/pdf');
+        $this->actingAs($aluno)->from('/schoolRecords/create')
+            ->post('/schoolRecords', ['file' => $secondFile])
+            ->assertRedirect(route('enrollments.index'));
+
+        $records = SchoolRecord::where('student_id', $student->id)->orderBy('version')->get();
+
+        $this->assertCount(2, $records);
+        $this->assertSame([1, 2], $records->pluck('version')->all());
+        $this->assertSame(1, $records->where('is_current', true)->count());
+
+        $current = $records->firstWhere('is_current', true);
+        $this->assertSame(2, (int) $current->version);
+        $this->assertSame($first->file_path, $records->firstWhere('version', 1)->file_path);
+        $this->assertNotSame($first->file_path, $current->file_path);
+
+        // A elegibilidade usa exclusivamente a versão vigente.
+        $this->assertSame(
+            $current->id,
+            Student::whereKey($student->getKey())->firstOrFail()->getSchoolRecordFromOpenSchoolTerm()->id
+        );
+    }
+
+    public function test_ctn_029b_reenvio_pela_ui_cria_nova_versao_vigente_e_preserva_anterior()
+    {
+        $this->createOpenTerm();
+        $aluno = $this->aluno();
+        $student = Student::where('codpes', $aluno->codpes)->firstOrFail();
+
+        $this->actingAs($aluno)->from('/schoolRecords/create')
+            ->post('/schoolRecords', ['file' => UploadedFile::fake()->create('historico-v1.pdf', 100, 'application/pdf')])
+            ->assertRedirect(route('enrollments.index'));
+
+        $v1 = SchoolRecord::where('student_id', $student->id)
+            ->where('is_current', true)
+            ->firstOrFail();
+        $v1Path = $v1->file_path;
+
+        // Reenvio pelo caminho real da UI: PATCH no registro vigente.
+        $this->actingAs($aluno)->from('/enrollments')
+            ->patch('/schoolRecords/'.$v1->id, ['file' => UploadedFile::fake()->create('historico-v2.pdf', 100, 'application/pdf')])
+            ->assertRedirect(route('enrollments.index'));
+
+        $records = SchoolRecord::where('student_id', $student->id)->orderBy('version')->get();
+
+        $this->assertCount(2, $records);
+        $this->assertSame([1, 2], $records->pluck('version')->all());
+        $this->assertSame(1, $records->where('is_current', true)->count());
+
+        $v1->refresh();
+        $this->assertSame($v1Path, $v1->file_path);
+        $this->assertFalse((bool) $v1->is_current);
+
+        $v2 = $records->firstWhere('is_current', true);
+        $this->assertSame(2, (int) $v2->version);
+        $this->assertNotSame($v1Path, $v2->file_path);
+        $this->assertSame($v2->id, $student->fresh()->getSchoolRecordFromOpenSchoolTerm()->id);
+
+        // Versões históricas preservadas não podem ser reescritas por id.
+        $this->actingAs($aluno)
+            ->patch('/schoolRecords/'.$v1->id, ['file' => UploadedFile::fake()->create('historico-v3.pdf', 100, 'application/pdf')])
+            ->assertForbidden();
+        $this->assertCount(2, SchoolRecord::where('student_id', $student->id)->get());
     }
 }

@@ -23,7 +23,11 @@ class SchoolRecordPolicy
 
     public function update(User $user, SchoolRecord $schoolRecord): bool
     {
-        return $user->hasRole('Aluno') && $this->owns($user, $schoolRecord);
+        // Apenas a versão vigente pode ser reenviada; versões históricas
+        // preservadas para retenção jamais são reescritas (RGN-019/CTN-029).
+        return $user->hasRole('Aluno')
+            && $this->owns($user, $schoolRecord)
+            && (bool) $schoolRecord->is_current;
     }
 
     public function download(User $user, SchoolRecord $schoolRecord): bool

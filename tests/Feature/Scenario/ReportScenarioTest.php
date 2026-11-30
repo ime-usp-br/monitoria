@@ -7,6 +7,7 @@ use App\Models\SchoolTerm;
 use App\Services\Reports\ReportData;
 use App\Services\Reports\ReportGraphService;
 use App\Services\Reports\ReportPdfRenderer;
+use App\Services\Reports\ReportService;
 
 class ReportScenarioTest extends ScenarioTestCase
 {
@@ -181,6 +182,36 @@ class ReportScenarioTest extends ScenarioTestCase
             [['tipo' => 'Graduação', 'local' => 'IME', 'count' => 2]],
             $payload['courses']
         );
+    }
+
+    public function test_ctn_027_turma_fora_dos_quatro_departamentos_aparece_em_outros(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $otherDepartment = $this->department('FMA', '7777');
+        $otherClass = $this->createSchoolClass([
+            'school_term_id' => $env['term']->id,
+            'department_id' => $otherDepartment->id,
+            'coddis' => 'FMA0101',
+            'codtur' => '2026199',
+        ]);
+
+        $enrollment = $this->createEnrollment([
+            'student_id' => $this->createStudent(['nompes' => 'Aluno Fora Dos Departamentos'])->id,
+            'school_class_id' => $otherClass->id,
+        ]);
+        $this->createSelection(['enrollment_id' => $enrollment->id]);
+
+        $data = app(ReportService::class)->forTerm($env['term']);
+
+        $this->assertSame(1, $data->department(ReportService::OTHER_DEPARTMENT_KEY, 'classes'));
+        $this->assertSame(1, $data->department(ReportService::OTHER_DEPARTMENT_KEY, 'elected'));
+        $this->assertCount(1, $data->internalTables[ReportService::OTHER_DEPARTMENT_KEY]);
+        $this->assertCount(1, $data->externalTables[ReportService::OTHER_DEPARTMENT_KEY]);
+
+        $latex = view('reports.latex', ['data' => $data])->render();
+        $this->assertStringContainsString('Outros/Interdepartamental', $latex);
+        $this->assertStringContainsString('fora dos quatro departamentos oficiais', $latex);
     }
 
     public function test_ctn_012_relatorio_externo_declara_serie_oficial_de_eleitos(): void

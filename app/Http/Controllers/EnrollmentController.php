@@ -379,7 +379,9 @@ class EnrollmentController extends Controller
                 }
             })
             ->with([
-                'schoolrecords' => fn ($query) => $query->where('schoolterm_id', $schoolterm->id),
+                'schoolrecords' => fn ($query) => $query
+                    ->where('schoolterm_id', $schoolterm->id)
+                    ->where('is_current', true),
                 'enrollments' => fn ($query) => $query
                     ->whereHas('schoolclass', function ($query) use ($schoolterm, $departmentId) {
                         $query->whereBelongsTo($schoolterm);

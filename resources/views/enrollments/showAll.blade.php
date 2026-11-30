@@ -57,10 +57,13 @@
                                 <td style="white-space: nowrap;">{{ $aluno->nome_exibicao }}</td>
                                 <td style="white-space: nowrap;">{{ $aluno->codema }}</td>
                                 <td style="text-align: center">
-                                    @if($aluno->schoolrecords->first())
+                                    @php
+                                        $schoolrecord = $aluno->schoolrecords->firstWhere('is_current', true) ?? $aluno->schoolrecords->first();
+                                    @endphp
+                                    @if($schoolrecord)
                                         <form method="POST" action="{{ route('schoolrecords.download') }}" target="_blank">
                                             @csrf
-                                            <input type='hidden' name='schoolrecord_id' value="{{ $aluno->schoolrecords->first()->id }}">
+                                            <input type='hidden' name='schoolrecord_id' value="{{ $schoolrecord->id }}">
                                             <button class="btn btn-link"
                                                 data-toggle="tooltip" data-placement="top"
                                                 title="Baixar Histórico Escolar" aria-label="Baixar Histórico Escolar"

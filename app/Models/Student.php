@@ -105,7 +105,21 @@ class Student extends Model
             return null;
         }
 
-        return $this->schoolrecords()->whereBelongsTo($term, 'schoolterm')->first();
+        return $this->currentSchoolRecordForTerm($term);
+    }
+
+    /**
+     * Versão vigente do histórico do aluno no período (RGN-019/CTN-029).
+     * Versões anteriores ficam preservadas, mas nunca são usadas como atual.
+     */
+    public function currentSchoolRecordForTerm(SchoolTerm|int $term): ?SchoolRecord
+    {
+        $termId = $term instanceof SchoolTerm ? $term->getKey() : $term;
+
+        return $this->schoolrecords()
+            ->where('schoolterm_id', $termId)
+            ->where('is_current', true)
+            ->first();
     }
 
     public function hasEnrollmentInEnrollmentPeriod()

@@ -74,21 +74,23 @@ Foram eleitos {!! $data->totals['elected'] !!} monitores no total, sendo
 {!! $data->department('MAT', 'elected') !!} do Departamento de Matemática.
 Há ainda {!! $data->totals['pending'] !!} seleções aguardando confirmação e {!! $data->totals['refused'] !!} recusadas, apresentadas em séries separadas.
 
+Há {!! $data->department('OUTROS', 'classes') !!} turmas de departamentos fora dos quatro departamentos oficiais. Elas são contabilizadas na linha ``Outros/Interdepartamental'', com nota explícita, e não são omitidas dos totais.
+
 \textbf{Série oficial:} consideram-se ``monitores eleitos'' exclusivamente as seleções com situação \textit{Ativo} ou \textit{Concluído}. Seleções \textit{Aguardando Confirmação} e \textit{Recusado} não integram o total de eleitos e são apresentadas em colunas separadas.
 
 \begin{table}[h]
     \caption{Resumo dos dados gerais.}
     \begin{center}
-        \begin{tabular}{ l c c c c c }
+        \begin{tabular}{ l c c c c c c }
             \hline
-            & Total & MAC & MAP & MAE & MAT\\
+            & Total & MAC & MAP & MAE & MAT & Outros\\
             \hline
-            Turmas & {!! $data->totals['classes'] !!} & {!! $data->department('MAC', 'classes') !!} & {!! $data->department('MAP', 'classes') !!} & {!! $data->department('MAE', 'classes') !!} & {!! $data->department('MAT', 'classes') !!} \\
-            Vagas solicitadas & {!! $data->totals['requested'] !!} & {!! $data->department('MAC', 'requested') !!} & {!! $data->department('MAP', 'requested') !!} & {!! $data->department('MAE', 'requested') !!} & {!! $data->department('MAT', 'requested') !!} \\
-            Inscrições & {!! $data->totals['enrollments'] !!} & {!! $data->department('MAC', 'enrollments') !!} & {!! $data->department('MAP', 'enrollments') !!} & {!! $data->department('MAE', 'enrollments') !!} & {!! $data->department('MAT', 'enrollments') !!} \\
-            Monitores eleitos & {!! $data->totals['elected'] !!} & {!! $data->department('MAC', 'elected') !!} & {!! $data->department('MAP', 'elected') !!} & {!! $data->department('MAE', 'elected') !!} & {!! $data->department('MAT', 'elected') !!} \\
-            Aguardando confirmação & {!! $data->totals['pending'] !!} & {!! $data->department('MAC', 'pending') !!} & {!! $data->department('MAP', 'pending') !!} & {!! $data->department('MAE', 'pending') !!} & {!! $data->department('MAT', 'pending') !!} \\
-            Recusados & {!! $data->totals['refused'] !!} & {!! $data->department('MAC', 'refused') !!} & {!! $data->department('MAP', 'refused') !!} & {!! $data->department('MAE', 'refused') !!} & {!! $data->department('MAT', 'refused') !!} \\
+            Turmas & {!! $data->totals['classes'] !!} & {!! $data->department('MAC', 'classes') !!} & {!! $data->department('MAP', 'classes') !!} & {!! $data->department('MAE', 'classes') !!} & {!! $data->department('MAT', 'classes') !!} & {!! $data->department('OUTROS', 'classes') !!} \\
+            Vagas solicitadas & {!! $data->totals['requested'] !!} & {!! $data->department('MAC', 'requested') !!} & {!! $data->department('MAP', 'requested') !!} & {!! $data->department('MAE', 'requested') !!} & {!! $data->department('MAT', 'requested') !!} & {!! $data->department('OUTROS', 'requested') !!} \\
+            Inscrições & {!! $data->totals['enrollments'] !!} & {!! $data->department('MAC', 'enrollments') !!} & {!! $data->department('MAP', 'enrollments') !!} & {!! $data->department('MAE', 'enrollments') !!} & {!! $data->department('MAT', 'enrollments') !!} & {!! $data->department('OUTROS', 'enrollments') !!} \\
+            Monitores eleitos & {!! $data->totals['elected'] !!} & {!! $data->department('MAC', 'elected') !!} & {!! $data->department('MAP', 'elected') !!} & {!! $data->department('MAE', 'elected') !!} & {!! $data->department('MAT', 'elected') !!} & {!! $data->department('OUTROS', 'elected') !!} \\
+            Aguardando confirmação & {!! $data->totals['pending'] !!} & {!! $data->department('MAC', 'pending') !!} & {!! $data->department('MAP', 'pending') !!} & {!! $data->department('MAE', 'pending') !!} & {!! $data->department('MAT', 'pending') !!} & {!! $data->department('OUTROS', 'pending') !!} \\
+            Recusados & {!! $data->totals['refused'] !!} & {!! $data->department('MAC', 'refused') !!} & {!! $data->department('MAP', 'refused') !!} & {!! $data->department('MAE', 'refused') !!} & {!! $data->department('MAT', 'refused') !!} & {!! $data->department('OUTROS', 'refused') !!} \\
             \hline
         \end{tabular}
     \end{center}
@@ -118,7 +120,7 @@ A figura abaixo mostra a relação de monitorias dos departamentos ao longo do t
 @foreach($data->departmentAbbreviations() as $abbr)
 @php($rows = $data->externalTables[$abbr] ?? [])
 @if(count($rows) > 0)
-\subsection*{Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}}
+\subsection*{@if($abbr === \App\Services\Reports\ReportService::OTHER_DEPARTMENT_KEY){!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}@else Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}@endif}
 
 \begin{footnotesize}
 \begin{longtable}{c  c  p{5cm}  p{5cm} c c c c}

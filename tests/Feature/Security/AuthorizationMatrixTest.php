@@ -4,6 +4,7 @@ namespace Tests\Feature\Security;
 
 use App\Models\InstructorEvaluation;
 use App\Models\SchoolClass;
+use App\Models\SchoolRecord;
 use App\Models\SelfEvaluation;
 use App\Services\AuditLogger;
 use Illuminate\Http\UploadedFile;
@@ -123,7 +124,20 @@ class AuthorizationMatrixTest extends ScenarioTestCase
             ])
             ->assertRedirect(route('enrollments.index'));
 
-        $this->assertNotSame('20261/historico.pdf', $env['school_record']->fresh()->file_path);
+        // O reenvio versiona: a versão anterior é preservada e a nova passa a
+        // ser a única vigente (RGN-019/CTN-029).
+        $this->assertSame('20261/historico.pdf', $env['school_record']->fresh()->file_path);
+
+        $versions = SchoolRecord::where('student_id', $env['student']->id)
+            ->orderBy('version')
+            ->get();
+
+        $this->assertCount(2, $versions);
+        $this->assertSame([1, 2], $versions->pluck('version')->all());
+        $this->assertSame(1, $versions->where('is_current', true)->count());
+
+        $current = $versions->firstWhere('is_current', true);
+        $this->assertNotSame('20261/historico.pdf', $current->file_path);
     }
 
     public function test_requisition_update_is_restricted_to_owning_instructor(): void

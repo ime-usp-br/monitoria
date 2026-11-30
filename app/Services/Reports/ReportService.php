@@ -27,6 +27,15 @@ class ReportService
         'MAT' => 'Matemática',
     ];
 
+    /**
+     * Linha de agrupamento para turmas cujo departamento está fora dos quatro
+     * departamentos oficiais (RGN-019/CTN-027). O escopo é explícito e nunca
+     * omite turmas reais (RRS-008).
+     */
+    public const OTHER_DEPARTMENT_KEY = 'OUTROS';
+
+    public const OTHER_DEPARTMENT_NAME = 'Outros/Interdepartamental';
+
     public function forTerm(SchoolTerm $term, ?User $viewer = null): ReportData
     {
         // INV-003/RGN-012: Membro de Comissão só enxerga o próprio
@@ -68,10 +77,25 @@ class ReportService
         $internalTables = [];
         $externalTables = [];
 
-        foreach (self::DEPARTMENTS as $abbreviation => $name) {
-            $departmentClasses = $classes->filter(
-                fn (SchoolClass $class) => strtoupper((string) $class->department?->nomabvset) === $abbreviation
-            );
+        $officialAbbreviations = array_keys(self::DEPARTMENTS);
+        $otherClasses = $classes->reject(
+            fn (SchoolClass $class) => in_array(
+                $this->departmentAbbreviation($class),
+                $officialAbbreviations,
+                true
+            )
+        );
+
+        $departmentDefinitions = self::DEPARTMENTS + [
+            self::OTHER_DEPARTMENT_KEY => self::OTHER_DEPARTMENT_NAME,
+        ];
+
+        foreach ($departmentDefinitions as $abbreviation => $name) {
+            $departmentClasses = $abbreviation === self::OTHER_DEPARTMENT_KEY
+                ? $otherClasses
+                : $classes->filter(
+                    fn (SchoolClass $class) => $this->departmentAbbreviation($class) === $abbreviation
+                );
 
             $departmentSelections = $this->classifySelections(
                 $departmentClasses->flatMap(fn (SchoolClass $class) => $class->selections)
@@ -255,6 +279,17 @@ class ReportService
     private function referenceRequestedNumber(SchoolClass $class): int
     {
         return (int) ($class->requisitions->first()?->requested_number ?? 0);
+    }
+
+    /**
+     * Sigla departamental normalizada; ausência de departamento também cai em
+     * "Outros/Interdepartamental" em vez de desaparecer do relatório.
+     */
+    private function departmentAbbreviation(SchoolClass $class): ?string
+    {
+        $abbreviation = strtoupper(trim((string) $class->department?->nomabvset));
+
+        return $abbreviation === '' ? null : $abbreviation;
     }
 
     /**
