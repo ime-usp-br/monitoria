@@ -33,6 +33,45 @@ class DocsConsistencyTest extends TestCase
         }
     }
 
+    public function test_licenca_interna_esta_registrada_sem_declaracao_mit(): void
+    {
+        $composerRaw = (string) file_get_contents(base_path('composer.json'));
+
+        $this->assertStringNotContainsString('"license": "MIT"', $composerRaw);
+
+        $composer = json_decode($composerRaw, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertNotSame('MIT', $composer['license'] ?? null, 'composer.json não pode declarar MIT.');
+        $this->assertSame('proprietary', $composer['license'] ?? null, 'composer.json deve declarar licença interna/proprietária.');
+
+        $license = (string) file_get_contents(base_path('LICENSE'));
+        $this->assertStringContainsString('PND-014', $license);
+        $this->assertStringContainsStringIgnoringCase('uso interno', $license);
+
+        foreach (['README.md', 'docs/CONSOLIDADO_DECISOES.md'] as $relative) {
+            $content = (string) file_get_contents(base_path($relative));
+
+            $this->assertStringContainsString(
+                'PND-014',
+                $content,
+                "{$relative} deve registrar a licença interna com referência a PND-014."
+            );
+
+            foreach ([
+                'MIT License',
+                'licensed under the MIT',
+                'licenciado sob a MIT',
+                'distribuído sob a licença MIT',
+                'distribuida sob a licença MIT',
+            ] as $affirmative) {
+                $this->assertStringNotContainsStringIgnoringCase(
+                    $affirmative,
+                    $content,
+                    "{$relative} não pode afirmar distribuição MIT."
+                );
+            }
+        }
+    }
+
     public function test_documentos_normativos_nao_promovem_termos_obsoletos(): void
     {
         foreach (self::NORMATIVE_DOCS as $relative) {
@@ -112,7 +151,7 @@ class DocsConsistencyTest extends TestCase
     }
 
     /**
-     * @param array<int, string> $lines
+     * @param  array<int, string>  $lines
      */
     private function contextAround(array $lines, int $index): string
     {

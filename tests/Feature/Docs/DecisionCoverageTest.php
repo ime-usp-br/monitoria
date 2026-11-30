@@ -32,4 +32,26 @@ class DecisionCoverageTest extends TestCase
 
         $this->assertStringContainsString('CEN-', $coverage, 'A matriz E2E deve conter cenários CEN-*.');
     }
+
+    public function test_decisao_de_licenca_interna_sem_declaracao_mit_esta_coberta(): void
+    {
+        $composerRaw = (string) file_get_contents(base_path('composer.json'));
+        $composer = json_decode($composerRaw, true, 512, JSON_THROW_ON_ERROR);
+        $consolidado = (string) file_get_contents(base_path('docs/CONSOLIDADO_DECISOES.md'));
+        $readme = (string) file_get_contents(base_path('README.md'));
+
+        $this->assertStringNotContainsString('"license": "MIT"', $composerRaw);
+        $this->assertSame('proprietary', $composer['license'] ?? null);
+
+        foreach (['DOS-029', 'RGN-020', 'CTN-030', 'PND-014'] as $reference) {
+            $this->assertStringContainsString(
+                $reference,
+                $consolidado,
+                "{$reference} deve estar registrado no consolidado de decisões."
+            );
+        }
+
+        $this->assertStringContainsString('PND-014', $readme);
+        $this->assertStringContainsString('não pode ser distribuído como MIT', $readme);
+    }
 }

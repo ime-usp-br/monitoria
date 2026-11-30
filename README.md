@@ -34,6 +34,19 @@ com caminho de pasta e sem expor o caminho interno do storage (`DEC-23`).
 Nomes internos legados que já funcionam são preservados de propósito: a coluna
 `schoolterm_id` e a rota `/schoolRecords` não são renomeadas (`DEC-25`).
 
+## Licença e modelo de distribuição
+
+O Sistema de Monitoria é **de uso interno e proprietário do IME-USP**. O projeto
+não é software de código aberto e **não pode ser distribuído como MIT**
+(`DOS-029`, `RGN-020`). A declaração `license: MIT` foi removida de
+`composer.json`, que passa a declarar `license: proprietary`; o texto de uso
+interno está em [`LICENSE`](LICENSE).
+
+O parecer jurídico sobre o modelo de distribuição, as obrigações decorrentes das
+dependências de terceiros (incluindo as licenças GPL) e o texto definitivo da
+licença está registrado na pendência `PND-014` (`RRS-009`). Até a conclusão
+desse parecer, qualquer publicação ou distribuição permanece bloqueada.
+
 <br />
 
 ## Deploy (dev, homologação e produção)

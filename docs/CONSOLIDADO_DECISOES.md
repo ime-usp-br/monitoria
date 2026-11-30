@@ -269,6 +269,16 @@ Todas as decisões abaixo respeitam a realidade operacional do **IME/USP**:
   - Manter a suíte E2E rodando apenas em **Chromium**.
   - Versionar este **Consolidado Oficial de Decisões** e toda a documentação unificada no Git.
 
+### 2.4 Licença interna e vedação de distribuição como MIT
+
+- **Referências:** `[DOS-029, RGN-020, CTN-030, RRS-009, PND-014]`
+- **Decisão registrada:** **Licença interna/proprietária — uso interno do IME-USP, com remoção da declaração `license: MIT`.**
+- **Especificação normativa:**
+  - O Sistema de Monitoria é de **uso interno e proprietário** do IME-USP. A declaração `license: MIT` foi removida de `composer.json`, que passa a declarar `license: proprietary`, e o texto de uso interno está em `LICENSE`.
+  - O sistema **não pode ser distribuído como MIT** nem publicado como software de código aberto. Cópia, modificação, distribuição ou disponibilização a terceiros dependem de autorização formal e expressa do IME-USP.
+  - O parecer jurídico sobre o modelo de distribuição, as obrigações de fonte e demais obrigações GPL das dependências e o texto definitivo da licença está registrado na pendência `PND-014`. Até a conclusão desse parecer, qualquer publicação ou distribuição permanece bloqueada.
+  - A remoção da declaração MIT não substitui o parecer jurídico e não altera, por si só, as obrigações decorrentes das dependências de terceiros (`RRS-009`).
+
 ---
 
 ## 3. GRUPO 2 — Decisões Técnicas Inquestionáveis (Aprovadas na Triagem)
