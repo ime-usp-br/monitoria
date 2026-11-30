@@ -26,6 +26,7 @@ use App\Services\RequisitionResolver;
 use App\Services\SchoolTermLocator;
 use App\Services\SelectionConfirmationService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 use Session;
 
@@ -209,9 +210,22 @@ class SelectionController extends Controller
         } catch (ValidationException $e) {
             Session::flash('alert-warning', collect($e->errors())->flatten()->first());
             return back();
+        } catch (QueryException $e) {
+            if (! $this->isDuplicateKey($e)) {
+                throw $e;
+            }
+
+            Session::flash('alert-warning', 'Já existe uma monitoria para este aluno, turma e período. Atualize a página e confira a seleção existente.');
+            return back();
         }
 
         return back();
+    }
+
+    private function isDuplicateKey(QueryException $e): bool
+    {
+        return $e->getCode() === '23000'
+            && (str_contains($e->getMessage(), 'Duplicate entry') || ($e->errorInfo[1] ?? null) === 1062);
     }
 
     private function electionBlockedMessage(?SchoolTerm $term, bool $periodoEncerrado, bool $podeUsarExcecao): string
@@ -422,33 +436,59 @@ class SelectionController extends Controller
         // I/O externo (Replicado) resolvido antes da transação de escrita.
         $studentData = Student::getFromReplicadoByCodpes($validated['codpes']);
 
-        DB::transaction(function () use ($validated, $schoolclass, $requisition, $studentData) {
-            $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],$studentData);
+        try {
+            DB::transaction(function () use ($validated, $schoolclass, $requisition, $studentData) {
+                $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],$studentData);
+                Student::whereKey($estudante->getKey())->lockForUpdate()->firstOrFail();
 
-            $inscricao = Enrollment::create([
-                'student_id'=>$estudante->id,
-                'school_class_id' => $validated['school_class_id'],
-                'disponibilidade_diurno' => 0,
-                'disponibilidade_noturno' => 0,
-                'voluntario' => 0,
-                'observacoes' => 'Eleição feita sem inscrição por ' . Auth::user()->name,
-                'preferencia_horario' => 'Indiferente',
-            ]);
+                $inscricao = Enrollment::create([
+                    'student_id'=>$estudante->id,
+                    'school_class_id' => $validated['school_class_id'],
+                    'disponibilidade_diurno' => 0,
+                    'disponibilidade_noturno' => 0,
+                    'voluntario' => 0,
+                    'observacoes' => 'Eleição feita sem inscrição por ' . Auth::user()->name,
+                    'preferencia_horario' => 'Indiferente',
+                ]);
 
-            $selection = $validated;
-            $selection['student_id'] = $estudante->id;
-            unset($selection['codpes'], $selection['dispensar_historico'], $selection['motivo_dispensa']);
-            $selection['enrollment_id'] = $inscricao->id;
-            $selection['school_term_id'] = $schoolclass->school_term_id;
-            $selection['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
-            $selection['selecionado_sem_inscricao'] = 1;
-            $selection['motivo_sem_inscricao'] = Selection::MOTIVO_SEM_INSCRICAO;
-            $selection['codpescad'] = Auth::user()->codpes;
-            $selection['requisition_id'] = $requisition->id;
+                $selection = $validated;
+                $selection['student_id'] = $estudante->id;
+                unset($selection['codpes'], $selection['dispensar_historico'], $selection['motivo_dispensa']);
+                $selection['enrollment_id'] = $inscricao->id;
+                $selection['school_term_id'] = $schoolclass->school_term_id;
+                $selection['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
+                $selection['selecionado_sem_inscricao'] = 1;
+                $selection['motivo_sem_inscricao'] = Selection::MOTIVO_SEM_INSCRICAO;
+                $selection['codpescad'] = Auth::user()->codpes;
+                $selection['requisition_id'] = $requisition->id;
 
-            $selecao = Selection::firstOrCreate($selection);
-            app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
-        });
+                // Chave lógica da eleição: se já existe monitoria vigente para
+                // aluno/turma/período, reutiliza a linha (sem duplicar). Estados
+                // finais permanecem históricos e admitem novo registro.
+                $selecao = Selection::findByElectionKey(
+                    (int) $estudante->id,
+                    (int) $validated['school_class_id'],
+                    (int) $schoolclass->school_term_id,
+                    true
+                );
+
+                if ($selecao !== null && $selecao->isVigente()) {
+                    $selecao->fill($selection);
+                    $selecao->save();
+                } else {
+                    $selecao = Selection::create($selection);
+                }
+
+                app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
+            });
+        } catch (QueryException $e) {
+            if (! $this->isDuplicateKey($e)) {
+                throw $e;
+            }
+
+            Session::flash('alert-warning', 'Este aluno já possui monitoria vigente nesta turma e período.');
+            return back();
+        }
 
         return back();
     }

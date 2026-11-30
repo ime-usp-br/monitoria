@@ -7,6 +7,7 @@ use App\Enums\SelectionStatus;
 use App\Models\SchemaQuarantine;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class StatusMigrationTest extends ScenarioTestCase
@@ -49,9 +50,39 @@ class StatusMigrationTest extends ScenarioTestCase
         $this->assertSame('Em Preparação', $preparation->fresh()->status);
     }
 
-    public function test_saneamento_do_schema_e_idempotente_e_auditavel(): void
+    /**
+     * CTN-037 — após a normalização, o banco mantém CHECKs compatíveis com o
+     * vocabulário canônico e com as grafias legadas mapeadas pelo enum.
+     */
+    public function test_ctn_037_checks_de_dominio_estao_presentes_apos_normalizacao(): void
     {
-        $this->assertTrue(Schema::hasTable('schema_quarantine'));
+        foreach ([
+            ['school_terms', 'school_terms_status_check'],
+            ['selections', 'selections_sitatl_check'],
+            ['requisitions', 'requisitions_priority_check'],
+        ] as [$table, $constraint]) {
+            $this->assertTrue(
+                DB::table('information_schema.TABLE_CONSTRAINTS')
+                    ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())
+                    ->where('TABLE_NAME', $table)
+                    ->where('CONSTRAINT_NAME', $constraint)
+                    ->exists(),
+                "{$constraint} ausente."
+            );
+        }
+
+        $legacy = SchoolTerm::create(array_merge($this->openTermAttributes(), [
+            'year' => 2027,
+            'period' => '1° Semestre',
+            'status' => 'Aberto',
+        ]));
+
+        $this->assertSame('Aberto', $legacy->fresh()->status);
+        $this->assertSame(SchoolTermStatus::EmAndamento, $legacy->fresh()->status_enum);
+    }
+
+    public function test_saneamento_do_schema_e_idempotente_e_auditavel(): void
+    {        $this->assertTrue(Schema::hasTable('schema_quarantine'));
         $this->assertTrue(Schema::hasTable('schema_rejects'));
 
         $term = $this->createOpenTerm();

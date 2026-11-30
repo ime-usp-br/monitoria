@@ -95,4 +95,17 @@ class EnumsTest extends TestCase
 
         SelectionStatusMachine::assertTransition(SelectionStatus::Ativo, SelectionStatus::Recusado);
     }
+
+    public function test_database_domains_are_derived_from_the_canonical_enums(): void
+    {
+        $this->assertSame(
+            ['Aguardando Confirmação', 'Recusado', 'Ativo', 'Concluído', 'Desligado', 'Selecionado', 'Concluido'],
+            SelectionStatus::databaseValues()
+        );
+        $this->assertSame(
+            ['Em Preparação', 'Em Andamento', 'Encerrado', 'Aberto', 'Fechado'],
+            SchoolTermStatus::databaseValues()
+        );
+        $this->assertSame(['1', '2', '3'], RequisitionPriority::databaseValues());
+    }
 }

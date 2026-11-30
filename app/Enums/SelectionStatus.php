@@ -46,6 +46,28 @@ enum SelectionStatus: string
         return array_map(static fn (self $status): string => $status->value, self::ACTIVE_STATUSES);
     }
 
+    /**
+     * Grafias legadas aceitas durante a transição (normalizadas por
+     * App\Support\SelectionStatusMachine / migration 2026_11_29_000000).
+     *
+     * @return array<int, string>
+     */
+    public static function legacyValues(): array
+    {
+        return ['Selecionado', 'Concluido'];
+    }
+
+    /**
+     * Domínio físico de `selections.sitatl`: vocabulário canônico + grafias
+     * legadas. Fonte única compartilhada por banco, ORM e interface.
+     *
+     * @return array<int, string>
+     */
+    public static function databaseValues(): array
+    {
+        return array_values(array_unique(array_merge(self::values(), self::legacyValues())));
+    }
+
     public function isVigente(): bool
     {
         return in_array($this, self::ACTIVE_STATUSES, true);

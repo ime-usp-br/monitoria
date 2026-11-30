@@ -38,6 +38,16 @@ class PerformanceIndexesTest extends ScenarioTestCase
         $this->assertSame(1, $this->countIndexes('instructor_evaluations', ['selection_id']));
         $this->assertSame(1, $this->countIndexes('courses', ['student_id', 'schoolterm_id']));
         $this->assertSame(1, $this->countIndexes('users', ['codpes']));
+
+        // Uniques de integridade dos pivôs e da chave lógica de seleção.
+        $this->assertSame(1, $this->countIndexes('instructor_school_class', ['instructor_id', 'school_class_id']));
+        $this->assertSame(1, $this->countIndexes('class_schedule_school_class', ['class_schedule_id', 'school_class_id']));
+        $this->assertSame(1, $this->countIndexes('activity_requisition', ['activity_id', 'requisition_id']));
+        $this->assertSame(
+            1,
+            $this->countIndexes('selections', ['student_id', 'school_class_id', 'school_term_id', 'vigente'])
+        );
+        $this->assertTrue($this->indexExists('selections', 'selections_student_class_term_unique'));
     }
 
     private function indexExists(string $table, string $index): bool

@@ -33,4 +33,14 @@ enum RequisitionPriority: int
 
         return self::tryFrom((int) $value);
     }
+
+    /**
+     * Domínio físico de `requisitions.priority` (coluna VARCHAR legada).
+     *
+     * @return array<int, string>
+     */
+    public static function databaseValues(): array
+    {
+        return array_map(static fn (int $value): string => (string) $value, self::values());
+    }
 }

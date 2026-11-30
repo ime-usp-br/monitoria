@@ -22,6 +22,8 @@ class Selection extends Model
 
     public const MOTIVO_SEM_INSCRICAO = 'eleicao_sem_inscricao';
 
+    public const DEFAULT_STATUS = SelectionStatus::AguardandoConfirmacao->value;
+
     protected $fillable = [
         'student_id',
         'school_class_id',
@@ -53,6 +55,10 @@ class Selection extends Model
             if (! $selection->school_term_id && $selection->school_class_id) {
                 $selection->school_term_id = SchoolClass::whereKey($selection->school_class_id)
                     ->value('school_term_id');
+            }
+
+            if (! $selection->sitatl) {
+                $selection->sitatl = self::DEFAULT_STATUS;
             }
         });
     }

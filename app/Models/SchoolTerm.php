@@ -19,6 +19,8 @@ class SchoolTerm extends Model
     use HasFactory;
     use \Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
+    public const DEFAULT_STATUS = SchoolTermStatus::EmPreparacao->value;
+
     protected $fillable = [
         'year',
         'period',
@@ -129,6 +131,15 @@ class SchoolTerm extends Model
     public function getStatusEnumAttribute(): ?SchoolTermStatus
     {
         return SchoolTermStatus::fromLegacy($this->attributes['status'] ?? null);
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (SchoolTerm $term) {
+            if (! $term->status) {
+                $term->status = self::DEFAULT_STATUS;
+            }
+        });
     }
 
     public function schoolclasses()

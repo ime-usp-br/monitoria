@@ -3,6 +3,8 @@
 namespace Tests\Feature\Scenario;
 
 use App\Models\Course;
+use App\Models\Activity;
+use App\Models\ClassSchedule;
 use App\Models\Department;
 use App\Models\Enrollment;
 use App\Models\Frequency;
@@ -10,6 +12,7 @@ use App\Models\Instructor;
 use App\Models\InstructorEvaluation;
 use App\Models\Requisition;
 use App\Models\SchemaQuarantine;
+use App\Models\Scholarship;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
@@ -74,6 +77,190 @@ class ReferentialIntegrityTest extends TestCase
 
         $this->expectException(QueryException::class);
         $term->delete();
+    }
+
+    /**
+     * CTN-037 — o domínio de status é imposto pelo banco com o mesmo
+     * vocabulário canônico dos enums (aceitando apenas grafias legadas
+     * explicitamente mapeadas).
+     */
+    public function test_ctn_037_checks_de_dominio_recusam_valores_fora_do_enum(): void
+    {
+        foreach ([
+            ['school_terms', 'school_terms_status_check'],
+            ['selections', 'selections_sitatl_check'],
+            ['requisitions', 'requisitions_priority_check'],
+        ] as [$table, $constraint]) {
+            $this->assertTrue($this->constraintExists($table, $constraint), "{$constraint} ausente.");
+        }
+
+        try {
+            DB::table('school_terms')->insert([
+                'year' => 2030,
+                'period' => '1° Semestre',
+                'status' => 'Semi-aberto',
+                'max_enrollments' => 5,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $this->fail('CHECK de school_terms.status deveria recusar valor fora do domínio.');
+        } catch (QueryException $e) {
+            $this->assertSame('23000', $e->getCode());
+        }
+
+        $term = $this->term();
+        $class = $this->schoolClass($term);
+        $student = $this->student();
+        $enrollment = $this->enrollment($student, $class);
+        $instructor = $this->instructor();
+        $requisitionId = DB::table('requisitions')->insertGetId([
+            'instructor_id' => $instructor->id,
+            'school_class_id' => $class->id,
+            'requested_number' => 1,
+            'priority' => '1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        try {
+            Selection::create([
+                'student_id' => $student->id,
+                'school_class_id' => $class->id,
+                'school_term_id' => $term->id,
+                'enrollment_id' => $enrollment->id,
+                'requisition_id' => $requisitionId,
+                'selecionado_sem_inscricao' => 0,
+                'codpescad' => 1,
+                'sitatl' => 'Inexistente',
+            ]);
+            $this->fail('CHECK de selections.sitatl deveria recusar valor fora do domínio.');
+        } catch (QueryException $e) {
+            $this->assertSame('23000', $e->getCode());
+        }
+
+        try {
+            DB::table('requisitions')->insert([
+                'instructor_id' => $this->instructor()->id,
+                'school_class_id' => $class->id,
+                'requested_number' => 1,
+                'priority' => '9',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $this->fail('CHECK de requisitions.priority deveria recusar valor fora do domínio.');
+        } catch (QueryException $e) {
+            $this->assertSame('23000', $e->getCode());
+        }
+    }
+
+    /**
+     * CTN-037 — os pivôs recusam duplicata e referência inexistente.
+     */
+    public function test_ctn_037_pivos_recusam_duplicata_e_orfao(): void
+    {
+        $term = $this->term();
+        $class = $this->schoolClass($term);
+        $instructor = $this->instructor();
+        $student = $this->student();
+        $enrollment = $this->enrollment($student, $class);
+        $requisition = Requisition::create([
+            'instructor_id' => $instructor->id,
+            'school_class_id' => $class->id,
+            'requested_number' => 1,
+            'priority' => '1',
+        ]);
+        $activity = Activity::create(['description' => 'Atendimento a alunos']);
+        $schedule = ClassSchedule::create(['diasmnocp' => 'seg', 'horent' => '08:00', 'horsai' => '10:00']);
+
+        foreach ([
+            ['instructor_school_class', ['instructor_id' => $instructor->id, 'school_class_id' => $class->id]],
+            ['class_schedule_school_class', ['class_schedule_id' => $schedule->id, 'school_class_id' => $class->id]],
+            ['activity_requisition', ['activity_id' => $activity->id, 'requisition_id' => $requisition->id]],
+        ] as [$table, $pair]) {
+            DB::table($table)->insert($pair);
+
+            try {
+                DB::table($table)->insert($pair);
+                $this->fail("UNIQUE de {$table} deveria recusar par duplicado.");
+            } catch (QueryException $e) {
+                $this->assertSame('23000', $e->getCode());
+            }
+        }
+
+        foreach ([
+            ['instructor_school_class', ['instructor_id' => 99999999, 'school_class_id' => $class->id]],
+            ['class_schedule_school_class', ['class_schedule_id' => 99999999, 'school_class_id' => $class->id]],
+            ['activity_requisition', ['activity_id' => 99999999, 'requisition_id' => $requisition->id]],
+        ] as [$table, $pair]) {
+            try {
+                DB::table($table)->insert($pair);
+                $this->fail("FOREIGN KEY de {$table} deveria recusar referência inexistente.");
+            } catch (QueryException $e) {
+                $this->assertSame('23000', $e->getCode());
+            }
+        }
+
+        $scholarship = Scholarship::create(['name' => 'PEEG-CTN-037']);
+        DB::table('model_has_scholarships')->insert([
+            'scholarship_id' => $scholarship->id,
+            'model_type' => Enrollment::class,
+            'model_id' => $enrollment->id,
+        ]);
+
+        try {
+            $scholarship->delete();
+            $this->fail('FK de model_has_scholarships deveria ser RESTRICT.');
+        } catch (QueryException $e) {
+            $this->assertSame('23000', $e->getCode());
+        }
+    }
+
+    /**
+     * CTN-037 — a chave lógica da eleição é única enquanto a seleção está
+     * vigente, sem apagar o histórico de estados finais.
+     */
+    public function test_ctn_037_unique_da_chave_logica_de_selecao(): void
+    {
+        $this->assertSame(
+            ['student_id', 'school_class_id', 'school_term_id', 'vigente'],
+            $this->indexColumns('selections', 'selections_student_class_term_unique')
+        );
+
+        $term = $this->term();
+        $class = $this->schoolClass($term);
+        $student = $this->student();
+        $enrollment = $this->enrollment($student, $class);
+        $requisition = Requisition::create([
+            'instructor_id' => $this->instructor()->id,
+            'school_class_id' => $class->id,
+            'requested_number' => 1,
+            'priority' => '1',
+        ]);
+
+        $base = [
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'school_term_id' => $term->id,
+            'enrollment_id' => $enrollment->id,
+            'requisition_id' => $requisition->id,
+            'selecionado_sem_inscricao' => 0,
+            'codpescad' => 1,
+        ];
+
+        Selection::create($base + ['sitatl' => 'Ativo']);
+
+        try {
+            Selection::create($base + ['sitatl' => 'Aguardando Confirmação']);
+            $this->fail('A chave lógica vigente deveria ser única.');
+        } catch (QueryException $e) {
+            $this->assertSame('23000', $e->getCode());
+        }
+
+        Selection::create($base + ['sitatl' => 'Desligado']);
+        $this->assertSame(2, Selection::where('student_id', $student->id)
+            ->where('school_class_id', $class->id)
+            ->where('school_term_id', $term->id)
+            ->count());
     }
 
     public function test_excluir_turma_com_inscricao_falha(): void
@@ -335,6 +522,29 @@ class ReferentialIntegrityTest extends TestCase
             ->where('TABLE_NAME', $table)
             ->where('CONSTRAINT_NAME', $constraint)
             ->value('DELETE_RULE');
+    }
+
+    private function constraintExists(string $table, string $constraint): bool
+    {
+        return DB::table('information_schema.TABLE_CONSTRAINTS')
+            ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())
+            ->where('TABLE_NAME', $table)
+            ->where('CONSTRAINT_NAME', $constraint)
+            ->exists();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function indexColumns(string $table, string $index): array
+    {
+        return DB::table('information_schema.STATISTICS')
+            ->where('TABLE_SCHEMA', DB::getDatabaseName())
+            ->where('TABLE_NAME', $table)
+            ->where('INDEX_NAME', $index)
+            ->orderBy('SEQ_IN_INDEX')
+            ->pluck('COLUMN_NAME')
+            ->all();
     }
 
     private function term(): SchoolTerm

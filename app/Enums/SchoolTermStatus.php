@@ -42,6 +42,28 @@ enum SchoolTermStatus: string
         return ['Aberto', self::EmAndamento->value];
     }
 
+    /**
+     * Grafias legadas aceitas durante a transição (normalizadas por
+     * App\Support\SelectionStatusMachine / migration 2026_11_29_000000).
+     *
+     * @return array<int, string>
+     */
+    public static function legacyValues(): array
+    {
+        return ['Aberto', 'Fechado'];
+    }
+
+    /**
+     * Domínio físico de `school_terms.status`: vocabulário canônico + grafias
+     * legadas. Fonte única compartilhada por banco, ORM e interface.
+     *
+     * @return array<int, string>
+     */
+    public static function databaseValues(): array
+    {
+        return array_values(array_unique(array_merge(self::values(), self::legacyValues())));
+    }
+
     public function isAndamento(): bool
     {
         return $this === self::EmAndamento;
