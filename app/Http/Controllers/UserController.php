@@ -10,6 +10,7 @@ use App\Http\Requests\UserSearchRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -41,8 +42,10 @@ class UserController extends Controller
 
         $usuario = User::find($id);
         $roles = Role::all();
+        $administratorFromEnvironment = $usuario->isEnvironmentAdministrator();
+        $administratorSource = $usuario->administratorSource();
 
-        return view('users.edit', compact('usuario', 'roles'));
+        return view('users.edit', compact('usuario', 'roles', 'administratorFromEnvironment', 'administratorSource'));
     }
 
     /**
@@ -70,7 +73,31 @@ class UserController extends Controller
             abort(403, 'Apenas administradores podem gerenciar o papel de Administrador.');
         }
 
-        $roles = array_values(array_unique($validated['roles']));
+        $requestedAdministrator = in_array('Administrador', $validated['roles'], true);
+        $administratorFromEnvironment = $usuario->isEnvironmentAdministrator();
+
+        // Administrador não é concedido pela UI: a fonte efetiva é o ambiente.
+        // Qualquer marcação vinda do formulário é descartada e recomputada.
+        $roles = array_values(array_unique(array_filter(
+            $validated['roles'],
+            static fn ($role): bool => $role !== 'Administrador'
+        )));
+
+        if ($administratorFromEnvironment) {
+            $roles[] = 'Administrador';
+            $roles = array_values(array_unique($roles));
+        }
+
+        if ($roles === []) {
+            throw ValidationException::withMessages([
+                'roles' => 'Selecione ao menos um perfil. O papel Administrador é derivado exclusivamente do ambiente.',
+            ]);
+        }
+
+        if ($requestedAdministrator !== $administratorFromEnvironment) {
+            Session::flash('alert-warning', 'O papel Administrador deriva exclusivamente de '.$usuario->administratorSource().' e não pode ser alterado por esta tela.');
+        }
+
         unset($validated['roles']);
         $before = $usuario->getRoleNames()->values()->all();
 

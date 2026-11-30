@@ -244,18 +244,112 @@ class UserScenarioTest extends ScenarioTestCase
         $this->assertFalse($admin->fresh()->hasRole('Docente'));
     }
 
-    public function test_cen_user_013_administrador_pode_atribuir_administrador()
+    public function test_cen_user_013_ui_nao_concede_administrador_fora_do_ambiente()
     {
+        $this->setEnv('LOG_AS_ADMINISTRATOR', '');
+
         $admin = $this->admin();
         $target = $this->createUser('Docente');
 
         $this->actingAs($admin)->put('/users/'.$target->id, [
             'name' => $target->name,
             'email' => $target->email,
-            'roles' => ['Administrador'],
+            'roles' => ['Administrador', 'Docente'],
+        ])->assertRedirect('/users');
+
+        $this->assertFalse($target->fresh()->hasRole('Administrador'));
+        $this->assertTrue($target->fresh()->hasRole('Docente'));
+    }
+
+    public function test_cen_user_013b_administrador_derivado_do_ambiente_e_aplicado_pela_ui()
+    {
+        $admin = $this->admin();
+        $target = $this->createUser('Docente');
+        $this->setEnv('LOG_AS_ADMINISTRATOR', (string) $target->codpes);
+
+        $this->actingAs($admin)->put('/users/'.$target->id, [
+            'name' => $target->name,
+            'email' => $target->email,
+            'roles' => ['Docente'],
         ])->assertRedirect('/users');
 
         $this->assertTrue($target->fresh()->hasRole('Administrador'));
+        $this->assertTrue($target->fresh()->hasRole('Docente'));
+    }
+
+    public function test_ctn_023_uniao_de_vinculos_ativos_e_administrador_do_ambiente()
+    {
+        $this->setEnv('LOG_AS_ADMINISTRATOR', '');
+
+        ReplicadoStubs::rule('VINCULOPESSOAUSP', [
+            ['tipvin' => 'ALUNOGR', 'dtafimvin' => null, 'tipfnc' => null, 'dtainivin' => '01/01/2019'],
+            ['tipvin' => 'SERVIDOR', 'dtafimvin' => null, 'tipfnc' => 'Docente', 'dtainivin' => '01/01/2024'],
+        ]);
+
+        $user = User::factory()->create([
+            'name' => 'Dois Vinculos Ativos',
+            'email' => 'dois.vinculos@ime.usp.br',
+            'codpes' => '55550001',
+        ]);
+
+        // Papel Administrador presente, mas ausente do ambiente: deve ser revogado.
+        $user->assignRole('Administrador');
+        $this->assertTrue($user->fresh()->hasRole('Administrador'));
+
+        $user->syncVinculoRoles();
+        $user->syncAdministratorRole();
+        $user->refresh();
+
+        $this->assertTrue($user->hasRole('Aluno'));
+        $this->assertTrue($user->hasRole('Docente'));
+        $this->assertFalse($user->hasRole('Administrador'));
+    }
+
+    public function test_ctn_023_uniao_ignora_vinculo_encerrado_e_mantem_apenas_o_ativo(): void
+    {
+        $this->setEnv('LOG_AS_ADMINISTRATOR', '');
+
+        ReplicadoStubs::rule('VINCULOPESSOAUSP', [
+            ['tipvin' => 'ALUNOGR', 'dtafimvin' => '31/12/2020', 'tipfnc' => null, 'dtainivin' => '01/01/2015'],
+            ['tipvin' => 'SERVIDOR', 'dtafimvin' => null, 'tipfnc' => 'Docente', 'dtainivin' => '01/01/2024'],
+        ]);
+
+        $user = User::withoutAutomaticRoleSync(fn () => User::factory()->create([
+            'name' => 'Vinculo Ativo E Encerrado',
+            'email' => 'ativo.encerrado@ime.usp.br',
+            'codpes' => '55550002',
+        ]));
+
+        $user->syncVinculoRoles();
+        $user->refresh();
+
+        $this->assertTrue($user->hasRole('Docente'));
+        $this->assertFalse($user->hasRole('Aluno'));
+    }
+
+    public function test_ctn_023_somente_vinculos_encerrados_revogam_papeis(): void
+    {
+        $this->setEnv('LOG_AS_ADMINISTRATOR', '');
+
+        ReplicadoStubs::rule('VINCULOPESSOAUSP', [
+            ['tipvin' => 'ALUNOGR', 'dtafimvin' => '31/12/2019', 'tipfnc' => null, 'dtainivin' => '01/01/2010'],
+            ['tipvin' => 'SERVIDOR', 'dtafimvin' => '31/12/2020', 'tipfnc' => 'Docente', 'dtainivin' => '01/01/2011'],
+        ]);
+
+        $user = User::withoutAutomaticRoleSync(fn () => User::factory()->create([
+            'name' => 'Somente Vinculos Encerrados',
+            'email' => 'encerrados@ime.usp.br',
+            'codpes' => '55550003',
+        ]));
+
+        $user->assignRole('Aluno');
+        $user->assignRole('Docente');
+
+        $user->syncVinculoRoles();
+        $user->refresh();
+
+        $this->assertFalse($user->hasRole('Aluno'));
+        $this->assertFalse($user->hasRole('Docente'));
     }
 
     public function test_cen_user_014_user_request_rejeita_papel_inexistente()

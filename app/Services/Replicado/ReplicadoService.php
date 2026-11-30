@@ -233,6 +233,17 @@ class ReplicadoService
         return $vinculo?->roles() ?? [];
     }
 
+    /**
+     * União dos papéis de todos os vínculos ativos (INV-010/RGN-016).
+     *
+     * @param  array<int, VinculoData>  $vinculos
+     * @return array<int, string>
+     */
+    public function rolesForVinculos(array $vinculos): array
+    {
+        return VinculoData::unionRoles($vinculos);
+    }
+
     private function execute(string $mode, string $sql, array $params, ?string $cacheKey, ?int $ttl): ReplicadoResult
     {
         $ttl ??= (int) config('replicado.cache_ttl', 600);

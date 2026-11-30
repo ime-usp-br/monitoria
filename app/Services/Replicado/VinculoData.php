@@ -77,4 +77,30 @@ final class VinculoData
 
         return $roles;
     }
+
+    /**
+     * União dos papéis de todos os vínculos ativos (INV-010/RGN-016).
+     *
+     * Vínculos encerrados não concedem papel: a identidade é a união dos
+     * vínculos vigentes, não apenas o mais recente.
+     *
+     * @param  array<int, VinculoData>  $vinculos
+     * @return array<int, string>
+     */
+    public static function unionRoles(array $vinculos): array
+    {
+        $roles = [];
+
+        foreach ($vinculos as $vinculo) {
+            if (! $vinculo instanceof self || ! $vinculo->isAtivo()) {
+                continue;
+            }
+
+            foreach ($vinculo->roles() as $role) {
+                $roles[$role] = true;
+            }
+        }
+
+        return array_keys($roles);
+    }
 }

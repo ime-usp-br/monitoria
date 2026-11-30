@@ -87,6 +87,29 @@ class User extends Authenticatable
     }
 
     /**
+     * Fonte única do papel Administrador: o ambiente (`LOG_AS_ADMINISTRATOR`).
+     * A interface não pode conceder esse papel como fonte efetiva.
+     */
+    public function isEnvironmentAdministrator(): bool
+    {
+        if (!$this->codpes) {
+            return false;
+        }
+
+        $administrators = array_map(
+            static fn ($codpes): string => (string) trim((string) $codpes),
+            (array) config('monitoria.log_as_administrator', [])
+        );
+
+        return in_array(trim((string) $this->codpes), $administrators, true);
+    }
+
+    public function administratorSource(): string
+    {
+        return 'LOG_AS_ADMINISTRATOR';
+    }
+
+    /**
      * Concede/revoga Administrador conforme LOG_AS_ADMINISTRATOR, com
      * auditoria. Falhas de sincronização com o Replicado nunca passam por
      * aqui, portanto não revogam o papel.
@@ -97,12 +120,7 @@ class User extends Authenticatable
             return;
         }
 
-        $administrators = array_map(
-            static fn ($codpes): string => (string) trim((string) $codpes),
-            (array) config('monitoria.log_as_administrator', [])
-        );
-
-        $shouldHave = in_array((string) $this->codpes, $administrators, true);
+        $shouldHave = $this->isEnvironmentAdministrator();
         $hasRole = $this->hasRole('Administrador');
 
         if ($shouldHave === $hasRole) {
@@ -145,9 +163,7 @@ class User extends Authenticatable
         }
 
         $vinculos = $result->isOk() ? (array) $result->data : [];
-        $target = app(ReplicadoService::class)->rolesForVinculo(
-            app(ReplicadoService::class)->mostRecentVinculo($vinculos)
-        );
+        $target = app(ReplicadoService::class)->rolesForVinculos($vinculos);
 
         foreach (['Aluno', 'Docente'] as $role) {
             $shouldHave = in_array($role, $target, true);
@@ -171,6 +187,6 @@ class User extends Authenticatable
 
         $service = app(ReplicadoService::class);
 
-        return $service->rolesForVinculo($service->mostRecentVinculo((array) $result->data));
+        return $service->rolesForVinculos((array) $result->data);
     }
 }

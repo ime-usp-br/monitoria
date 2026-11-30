@@ -31,14 +31,40 @@
         <span class="font-weight-bold">Perfis *</span>
     </div>
     <div class="col-12 col-md-5">
+        @php
+            $administratorFromEnvironment = $administratorFromEnvironment ?? false;
+            $administratorSource = $administratorSource ?? 'LOG_AS_ADMINISTRATOR';
+        @endphp
         <fieldset {!! \App\Support\FormFeedback::attributes($errors, 'roles') !!}>
             <legend class="sr-only">Perfis do usuário</legend>
             @foreach ($roles as $role)
-                <div>
-                    <input class="checkbox" type="checkbox" name="roles[]" id="role-{{ $role->id }}"
-                        value="{{ $role->name }}" {{ $usuario->roles->contains('name', $role->name) ? 'checked' : '' }} />
-                    <label for="role-{{ $role->id }}">{{ $role->name }}</label>
-                </div>
+                @if ($role->name === 'Administrador')
+                    <div class="mb-2">
+                        <input class="checkbox" type="checkbox" id="role-{{ $role->id }}"
+                            value="{{ $role->name }}"
+                            {{ $administratorFromEnvironment ? 'checked' : '' }} disabled
+                            aria-describedby="administrator-source-{{ $role->id }}" />
+                        @if ($administratorFromEnvironment)
+                            <input type="hidden" name="roles[]" value="{{ $role->name }}" />
+                        @endif
+                        <label for="role-{{ $role->id }}">{{ $role->name }}</label>
+                        <small id="administrator-source-{{ $role->id }}" class="form-text text-muted d-block">
+                            Fonte única: <code>{{ $administratorSource }}</code>.
+                            @if ($administratorFromEnvironment)
+                                Concedido pelo ambiente.
+                            @else
+                                Não concedido pelo ambiente.
+                            @endif
+                            Alterações por esta tela são revertidas.
+                        </small>
+                    </div>
+                @else
+                    <div>
+                        <input class="checkbox" type="checkbox" name="roles[]" id="role-{{ $role->id }}"
+                            value="{{ $role->name }}" {{ $usuario->roles->contains('name', $role->name) ? 'checked' : '' }} />
+                        <label for="role-{{ $role->id }}">{{ $role->name }}</label>
+                    </div>
+                @endif
             @endforeach
         </fieldset>
         @include('partials.fieldError', ['field' => 'roles'])
