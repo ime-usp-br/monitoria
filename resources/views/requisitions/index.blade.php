@@ -60,7 +60,8 @@
 
             @if (count($turmas) > 0)
 
-                <table aria-label="Tabela: Solicitação de Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Solicitações de monitores</caption>
                     <thead>
                     <tr class="text-center">
                         <th scope="col">Sigla da Disciplina</th>

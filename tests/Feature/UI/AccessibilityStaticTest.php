@@ -27,14 +27,22 @@ class AccessibilityStaticTest extends TestCase
         'requisitions.create',
         'requisitions.edit',
         'requisitions.partials.form',
+        'enrollments.index',
         'enrollments.showAll',
         'enrollments.partials.form',
         'selections.enrollments',
+        'frequencies.index',
         'certificates.index',
         'instructorevaluations.index',
         'instructorevaluations.partials.form',
         'selfevaluations.index',
         'selfevaluations.partials.form',
+        'emails.indexSelectionConfirmations',
+        'emails.indexSelections',
+        'emails.indexAttendanceRecords',
+        'emails.indexInstructorEvaluations',
+        'emails.indexSelfEvaluations',
+        'emails.modals.chooseMonth',
         'partials.modal',
         'partials.deleteConfirm',
     ];
@@ -75,7 +83,7 @@ class AccessibilityStaticTest extends TestCase
         }
     }
 
-    public function test_tabelas_principais_tem_thead_e_scope(): void
+    public function test_tabelas_principais_tem_caption_thead_e_scope(): void
     {
         foreach (self::PRIMARY_VIEWS as $view) {
             $content = $this->renderIncludes($view);
@@ -84,9 +92,133 @@ class AccessibilityStaticTest extends TestCase
 
             foreach ($tables[0] as $index => $table) {
                 $this->assertStringContainsString('<thead', $table, "Tabela #{$index} de {$view} sem <thead>");
+                $this->assertStringContainsString('<caption', $table, "Tabela #{$index} de {$view} sem <caption>");
                 $this->assertStringContainsString('scope="col"', $table, "Tabela #{$index} de {$view} sem scope");
             }
         }
+    }
+
+    public function test_tabelas_nao_fecham_thead_dentro_de_foreach(): void
+    {
+        foreach (self::PRIMARY_VIEWS as $view) {
+            $content = $this->renderIncludes($view);
+
+            preg_match_all('/<table\b.*?<\/table>/s', $content, $tables);
+
+            foreach ($tables[0] as $index => $table) {
+                $beforeHeadEnd = preg_split('/<\/thead>/i', $table, 2)[0] ?? $table;
+
+                $this->assertStringNotContainsString(
+                    '@foreach',
+                    $beforeHeadEnd,
+                    "Tabela #{$index} de {$view} fecha o <thead> dentro de @foreach (HTML inválido)"
+                );
+            }
+        }
+    }
+
+    public function test_checkboxes_de_disparo_em_massa_tem_nome_acessivel(): void
+    {
+        $views = [
+            'emails.indexSelectionConfirmations',
+            'emails.indexSelections',
+            'emails.indexAttendanceRecords',
+            'emails.indexInstructorEvaluations',
+            'emails.indexSelfEvaluations',
+        ];
+
+        foreach ($views as $view) {
+            $content = $this->renderIncludes($view);
+            $lines = preg_split('/\R/', $content) ?: [];
+            $checkboxes = 0;
+
+            foreach ($lines as $index => $line) {
+                if (! str_contains($line, 'type="checkbox"')) {
+                    continue;
+                }
+
+                $checkboxes++;
+                $snippet = implode(' ', array_slice($lines, $index, 3));
+
+                $this->assertMatchesRegularExpression(
+                    '/\baria-label="[^"]+"/',
+                    $snippet,
+                    "Checkbox de disparo em massa sem nome acessível em {$view}: ".trim($snippet)
+                );
+            }
+
+            $this->assertGreaterThan(0, $checkboxes, "Nenhum checkbox de disparo em massa encontrado em {$view}");
+        }
+    }
+
+    public function test_blade_nao_tem_html_invalido_conhecido(): void
+    {
+        foreach ($this->bladeFiles() as $path => $content) {
+            $this->assertDoesNotMatchRegularExpression(
+                '/<h1\b[^>]*>(?:(?!<\/h1>)[\s\S])*?<\/h3>/i',
+                $content,
+                'Título aberto como <h1> e fechado como </h3> em '.$path
+            );
+
+            $this->assertDoesNotMatchRegularExpression(
+                '/<select\b[^>]*\btype=/i',
+                $content,
+                '<select> com atributo type inválido em '.$path
+            );
+        }
+    }
+
+    public function test_skip_link_transfere_foco_para_o_conteudo_principal(): void
+    {
+        $response = $this->get('/');
+        $response->assertOk();
+
+        $this->assertMatchesRegularExpression(
+            '/<main[^>]*id="main-content"[^>]*tabindex="-1"/',
+            $response->getContent(),
+            'O alvo do skip link (#main-content) precisa ser focável.'
+        );
+        $this->assertStringContainsString('href="#main-content"', $response->getContent());
+
+        $js = (string) file_get_contents(resource_path('js/page-utils.js'));
+        $this->assertStringContainsString('a[href="#main-content"]', $js);
+        $this->assertStringContainsString('target.focus()', $js);
+    }
+
+    public function test_main_content_mantem_foco_visivel(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+
+        $this->assertMatchesRegularExpression('/#main-content:focus\s*\{[^}]*outline:\s*3px/', $css);
+    }
+
+    public function test_guarda_de_saida_cobre_checkbox_radio_number_time(): void
+    {
+        $js = (string) file_get_contents(resource_path('js/page-utils.js'));
+
+        foreach (['checkbox', 'radio', 'number', 'time'] as $type) {
+            $this->assertStringContainsString(
+                'form input[type="'.$type.'"]',
+                $js,
+                "Guarda de saída não cobre input[type=\"{$type}\"]."
+            );
+        }
+    }
+
+    public function test_datatables_esta_localizado_em_pt_br(): void
+    {
+        $legacy = (string) file_get_contents(resource_path('js/app-legacy.js'));
+        $page = (string) file_get_contents(resource_path('js/page-utils.js'));
+
+        foreach ([$legacy, $page] as $js) {
+            $this->assertStringContainsString('language:', $js);
+            $this->assertStringContainsString('Buscar:', $js);
+            $this->assertStringContainsString('Próxima', $js);
+            $this->assertStringContainsString('Anterior', $js);
+        }
+
+        $this->assertStringContainsString("text: 'Copiar'", $legacy);
+        $this->assertStringNotContainsString("'copy', 'csv', 'excel', 'pdf'", $legacy);
     }
 
     public function test_modais_tem_role_dialog_e_rotulo(): void
@@ -227,11 +359,13 @@ class AccessibilityStaticTest extends TestCase
 
             if ($after !== '>' && ! ctype_space($after)) {
                 $offset = $start + strlen($needle);
+
                 continue;
             }
 
             if ($previous !== '' && (ctype_alnum($previous) || $previous === '-' || $previous === '_')) {
                 $offset = $start + strlen($needle);
+
                 continue;
             }
 

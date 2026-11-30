@@ -36,7 +36,8 @@
             </form>
 
             @if (count($ses) > 0)
-                <table aria-label="Tabela: Auto Avaliações" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Autoavaliações dos monitores</caption>
                     <thead>
                     <tr>
                         <th scope="col">Monitor</th>

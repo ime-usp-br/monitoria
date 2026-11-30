@@ -280,6 +280,21 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         }
     }
 
+    /**
+     * CTN-033 — o formulário de inscrição valida a turma antes de renderizar;
+     * um identificador numérico inexistente produz erro de validação, não 500.
+     */
+    public function test_cen_enrollment_018_create_valida_turma_inexistente_sem_erro_500()
+    {
+        $env = $this->seedEnvironment();
+
+        $this->actingAs($env['aluno'])
+            ->from('/enrollments')
+            ->get('/enrollments/create?school_class_id=999999')
+            ->assertRedirect('/enrollments')
+            ->assertSessionHasErrors('school_class_id');
+    }
+
     public function test_cen_enrollment_011_update_atinge_a_inscricao_logica_vigente_da_disciplina()
     {
         $env = $this->seedEnvironment(['enrollment' => false]);

@@ -11,8 +11,8 @@
             <h1 class='text-center mb-5'>Avaliações dos Monitores</h1>
 
             @if (count($selections) > 0)
-                <table aria-label="Tabela: Avaliações dos Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
-    
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Avaliações dos monitores</caption>
                     <thead>
                     <tr>
                         <th scope="col">Código da Disciplina</th>

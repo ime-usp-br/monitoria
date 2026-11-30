@@ -10,7 +10,7 @@
             <h1 class='text-center mb-3'>Comunicar Resultado das Seleções</h1>
 
 
-            <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+            <h2 class="h4 text-center mb-5">{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h2>
 
             <form method="GET" action="{{ route('emails.indexSelections') }}" class="form-inline justify-content-center mb-3">
                 <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
@@ -24,7 +24,7 @@
             @csrf
             
             <p class="text-right">
-                <button id="btn-dispatchEmails"type="button" class="btn btn-outline-primary" value=0>
+                <button id="btn-dispatchEmails" type="button" class="btn btn-outline-primary" value="0">
                     <i class="icon-check"></i>
                     Marcar Todos
                 </button>
@@ -34,7 +34,8 @@
                 </button>
             </p>
             @if (count($turmas) > 0)
-                <table aria-label="Tabela: Turmas com Monitores Eleitos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Turmas com monitores eleitos</caption>
                     <thead>
                     <tr>
                         <th scope="col"><span class="sr-only">Ações</span></th>
@@ -50,7 +51,8 @@
                     @foreach($turmas as $turma)
                         <tr style="font-size:12px;">
                             <td>
-                                <input class="checkbox" type="checkbox" name="school_classes_id[]" value="{{ $turma->id }}">
+                                <input class="checkbox" type="checkbox" name="school_classes_id[]" value="{{ $turma->id }}"
+                                    aria-label="Selecionar turma {{ $turma->coddis }} - {{ $turma->codtur }}">
                             </td>
                             <td>{{ $turma->coddis }}</td>
                             <td>{{ $turma->codtur }}</td>

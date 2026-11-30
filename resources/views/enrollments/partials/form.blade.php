@@ -1,7 +1,8 @@
 
 <div class="d-flex justify-content-center">
 <div class="col-12 col-lg-8 my-3">
-<table aria-label="Tabela: Dados" class="table table-bordered table-striped table-hover" style="font-size:15px;">
+<table class="table table-bordered table-striped table-hover" style="font-size:15px;">
+    <caption class="sr-only">Dados da inscrição</caption>
     <thead>
     <tr>
         <th scope="col">Sigla da Disciplina</th>

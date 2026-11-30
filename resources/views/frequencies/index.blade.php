@@ -9,7 +9,7 @@
         <div class="col-md-12">
             <h1 class='text-center mb-3'>Frequência dos Monitores</h1>
 
-            <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }} ({{ $schoolterm->status }})</h4>
+            <h2 class="h4 text-center mb-5">{{ $schoolterm->period . ' de ' . $schoolterm->year }} ({{ $schoolterm->status }})</h2>
             <p class='text-center text-muted'>Somente monitorias confirmadas (Ativo) aparecem nesta tela.</p>
 
             <form method="GET" action="{{ route('frequencies.index') }}" class="form-inline justify-content-center mb-3">
@@ -20,6 +20,7 @@
 
             @if (count($selections) > 0)
                 <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <caption class="sr-only">Frequência dos monitores do período</caption>
                 <thead>
                     <tr>
                         <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Monitor</th>
@@ -35,13 +36,13 @@
                             <th scope="col">Abr</th>
                             <th scope="col">Maio</th>
                             <th scope="col">Jun</th>
-                            <th scope="col"></th>
+                            <th scope="col"><span class="sr-only">Ações</span></th>
                         @elseif($schoolterm->period == "2° Semestre")
                             <th scope="col">Ago</th>
                             <th scope="col">Set</th>
                             <th scope="col">Out</th>
                             <th scope="col">Nov</th>
-                            <th scope="col"></th>
+                            <th scope="col"><span class="sr-only">Ações</span></th>
                         @endif
                     </tr>
                     </thead>

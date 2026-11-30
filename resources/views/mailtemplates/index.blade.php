@@ -30,7 +30,8 @@
             </p>
 
             @if (count($mailtemplates) > 0)
-                <table aria-label="Tabela: Modelos de E-mails" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Modelos de e-mails</caption>
                     <thead>
                     <tr>
                         <th scope="col">Nome do Modelo</th>
@@ -101,7 +102,6 @@
                         </tr>
                     @endforeach
                 </table>
-            </form>
             @else
                 <p class="text-center">Não há modelos de e-mails cadastrados.</p>
             @endif

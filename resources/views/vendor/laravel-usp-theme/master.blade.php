@@ -40,7 +40,7 @@
         @yield('menu')
     </div>
 
-    <main id="main-content" class="{{$container}}">
+    <main id="main-content" class="{{$container}}" tabindex="-1">
         <div class="row">
             <div id="content" class="col-md-12">
                 @yield('flash')

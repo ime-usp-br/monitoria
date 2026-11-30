@@ -9,7 +9,7 @@
         <div class="col-12">
             <h1 class='text-center'>
                 Editar Inscrição
-            </h3>
+            </h1>
 
             <form method="POST"
                 action="{{ route('enrollments.update', $inscricao) }}"

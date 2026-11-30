@@ -10,7 +10,7 @@
             <h1 class='text-center mb-3'>Informar sobre Auto Avaliações</h1>
 
 
-            <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+            <h2 class="h4 text-center mb-5">{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h2>
 
             <form method="GET" action="{{ route('emails.indexSelfEvaluations') }}" class="form-inline justify-content-center mb-3">
                 <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
@@ -29,7 +29,7 @@
             </p>
             
             <p class="text-right">
-                <button id="btn-dispatchEmails"type="button" class="btn btn-outline-primary" value=0>
+                    <button id="btn-dispatchEmails" type="button" class="btn btn-outline-primary" value="0">
                     <i class="icon-check"></i>
                     Marcar Todos
                 </button>
@@ -39,7 +39,8 @@
                 </button>
             </p>
             @if (count($selections) > 0)
-                <table aria-label="Tabela: Informar sobre Auto Avaliações" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Autoavaliações a comunicar</caption>
                     <thead>
                     <tr>
                         <th scope="col"><span class="sr-only">Ações</span></th>
@@ -54,7 +55,8 @@
                     @foreach($selections as $selection)
                         <tr style="font-size:12px;">
                             <td>
-                                <input class="checkbox" type="checkbox" name="selections_id[]" value="{{ $selection->id }}">
+                                <input class="checkbox" type="checkbox" name="selections_id[]" value="{{ $selection->id }}"
+                                    aria-label="Selecionar autoavaliação de {{ $selection->student->nome_exibicao }} em {{ $selection->schoolclass->coddis }}">
                             </td>
                             <td style="white-space: nowrap;">
                                 {{ $selection->student->nome_exibicao }}

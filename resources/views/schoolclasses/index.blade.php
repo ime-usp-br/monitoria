@@ -9,11 +9,11 @@
         <div class="col-md-12">
             <h1 class='text-center mb-5'>Turmas</h1>
             @if($schoolterm)
-                <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+                <h2 class="h4 text-center mb-5">{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h2>
             @endif
 
             @if(Auth::user()->hasRole('Membro Comissão') && !Auth::user()->hasRole('Secretaria'))
-                <h4 class='text-center mb-5'>Departamento de {{ App\Models\Instructor::where(['codpes'=>Auth::user()->codpes])->first()->department->nomset }}</h4>
+                <h2 class="h4 text-center mb-5">Departamento de {{ App\Models\Instructor::where(['codpes'=>Auth::user()->codpes])->first()->department->nomset }}</h2>
             @endif
 
             <div id="progressbar-div">
@@ -78,7 +78,8 @@
             </form>
 
             @if (count($turmas) > 0)
-                <table aria-label="Tabela: Turmas" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Turmas cadastradas</caption>
                     <thead>
                     <tr>
                         <th scope="col">Código da Turma</th>

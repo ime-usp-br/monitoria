@@ -20,7 +20,8 @@
 
 
             @if (count($periodos) > 0)
-                <table aria-label="Tabela: Período Letivo" class="table table-bordered table-striped table-hover" style="font-size:15px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:15px;">
+                    <caption class="sr-only">Períodos letivos cadastrados</caption>
                     <thead>
                     <tr>
                         <th scope="col">Ano</th>

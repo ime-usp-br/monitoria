@@ -25,7 +25,8 @@
             </form>
 
             @if (count($docentes) > 0)
-                <table aria-label="Tabela: Docentes" class="table table-bordered table-striped table-hover">
+                <table class="table table-bordered table-striped table-hover">
+                    <caption class="sr-only">Docentes cadastrados</caption>
                     <thead>
                     <tr class="text-center">
                         <th scope="col">Nome</th>

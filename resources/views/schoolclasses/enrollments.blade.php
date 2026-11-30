@@ -31,7 +31,8 @@
             </p>
 
             @if (count($turma->enrollments) > 0)
-                <table aria-label="Tabela: Alunos Inscritos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Alunos inscritos na turma</caption>
                     <thead>
                     <tr class="text-center">
                         <th scope="col">N.° USP</th>

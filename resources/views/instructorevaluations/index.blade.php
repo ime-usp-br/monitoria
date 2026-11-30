@@ -36,7 +36,8 @@
             </form>
 
             @if (count($ies) > 0)
-                <table aria-label="Tabela: Avaliações dos Docentes" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Avaliações dos docentes</caption>
                     <thead>
                     <tr>
                         <th scope="col">Professor Responsável</th>

@@ -9,12 +9,11 @@
         <div class="col-md-12">
             <h1 class='text-center mb-5'>Alunos Inscritos</h1>
 
-            <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+            <h2 class="h4 text-center mb-5">{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h2>
 
 
             @include('enrollments.modals.chooseSchoolTerm')
 
-            <p class="text-right">
             <p style="position: absolute;right: 10px;">
                 <button type="button"  id="btn-chooseSchoolTermModal"
                     class="btn btn-outline-primary"
@@ -24,7 +23,6 @@
                 >
                     Escolher Semestre
                 </button>
-                </p>
             </p>
 
             <form method="GET" action="{{ route('enrollments.showAll') }}" class="form-inline justify-content-center mb-3">
@@ -37,6 +35,7 @@
             @if (count($alunos) > 0)
 
                 <table id="tabela-inscritos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Alunos inscritos no período</caption>
                     <thead>
                         <tr>
                             <th scope="col">N USP</th>

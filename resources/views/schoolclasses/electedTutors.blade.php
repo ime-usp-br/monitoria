@@ -27,7 +27,8 @@
             </p>
 
             @if ( !is_null($turma->requisition) && count($turma->requisition->selections) > 0)
-                <table aria-label="Tabela: Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Monitores eleitos na turma</caption>
                     <thead>
                     <tr>
                         <th scope="col">N.° USP</th>

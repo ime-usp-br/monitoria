@@ -10,7 +10,7 @@
             <h1 class='text-center'>
                 Concurso Interno de Monitores<br>
                 Ficha de Inscrição
-            </h3>
+            </h1>
 
             <p class="text-center text-muted">
                 Histórico escolar em PDF obrigatório e previamente enviado.

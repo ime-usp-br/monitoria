@@ -298,8 +298,33 @@
       $('#table_id').DataTable({
         dom: 'Bfrtip',
         buttons: [
-            'copy', 'csv', 'excel', 'pdf'
-        ]
+            { extend: 'copy', text: 'Copiar' },
+            { extend: 'csv', text: 'CSV' },
+            { extend: 'excel', text: 'Excel' },
+            { extend: 'pdf', text: 'PDF' }
+        ],
+        language: {
+          search: 'Buscar:',
+          searchPlaceholder: 'Buscar na tabela',
+          emptyTable: 'Nenhum registro encontrado',
+          zeroRecords: 'Nenhum registro encontrado',
+          info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
+          infoEmpty: 'Nenhum registro',
+          infoFiltered: '(filtrado de _MAX_ registros no total)',
+          lengthMenu: 'Exibir _MENU_ registros por página',
+          loadingRecords: 'Carregando...',
+          processing: 'Processando...',
+          paginate: {
+            first: 'Primeiro',
+            last: 'Último',
+            next: 'Próxima',
+            previous: 'Anterior'
+          },
+          aria: {
+            sortAscending: ': ative para ordenar a coluna de forma ascendente',
+            sortDescending: ': ative para ordenar a coluna de forma descendente'
+          }
+        }
       });
 
     });

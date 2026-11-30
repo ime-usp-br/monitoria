@@ -25,7 +25,8 @@
             </form>
 
             @if (count($usuarios) > 0)
-                <table aria-label="Tabela: Usuários" class="table table-bordered table-striped table-hover">
+                <table class="table table-bordered table-striped table-hover">
+                    <caption class="sr-only">Usuários cadastrados</caption>
                     <thead>
                     <tr>
                         <th scope="col">Nome</th>

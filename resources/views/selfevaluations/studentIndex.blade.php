@@ -11,8 +11,8 @@
             <h1 class='text-center mb-5'>Relatórios das Atividades Desenvolvidas</h1>
 
             @if (count($selections) > 0)
-                <table aria-label="Tabela: Auto Avaliações" class="table table-bordered table-striped table-hover" style="font-size:12px;">
-    
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Autoavaliações do aluno</caption>
                     <thead>
                     <tr>
                         <th scope="col">Código da Disciplina</th>

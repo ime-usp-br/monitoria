@@ -15,7 +15,7 @@
                         <label for="mailtemplate_id">Modelo*:</label>   
                     </div> 
                     <div class="col-md-7">
-                        <select class="custom-form-control" type="text" name="mailtemplate_id" id="mailtemplate_id">
+                        <select class="custom-form-control" name="mailtemplate_id" id="mailtemplate_id">
                             <option value="" selected></option>
                             @foreach(App\Models\MailTemplate::all() as $mailtemplate)
                                 <option value="{{ $mailtemplate->id }}">{{ $mailtemplate->name }}</option>

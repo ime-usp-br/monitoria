@@ -9,12 +9,12 @@
         <div class="col-md-12">
             <h1 class='text-center mb-5'>Monitores</h1>
             @if(Auth::user()->hasRole(["Administrador", "Secretaria", "Presidente de Comissão"]))
-                <h4 class='text-center mb-3'>Todos Departamentos</h4>
+                <h2 class="h4 text-center mb-3">Todos Departamentos</h2>
             @elseif(Auth::user()->hasRole('Membro Comissão'))
-                <h4 class='text-center mb-3'>Departamento de {{ App\Models\Instructor::where(['codpes'=>Auth::user()->codpes])->first()->department->nomset }}</h4>
+                <h2 class="h4 text-center mb-3">Departamento de {{ App\Models\Instructor::where(['codpes'=>Auth::user()->codpes])->first()->department->nomset }}</h2>
             @endif
 
-            <h4 class='text-center mb-3'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+            <h2 class="h4 text-center mb-3">{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h2>
 
             @if($pending > 0)
                 <div class="alert alert-info">
@@ -49,9 +49,10 @@
 
             @if (count($selections) > 0)
                 <table id="table_id" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <caption class="sr-only">Monitores do período</caption>
                 <thead>
                     <tr>
-                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;"></th>
+                        <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;"><span class="sr-only">Ações</span></th>
                         <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Monitor</th>
                         <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Email</th>
                         <th scope="col" class="text-center" rowspan="2" style="vertical-align: middle;">Curso</th>

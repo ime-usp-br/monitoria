@@ -38,7 +38,8 @@
             </form>
 
             @if (count($selections) > 0)
-                <table aria-label="Tabela: Atestado de Monitoria" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Atestados de monitoria</caption>
                     <thead>
                     <tr>
                         @if(Auth::user()->hasRole(["Secretaria", "Administrador"]))

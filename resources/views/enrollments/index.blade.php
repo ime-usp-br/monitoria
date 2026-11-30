@@ -36,7 +36,8 @@
                     </div>
                 </form>
 
-                <table aria-label="Tabela: Turmas com inscrições abertas" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Turmas com inscrições abertas</caption>
                     <thead>
                     <tr>
                         <th scope="col">Sigla da Disciplina</th>
@@ -45,12 +46,12 @@
                         <th scope="col">Inscrito</th>
                         <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
-
+                    </thead>
+                    <tbody>
                     @foreach($turmas->pluck("coddis")->unique()->toArray() as $coddis)
                         @php
                             $turma = $turmas->where("coddis", $coddis)->first();
                         @endphp
-                        </thead>
                         <tr style="font-size:12px;">
                             <td style="text-align: center">{{ $turma->coddis }}</td>
                             <td>{{ $turma->nomdis }}</td>
@@ -92,6 +93,7 @@
                             @endif
                         </tr>
                     @endforeach
+                    </tbody>
                 </table>
             @else
                 <p class="text-center">Não há turmas cadastradas</p>

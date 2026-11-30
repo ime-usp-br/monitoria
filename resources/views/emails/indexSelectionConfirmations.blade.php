@@ -8,7 +8,7 @@
     <div class="justify-content-center">
         <div class="col-md-12">
             <h1 class='text-center mb-3'>Convocar Monitores Aguardando Confirmação</h1>
-            <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+            <h2 class="h4 text-center mb-5">{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h2>
 
             <form method="GET" action="{{ route('emails.indexSelectionConfirmations') }}" class="form-inline justify-content-center mb-3">
                 <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
@@ -27,7 +27,8 @@
                 </p>
 
                 @if (count($selections) > 0)
-                    <table aria-label="Tabela: Convocações de Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                        <caption class="sr-only">Convocações de monitores aguardando confirmação</caption>
                         <thead>
                         <tr>
                             <th scope="col"><span class="sr-only">Ações</span></th>
@@ -42,7 +43,8 @@
                         @foreach($selections as $selection)
                             <tr style="font-size:12px;">
                                 <td>
-                                    <input class="checkbox" type="checkbox" name="selections_id[]" value="{{ $selection->id }}">
+                                    <input class="checkbox" type="checkbox" name="selections_id[]" value="{{ $selection->id }}"
+                                        aria-label="Selecionar convocação de {{ $selection->student->nome_exibicao }}">
                                 </td>
                                 <td>{{ $selection->student->nome_exibicao }}</td>
                                 <td>{{ $selection->student->codema }}</td>

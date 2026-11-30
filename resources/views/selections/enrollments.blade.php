@@ -18,11 +18,12 @@
             <h2 class='text-center mb-5'>
                 Departamento de {{ $turma->department->nomset }}<br>
             </h2>
-            <h4 class='text-center mb-5'>
+            <h2 class="h4 text-center mb-5">
                 <b>Disciplina:</b>  {{ $turma->coddis }} - {{ $turma->nomdis }} <b>Turma:</b> {{ $turma->codtur }}
-            </h4>
+            </h2>
 
-            <table aria-label="Tabela: Alunos Inscritos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+            <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Dados da solicitação de monitoria</caption>
                     <thead>
                     <tr class="text-center">
                         <th scope="col">Professor(a) solicitante</th>
@@ -35,6 +36,7 @@
                     </tr>
 
                     </thead>
+                    <tbody>
                     <tr class="text-center">
                         <td style="white-space: nowrap;">{{ $turma->requisition->instructor->nome_exibicao}}</td>
                         <td>{{$turma->requisition->requested_number}}</td>
@@ -68,11 +70,12 @@
                             @endif
                         </td>
                     </tr>
+                    </tbody>
                 </table> <br/>
 
-            <h4 class='text-center mb-5'>
+            <h2 class="h4 text-center mb-5">
                 Alunos Inscritos
-            </h4>
+            </h2>
 
             @if($pending > 0)
                 <div class="alert alert-info">
@@ -115,7 +118,8 @@
             </form>
 
             @if ($inscricoes->total() > 0)
-                <table aria-label="Tabela: Alunos Inscritos" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                    <caption class="sr-only">Alunos inscritos na turma</caption>
                     <thead>
                     <tr class="text-center">
                         <th scope="col">N.° USP</th>
@@ -131,7 +135,8 @@
                         <th scope="col">Eleito</th>
                         <th scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
-
+                    </thead>
+                    <tbody>
                     @foreach($inscricoes as $inscricao)
                         @php
                             $schoolrecord = $inscricao->student->schoolrecords->first(
@@ -139,7 +144,6 @@
                             ) ?? $inscricao->student->schoolrecords->firstWhere('schoolterm_id', $schoolterm?->id);
                             $otherSelection = $inscricao->student->selections->first(fn ($selection) => (int) $selection->school_class_id !== (int) $turma->id && (int) $selection->schoolclass?->school_term_id === (int) $schoolterm?->id);
                         @endphp
-                        </thead>
                         <tr class="text-center">
                             <td >{{ $inscricao->student->codpes }}</td>
                             <td class="text-left" style="{{ $otherSelection ? 'text-decoration: Line-Through;white-space: nowrap;' : 'white-space: nowrap;'}}">{{ $inscricao->student->nome_exibicao }}</td>
@@ -264,6 +268,7 @@
                             </td>
                         </tr>
                     @endforeach
+                    </tbody>
                 </table>
                 <div class="d-flex justify-content-center">
                     {{ $inscricoes->links() }}

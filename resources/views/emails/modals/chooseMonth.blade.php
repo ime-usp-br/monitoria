@@ -12,7 +12,7 @@
                 <div class="modal-body">
                     <div class="row custom-form-group align-items-center">
                         <div class="col-12 col-lg-6 text-lg-right">
-                            <label for="periodoId">Mês</label>   
+                            <label for="month">Mês</label>   
                         </div> 
                         <div class="col-12 col-md-5">
                             @php

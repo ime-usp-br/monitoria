@@ -27,7 +27,8 @@
                 <button class="btn btn-outline-warning btn-sm" type="submit">Reenviar apenas falhas</button>
             </form>
 
-            <table aria-label="Tabela: Caixa de Saída" class="table table-bordered table-striped table-hover" style="font-size:12px;">
+            <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
+                <caption class="sr-only">Caixa de saída de e-mails</caption>
                 <thead>
                 <tr>
                     <th scope="col">#</th>

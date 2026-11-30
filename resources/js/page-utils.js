@@ -3,6 +3,21 @@ const $ = window.jQuery;
 $(function () {
     $('#menulateral').menu();
 
+    // Skip link: garante que o conteúdo principal seja focável e que o foco
+    // realmente seja transferido ao acionar o atalho (DEC-22/RGN-022).
+    const $mainContent = $('#main-content');
+    if ($mainContent.length && !$mainContent.attr('tabindex')) {
+        $mainContent.attr('tabindex', '-1');
+    }
+    $(document).on('click', 'a[href="#main-content"]', function () {
+        const target = document.getElementById('main-content');
+        if (target) {
+            window.setTimeout(function () {
+                target.focus();
+            }, 0);
+        }
+    });
+
     // Trava de duplo envio (DEC-22): bloqueia o segundo submit do mesmo formulário.
     $(document).on('submit', 'form', function (event) {
         const $form = $(this);
@@ -49,7 +64,7 @@ $(function () {
     });
 
     // Aviso de saída de formulário modificado (DEC-22).
-    $(document).on('input change', 'form textarea, form input[type="text"], form input[type="email"], form input[type="file"], form select', function () {
+    $(document).on('input change', 'form textarea, form input[type="text"], form input[type="email"], form input[type="file"], form input[type="search"], form input[type="checkbox"], form input[type="radio"], form input[type="number"], form input[type="time"], form input[type="date"], form input[type="tel"], form input[type="url"], form select', function () {
         $(this).closest('form').data('dirty', true);
     });
 
@@ -112,6 +127,20 @@ $(function () {
             zeroRecords: 'Nenhum registro encontrado',
             info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
             infoEmpty: 'Nenhum registro',
+            infoFiltered: '(filtrado de _MAX_ registros no total)',
+            lengthMenu: 'Exibir _MENU_ registros por página',
+            loadingRecords: 'Carregando...',
+            processing: 'Processando...',
+            paginate: {
+                first: 'Primeiro',
+                last: 'Último',
+                next: 'Próxima',
+                previous: 'Anterior',
+            },
+            aria: {
+                sortAscending: ': ative para ordenar a coluna de forma ascendente',
+                sortDescending: ': ative para ordenar a coluna de forma descendente',
+            },
         },
     });
 
@@ -119,7 +148,6 @@ $(function () {
     initOldDbProgress();
     initSchoolClassesProgress();
 
-    $('#tabela-inscritos').attr('aria-label', 'Tabela de inscritos');
     $('#tabela-inscritos_filter input').attr('aria-label', 'Buscar na tabela de inscritos');
 
     $(document).on('click', '[data-remove-recommendation]', function (event) {
