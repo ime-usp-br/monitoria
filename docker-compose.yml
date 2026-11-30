@@ -52,6 +52,8 @@ x-app-environment: &app-environment
   TECH_ALERT_DEDUPE_MINUTES: ${TECH_ALERT_DEDUPE_MINUTES:-15}
   TECH_ALERT_FAILED_JOBS_WINDOW: ${TECH_ALERT_FAILED_JOBS_WINDOW:-1440}
   HEALTH_SCHEDULER_MAX_AGE: ${HEALTH_SCHEDULER_MAX_AGE:-300}
+  HEALTH_QUEUE_MAX_AGE: ${HEALTH_QUEUE_MAX_AGE:-3600}
+  HEALTH_FAILED_JOBS_WINDOW: ${HEALTH_FAILED_JOBS_WINDOW:-1440}
   # Dead-man's switch externo (DTC-007): 90s detecta a primeira execução
   # perdida do heartbeat de 1 minuto sem falso positivo de jitter.
   ALERTS_SCHEDULER_MAX_AGE: ${ALERTS_SCHEDULER_MAX_AGE:-90}
@@ -152,6 +154,10 @@ x-app-environment: &app-environment
   REPLICADO_SYBASE: ${REPLICADO_SYBASE:-}
   REPLICADO_CODUNDCLG: ${REPLICADO_CODUNDCLG:-}
   REPLICADO_PATHLOG: ${REPLICADO_PATHLOG:-storage/logs/replicado.log}
+  REPLICADO_TIMEOUT: ${REPLICADO_TIMEOUT:-5}
+  REPLICADO_RETRY: ${REPLICADO_RETRY:-1}
+  REPLICADO_CACHE_TTL: ${REPLICADO_CACHE_TTL:-600}
+  REPLICADO_NEGATIVE_TTL: ${REPLICADO_NEGATIVE_TTL:-30}
 
   CERTIFICATE_SECRETARIA_EMAIL: ${CERTIFICATE_SECRETARIA_EMAIL:-}
   EXTERNAL_REPORT_TOKEN: ${EXTERNAL_REPORT_TOKEN:-}
@@ -177,13 +183,20 @@ x-app-environment: &app-environment
   SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED: "false"
   SENTRY_BREADCRUMBS_SQL_BINDINGS_ENABLED: "false"
 
+  # Laravel USP Theme (menus e skin), também documentado no .env.example.
+  USP_THEME_SISTEMAS_1: ${USP_THEME_SISTEMAS_1:-}
+  USP_THEME_SISTEMAS_2: ${USP_THEME_SISTEMAS_2:-}
+  USP_THEME_SKIN: ${USP_THEME_SKIN:-uspdev}
+
 services:
   app:
     build:
       context: .
       dockerfile: Dockerfile
       target: runtime
-    image: ${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:-local}
+    # Artefato imutável (DTC-010): o registry e a tag sha-<commit> vêm do
+    # contrato de release. Não há default `local`/`latest` em deploy.
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY é obrigatório}/${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:?IMAGE_TAG imutável é obrigatório (sha-<commit>)}
     restart: unless-stopped
     working_dir: /var/www
     environment:
@@ -216,7 +229,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: runtime
-    image: ${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY é obrigatório}/${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:?IMAGE_TAG imutável é obrigatório (sha-<commit>)}
     restart: unless-stopped
     working_dir: /var/www
     environment:
@@ -240,7 +253,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: runtime
-    image: ${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY é obrigatório}/${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:?IMAGE_TAG imutável é obrigatório (sha-<commit>)}
     restart: unless-stopped
     working_dir: /var/www
     environment:
@@ -274,7 +287,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: runtime
-    image: ${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY é obrigatório}/${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:?IMAGE_TAG imutável é obrigatório (sha-<commit>)}
     restart: unless-stopped
     working_dir: /var/www
     environment:
@@ -298,7 +311,8 @@ services:
       context: .
       dockerfile: Dockerfile
       target: web
-    image: ${WEB_IMAGE:-monitoria-web}:${IMAGE_TAG:-local}
+    # Artefato imutável (DTC-010): mesma tag sha-<commit> do serviço app.
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY é obrigatório}/${WEB_IMAGE:-monitoria-web}:${IMAGE_TAG:?IMAGE_TAG imutável é obrigatório (sha-<commit>)}
     restart: unless-stopped
     environment:
       WEB_PORT: ${WEB_PORT:-8080}

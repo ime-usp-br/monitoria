@@ -104,6 +104,17 @@ RUN composer install \
 # ---------------------------------------------------------------------------
 FROM base AS runtime
 
+# Proveniência do artefato (DOS-021 / DTC-010). O CI passa o commit imutável em
+# VCS_REF e a tag sha-<commit> em VERSION; `make release` publica essa imagem.
+ARG VCS_REF=unknown
+ARG VERSION=dev
+ARG SOURCE_URL=https://github.com/ime-usp/monitoria
+LABEL org.opencontainers.image.title="Monitoria runtime" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.source="${SOURCE_URL}" \
+      org.opencontainers.image.licenses="Proprietary"
+
 COPY . /var/www
 COPY --from=vendor /app/vendor /var/www/vendor
 COPY --from=assets /app/public/build /var/www/public/build
@@ -133,6 +144,15 @@ ENTRYPOINT ["/var/www/docker/entrypoint.sh"]
 # Nginx dedicado (proxy HTTP)
 # ---------------------------------------------------------------------------
 FROM nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3 AS web
+
+ARG VCS_REF=unknown
+ARG VERSION=dev
+ARG SOURCE_URL=https://github.com/ime-usp/monitoria
+LABEL org.opencontainers.image.title="Monitoria web" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.source="${SOURCE_URL}" \
+      org.opencontainers.image.licenses="Proprietary"
 
 ENV WEB_PORT=8080
 

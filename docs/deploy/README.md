@@ -64,6 +64,49 @@ Princípios:
   `pm.max_children` pela memória do host (cada child ~40–60 MB) e mantenha o
   worker da fila com timeout compatível com importações/relatórios.
 
+### 1.1 Release imutável, aprovação e rollback (`DOS-021`, `DTC-010`)
+
+O deploy deixou de consumir `${IMAGE_TAG:-local}`. O fluxo oficial é:
+
+1. O CI constrói e publica as imagens `runtime` (app/worker/scheduler/watchdog)
+   e `web` no registry com a tag **imutável** `sha-<commit>`.
+2. O job de release exige aprovação do ambiente `release` e usa
+   `concurrency` com `cancel-in-progress: false`; duas releases nunca rodam
+   em paralelo e uma publicação não é cancelada por outro push. O ambiente
+   `release` deve ter revisores obrigatórios configurados no GitHub para que a
+   aprovação seja efetiva.
+3. O manifesto `tmp/releases/release-sha-<commit>.json` registra commit, tag,
+   registry, imagens, digests, autor e ambiente de aprovação. Ele é guardado
+   como artefato do pipeline (90 dias).
+4. O Portainer consome exatamente `IMAGE_TAG=sha-<commit>` do manifesto. Não
+   existe deploy aceito com `latest`, `local` ou tag móvel: o Compose falha
+   fechado sem `IMAGE_TAG`/`IMAGE_REGISTRY` e o contrato rejeita tag móvel.
+5. Deploy por CLI também é registrado: `make deploy IMAGE_TAG=sha-<commit>`
+   verifica a existência da tag no registry, grava
+   `tmp/deploy/<operação>-<env>-<tag>-<timestamp>.json` e só então faz
+   `pull`/`up` seguido do healthcheck.
+
+**Rollback oficial:** aponte `IMAGE_TAG` no Portainer para a tag imutável
+anterior (ou execute `make rollback TO=sha-<commit-anterior>`) e reimplante. O
+rollback também grava registro com `rollback_from`. Migrations são
+forward-only: quando o schema também regrediu, restaure o backup verificado
+(`RGN-014`) em vez de reverter migrations destrutivas.
+
+### 1.2 IaC mínimo e contrato único de variáveis (`DOS-021`, `DTC-010`)
+
+- `deploy/contract.vars` é a fonte única: toda variável documentada no
+  `.env.example` precisa chegar ao container (allowlist `x-app-environment`) e
+  toda variável da allowlist precisa constar do contrato.
+- `make prod-check` executa `scripts/check-deploy-contract.sh`, que falha se
+  houver divergência de contrato, tag móvel, manifesto/rollback ausente ou
+  variável documentada que não chega ao container.
+- IaC mínimo em `deploy/iac/`: rede `web` (`make deploy-network`),
+  pré-condições do host (`make iac-check`), release/deploy/rollback e os
+  contratos declarativos de NPM (`iac/npm/`), DNS (`iac/dns/`) e banco
+  (`iac/database/`). O restante da infraestrutura permanece documentado e
+  aplicado pela infraestrutura, sem migração para Terraform neste ciclo.
+
+
 ## 2. Ambientes
 
 | Ambiente | Branch alvo | Infra | Stack Portainer (sugerida) | Alias na rede `web` | Banco (domínio) | Domínio público |
@@ -106,6 +149,16 @@ nativo (`local`/`production`) para que o Laravel veja o ambiente correto.
 O contrato completo, comentado e copiável para o Portainer, é `.env.example`.
 Não crie `.env.dev`, `.env.homolog` ou `.env.prod`. O `.env` local é opcional e
 não é usado no deploy.
+
+A lista de variáveis é derivada de `deploy/contract.vars`: toda variável
+documentada aqui precisa existir no `.env.example` e chegar ao container pela
+allowlist `x-app-environment` do `docker-compose.yml`.
+
+| Variável | Obrigatória | Observações |
+| --- | --- | --- |
+| `IMAGE_REGISTRY` | sim | Registry que recebe o artefato (`ghcr.io/<org>` ou registry interno). |
+| `APP_IMAGE` / `WEB_IMAGE` | não | Nomes das imagens; padrão `monitoria-app` / `monitoria-web`. |
+| `IMAGE_TAG` | sim | Tag **imutável** `sha-<commit>` publicada pelo CI; nunca `latest`/`local`. |
 
 ### 3.1 Identidade, ambiente e rede
 
@@ -649,7 +702,12 @@ Não trate a produção temporária como produção canônica.
 
 - Criação das stacks no Portainer.
 - Preenchimento das variáveis/segredos no Portainer.
-- Proxy Hosts, TLS e HSTS no NPM.
+- Aprovação do ambiente `release` no GitHub antes da publicação da tag
+  imutável; sem aprovação não há artefato publicado.
+- Deploy/rollback no Portainer usando a tag do manifesto de release, com o
+  registro correspondente no artefato do CI (ou `make deploy`/`make rollback`
+  quando o caminho por CLI for adotado).
+- Proxy Hosts, TLS e HSTS no NPM (contrato em `deploy/iac/npm/`).
 - DNS dos domínios públicos e do banco.
 - Banco, usuário, permissões e backup central na infraestrutura.
 - Monitoramento leve e alertas automáticos (`DEC-20`): erros 500, `failed_jobs` e

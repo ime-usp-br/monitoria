@@ -155,6 +155,55 @@ class DockerConfigTest extends ScenarioTestCase
         $this->assertStringContainsString('--readiness', $script);
     }
 
+    public function test_release_usa_artefato_imutavel_e_contrato_unico(): void
+    {
+        $compose = File::get(base_path('docker-compose.yml'));
+
+        $this->assertStringNotContainsString('IMAGE_TAG:-local', $compose);
+        $this->assertStringContainsString('${IMAGE_TAG:?', $compose);
+        $this->assertStringContainsString('${IMAGE_REGISTRY:?', $compose);
+
+        $env = File::get(base_path('.env.example'));
+        $this->assertMatchesRegularExpression('/^IMAGE_TAG=sha-[0-9a-f]{40}$/m', $env);
+        $this->assertMatchesRegularExpression('/^IMAGE_REGISTRY=[^\s]+$/m', $env);
+
+        $contract = File::get(base_path('deploy/contract.vars'));
+        $documented = [
+            'REPLICADO_TIMEOUT',
+            'REPLICADO_RETRY',
+            'REPLICADO_CACHE_TTL',
+            'REPLICADO_NEGATIVE_TTL',
+            'HEALTH_QUEUE_MAX_AGE',
+            'HEALTH_FAILED_JOBS_WINDOW',
+        ];
+
+        foreach ($documented as $var) {
+            $this->assertMatchesRegularExpression('/^app\s+'.preg_quote($var, '/').'$/m', $contract, $var);
+            $this->assertStringContainsString($var.':', $compose, $var);
+            $this->assertStringContainsString($var.'=', $env, $var);
+        }
+
+        $dockerfile = File::get(base_path('Dockerfile'));
+        foreach ([
+            'org.opencontainers.image.revision',
+            'org.opencontainers.image.version',
+            'org.opencontainers.image.source',
+            'ARG VCS_REF',
+        ] as $marker) {
+            $this->assertStringContainsString($marker, $dockerfile, $marker);
+        }
+
+        foreach ([
+            'deploy/iac/release.sh',
+            'deploy/iac/deploy.sh',
+            'deploy/iac/rollback.sh',
+            'deploy/iac/network.sh',
+            'deploy/iac/host-preflight.sh',
+        ] as $script) {
+            $this->assertFileExists(base_path($script));
+        }
+    }
+
     /**
      * Executa o callback com variáveis de ambiente temporárias visíveis ao
      * helper `env()` e restaura o estado anterior ao final.

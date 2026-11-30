@@ -84,4 +84,26 @@ class ComposeSchedulerTest extends TestCase
         $this->assertNotSame(0, $fail->getExitCode());
         $this->assertStringContainsString('scheduler', $fail->getErrorOutput());
     }
+
+    public function test_check_deploy_contract_rejeita_tag_movel()
+    {
+        $script = base_path('scripts/check-deploy-contract.sh');
+        $temp = storage_path('framework/testing/docker-compose.mutable.yml');
+        if (! is_dir(dirname($temp))) {
+            mkdir(dirname($temp), 0775, true);
+        }
+
+        $compose = str_replace(
+            '${IMAGE_TAG:?IMAGE_TAG imutável é obrigatório (sha-<commit>)}',
+            '${IMAGE_TAG:-local}',
+            file_get_contents(base_path('docker-compose.yml'))
+        );
+        file_put_contents($temp, $compose);
+
+        $process = new Process(['bash', $script, $temp], base_path());
+        $process->run();
+
+        $this->assertNotSame(0, $process->getExitCode());
+        $this->assertStringContainsString('IMAGE_TAG:-', $process->getErrorOutput().$process->getOutput());
+    }
 }

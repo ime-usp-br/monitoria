@@ -10,15 +10,14 @@ on:
       - 'homolog/**'
   pull_request:
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   backend:
     name: Contrato, PHPUnit, auditorias e E2E
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:
+      group: ci-backend-${{ github.ref }}
+      cancel-in-progress: true
 
     steps:
       - name: Checkout
@@ -78,6 +77,9 @@ jobs:
     name: Segredos e vulnerabilidades
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: ci-security-${{ github.ref }}
+      cancel-in-progress: true
 
     steps:
       - name: Checkout com histórico completo
@@ -108,3 +110,86 @@ jobs:
             aquasec/trivy:0.57.1@sha256:5c59e08f980b5d4d503329773480fcea2c9bdad7e381d846fbf9f2ecb8050f6b \
             image --pkg-types os --severity CRITICAL,HIGH --exit-code 1 \
             --ignore-unfixed monitoria-app:scan
+
+  # Release com artefato imutável (DOS-021 / DTC-010).
+  #
+  # - `environment: release` exige aprovação explícita antes de publicar.
+  # - `concurrency` com `cancel-in-progress: false` serializa releases e nunca
+  #   cancela uma publicação em andamento.
+  # - A imagem é publicada como `sha-<commit>` (nunca latest/local) e o
+  #   manifesto em `tmp/releases` é o registro do artefato consumido pelo
+  #   Portainer. O rollback usa a tag anterior.
+  release:
+    name: Publicar artefato imutável sha-<commit>
+    needs:
+      - backend
+      - security
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/homolog/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: release
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Validar contrato antes de publicar
+        run: make prod-check
+
+      - name: Preparar builder com atestação
+        run: |
+          docker buildx create --name monitoria-release --use --driver docker-container
+          docker buildx inspect --bootstrap
+
+      - name: Login no registry
+        env:
+          REGISTRY: ${{ vars.IMAGE_REGISTRY || format('ghcr.io/{0}', github.repository) }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          registry_host="${REGISTRY%%/*}"
+          echo "$REGISTRY_TOKEN" | docker login "$registry_host" \
+            --username "$REGISTRY_USER" --password-stdin
+
+      - name: Publicar imagens imutáveis e manifesto
+        env:
+          IMAGE_REGISTRY: ${{ vars.IMAGE_REGISTRY || format('ghcr.io/{0}', github.repository) }}
+          IMAGE_TAG: sha-${{ github.sha }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          RELEASE_ATTESTATIONS: '1'
+        run: make release
+
+      - name: Registrar rollback no sumário
+        env:
+          IMAGE_TAG: sha-${{ github.sha }}
+        run: |
+          {
+            echo "## Release imutável ${IMAGE_TAG}"
+            echo ""
+            echo "- Manifesto: tmp/releases/release-${IMAGE_TAG}.json"
+            echo "- Rollback: defina IMAGE_TAG=<tag anterior> no Portainer ou execute:"
+            echo '  make rollback TO=<tag anterior>'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar manifesto de release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-manifest-${{ github.sha }}
+          path: tmp/releases/
+          retention-days: 90
+          if-no-files-found: error
