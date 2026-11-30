@@ -32,6 +32,34 @@ class ComposeSchedulerTest extends TestCase
         $this->assertMatchesRegularExpression('/^RUN_MIGRATIONS=false$/m', file_get_contents(base_path('.env.example')));
     }
 
+    public function test_watchdog_externo_verifica_heartbeat_fora_do_scheduler(): void
+    {
+        $compose = Yaml::parseFile(base_path('docker-compose.yml'));
+
+        $this->assertArrayHasKey('watchdog', $compose['services']);
+
+        $watchdog = $compose['services']['watchdog'];
+        $this->assertSame('watchdog', $watchdog['environment']['CONTAINER_ROLE']);
+        $this->assertSame(
+            $compose['services']['scheduler']['image'],
+            $watchdog['image'],
+            'O watchdog deve usar a mesma imagem do scheduler.'
+        );
+
+        $entrypoint = file_get_contents(base_path('docker/entrypoint.sh'));
+        $this->assertMatchesRegularExpression('/^\s*watchdog\)/m', $entrypoint);
+        $this->assertStringContainsString('monitoria:alerts', $entrypoint);
+        $this->assertStringContainsString('SCHEDULER_WATCHDOG_INTERVAL', $entrypoint);
+
+        // O scheduler em si não agenda o alerta que detectaria sua própria parada.
+        $scheduler = $compose['services']['scheduler'];
+        $this->assertArrayNotHasKey('command', $scheduler);
+        $this->assertStringNotContainsString(
+            "command('monitoria:alerts')",
+            file_get_contents(base_path('app/Console/ScheduledTasks.php'))
+        );
+    }
+
     public function test_check_deploy_contract_passa_e_falha_sem_scheduler()
     {
         $script = base_path('scripts/check-deploy-contract.sh');

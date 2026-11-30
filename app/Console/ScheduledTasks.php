@@ -11,11 +11,13 @@ use App\Models\Frequency;
 use App\Models\MailTemplate;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
+use App\Models\ScheduledEmailDispatch;
 use App\Models\Selection;
 use App\Services\SchoolTermClosureService;
 use App\Services\MailOutboxService;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
@@ -35,10 +37,10 @@ class ScheduledTasks
             ->everyMinute()
             ->withoutOverlapping(5);
 
-        $schedule->command('monitoria:alerts')
-            ->name('monitoria:alerts')
-            ->hourly()
-            ->withoutOverlapping(30);
+        // O dead-man's switch NÃO é agendado aqui (DTC-007): se o scheduler
+        // estiver parado, um alerta dentro dele também estaria. O serviço
+        // `watchdog` do compose (cron/systemd no host) executa os alertas
+        // fora deste processo.
 
         // Retenção e expurgo de dados pessoais (DOS-012 / RGN-013 / ETP-021).
         // Diário e idempotente; roda no mesmo lock de servidor do scheduler.
@@ -75,61 +77,59 @@ class ScheduledTasks
     public function runScheduledEmails(): void
     {
         $emails = MailTemplate::where('active', true)->where('sending_frequency', '!=', 'Manual')->get();
+        $from = now()->copy()->subMinutes($this->catchUpWindowMinutes());
+        $to = now()->copy();
 
         foreach ($emails as $email) {
-            // Retomada determinística (FIS-002): um disparo truncado no teto de
-            // destinatários fica marcado como pendente dentro da sua janela de
-            // idempotência e é continuado nas execuções seguintes, mesmo que a
-            // condição de data/hora já não esteja mais satisfeita.
-            if ($this->isPending($email)) {
-                $this->dispatchScheduled($email);
-                continue;
+            $handled = [];
+
+            // Retomada durável (FIS-002/DTC-007): o estado de pendência vive
+            // no banco, não no cache, então sobrevive a restart do container.
+            // Um disparo truncado é continuado mesmo que a ocorrência já não
+            // esteja dentro da condição exata de data/hora.
+            $pending = ScheduledEmailDispatch::where('mail_template_id', $email->getKey())
+                ->where('status', ScheduledEmailDispatch::STATUS_PENDING)
+                ->orderBy('scheduled_for')
+                ->get();
+
+            foreach ($pending as $dispatch) {
+                $handled[$dispatch->period_key] = true;
+                $this->dispatchScheduled($email, $dispatch->period_key, $dispatch->scheduled_for);
             }
 
-            if ($email->sending_frequency == 'Única') {
-                if ($this->isDueOnDate($email->sending_date, $email->sending_hour)) {
-                    $this->dispatchScheduled($email);
-                }
-            } elseif ($email->sending_frequency == 'Mensal') {
-                if ((int) now()->day === min((int) $email->sending_date, now()->daysInMonth) && now()->format('H:i') === $email->sending_hour) {
-                    $this->dispatchScheduled($email);
-                }
-            } elseif ($email->sending_frequency == 'Inicio do período de avaliação') {
-                $days = (int) $email->sending_date;
-                $schoolterms = SchoolTerm::whereDate('start_date_evaluations', '>=', now()->subDays($days)->toDateString())->get();
+            // Catch-up idempotente: qualquer ocorrência devida dentro da
+            // janela de recuperação que ainda não foi concluída é disparada.
+            // Se o scheduler ficou parado no minuto exato, a execução seguinte
+            // recupera o e-mail sem duplicar (a conclusão é persistida).
+            foreach ($this->dueOccurrences($email, $from, $to) as $occurrence) {
+                $periodKey = $occurrence['period_key'];
 
-                foreach ($schoolterms as $st) {
-                    $day = Carbon::createFromFormat('d/m/Y', $st->start_date_evaluations)->addDays($days)->format('d/m/Y');
-                    if ($this->isDueOnDate($day, $email->sending_hour)) {
-                        $this->dispatchScheduled($email);
-                    }
+                if (isset($handled[$periodKey])) {
+                    continue;
                 }
-            } elseif ($email->sending_frequency == 'Final do período de avaliação') {
-                $days = (int) $email->sending_date;
-                $schoolterms = SchoolTerm::whereDate('end_date_evaluations', '>=', now()->addDays($days)->toDateString())->get();
 
-                foreach ($schoolterms as $st) {
-                    $day = Carbon::createFromFormat('d/m/Y', $st->end_date_evaluations)->subDays($days)->format('d/m/Y');
-                    if ($this->isDueOnDate($day, $email->sending_hour)) {
-                        $this->dispatchScheduled($email);
-                    }
+                $completed = ScheduledEmailDispatch::where('mail_template_id', $email->getKey())
+                    ->where('period_key', $periodKey)
+                    ->where('status', ScheduledEmailDispatch::STATUS_COMPLETED)
+                    ->exists();
+
+                if ($completed) {
+                    continue;
                 }
+
+                $this->dispatchScheduled($email, $periodKey, $occurrence['scheduled_for']);
             }
         }
     }
 
     /**
-     * Executa o disparo e mantém o marcador de retomada coerente: enquanto o
-     * lote truncar, a janela fica pendente; quando o teto deixa de truncar,
-     * a pendência é limpa.
+     * Executa o disparo e mantém a execução durável coerente: enquanto o lote
+     * truncar, a linha fica `pending`; quando o teto deixa de truncar, a linha
+     * é marcada `completed` para nunca reenviar o mesmo período.
      */
-    private function dispatchScheduled(MailTemplate $email): void
+    private function dispatchScheduled(MailTemplate $email, ?string $periodKey = null, ?Carbon $scheduledFor = null): void
     {
-        if ($this->sendEmail($email)) {
-            $this->markPending($email);
-        } else {
-            $this->clearPending($email);
-        }
+        $this->sendEmail($email, $periodKey, $scheduledFor);
     }
 
     public function sweepMailOutbox(): void
@@ -171,8 +171,43 @@ class ScheduledTasks
      * janela de idempotência retoma os restantes em vez de repetir os já
      * enfileirados (FIS-002 / FIS-003).
      */
-    public function sendEmail(MailTemplate $mailtemplate): bool
+    public function sendEmail(MailTemplate $mailtemplate, ?string $periodKey = null, ?Carbon $scheduledFor = null): bool
     {
+        $periodKey ??= $this->periodKeyFor($mailtemplate, now());
+        $scheduledFor ??= now()->copy();
+
+        try {
+            $dispatch = ScheduledEmailDispatch::firstOrCreate(
+                [
+                    'mail_template_id' => $mailtemplate->getKey(),
+                    'period_key' => $periodKey,
+                ],
+                [
+                    'status' => ScheduledEmailDispatch::STATUS_PENDING,
+                    'scheduled_for' => $scheduledFor,
+                    'queued_count' => 0,
+                ]
+            );
+        } catch (UniqueConstraintViolationException $exception) {
+            // Corrida entre dois escritores (`schedule:run` manual em paralelo
+            // ao `schedule:work`): o perdedor do INSERT concorrente recarrega a
+            // linha gravada pelo vencedor em vez de abortar o laço de templates
+            // (FIS-003). Mesmo padrão de `MailOutboxService::queue`.
+            $dispatch = ScheduledEmailDispatch::where('mail_template_id', $mailtemplate->getKey())
+                ->where('period_key', $periodKey)
+                ->first();
+
+            if (! $dispatch) {
+                throw $exception;
+            }
+        }
+
+        // O período já foi concluído por uma execução anterior (inclusive
+        // antes de um restart): não reenfileira nenhum destinatário.
+        if ($dispatch->isCompleted()) {
+            return false;
+        }
+
         $outbox = app(MailOutboxService::class);
         $cap = $this->batchCap();
         $created = 0;
@@ -186,7 +221,7 @@ class ScheduledTasks
                     ->whereColumn('selections.school_class_id', 'frequencies.school_class_id');
             })->where('month', now()->month)->where('registered', false);
 
-            $stats = $this->eachBatched($frequencies, function (Frequency $frequency) use ($outbox, $mailtemplate, &$created, $cap) {
+            $stats = $this->eachBatched($frequencies, function (Frequency $frequency) use ($outbox, $mailtemplate, $scheduledFor, &$created, $cap) {
                 $ativa = $frequency->schoolclass->selections()
                     ->where('student_id', $frequency->student_id)
                     ->where('sitatl', 'Ativo')
@@ -215,7 +250,8 @@ class ScheduledTasks
                             NotifyInstructorAboutAttendanceRecord::class,
                             $instructor->codema,
                             'frequency:'.$frequency->getKey().':instructor:'.$instructor->codpes.':'.$mailtemplate->getKey(),
-                            $mailtemplate
+                            $mailtemplate,
+                            $scheduledFor
                         )
                     );
 
@@ -227,7 +263,7 @@ class ScheduledTasks
         } elseif ($mailtemplate->mail_class == 'NotifyInstructorAboutSelectAssistant') {
             $schoolclasses = SchoolClass::whereInOpenSchoolTerm()->whereHas('selections');
 
-            $stats = $this->eachBatched($schoolclasses, function (SchoolClass $schoolclass) use ($outbox, $mailtemplate, &$created, $cap) {
+            $stats = $this->eachBatched($schoolclasses, function (SchoolClass $schoolclass) use ($outbox, $mailtemplate, $scheduledFor, &$created, $cap) {
                 foreach ($schoolclass->instructors as $instructor) {
                     if (! $instructor->codema) {
                         continue;
@@ -245,7 +281,8 @@ class ScheduledTasks
                             NotifyInstructorAboutSelectAssistant::class,
                             $instructor->codema,
                             'schoolclass:'.$schoolclass->getKey().':instructor:'.$instructor->codpes.':'.$mailtemplate->getKey(),
-                            $mailtemplate
+                            $mailtemplate,
+                            $scheduledFor
                         )
                     );
 
@@ -257,7 +294,7 @@ class ScheduledTasks
         } elseif ($mailtemplate->mail_class == 'NotifySelectStudent') {
             $schoolclasses = SchoolClass::whereInOpenSchoolTerm()->whereHas('selections');
 
-            $stats = $this->eachBatched($schoolclasses, function (SchoolClass $schoolclass) use ($outbox, $mailtemplate, &$created, $cap) {
+            $stats = $this->eachBatched($schoolclasses, function (SchoolClass $schoolclass) use ($outbox, $mailtemplate, $scheduledFor, &$created, $cap) {
                 foreach ($schoolclass->selections as $selection) {
                     if (! $selection->student?->codema) {
                         continue;
@@ -275,7 +312,8 @@ class ScheduledTasks
                             NotifySelectStudent::class,
                             $selection->student->codema,
                             'selection:'.$selection->getKey().':'.$mailtemplate->getKey(),
-                            $mailtemplate
+                            $mailtemplate,
+                            $scheduledFor
                         )
                     );
 
@@ -289,7 +327,7 @@ class ScheduledTasks
                 $query->where('id', SchoolTerm::getSchoolTermInEvaluationPeriod()->id ?? '');
             })->where('sitatl', 'Ativo')->doesntHave('selfevaluation');
 
-            $stats = $this->eachBatched($selections, function (Selection $selection) use ($outbox, $mailtemplate, &$created, $cap) {
+            $stats = $this->eachBatched($selections, function (Selection $selection) use ($outbox, $mailtemplate, $scheduledFor, &$created, $cap) {
                 if (! $selection->student?->codema) {
                     return;
                 }
@@ -310,7 +348,8 @@ class ScheduledTasks
                         NotifyStudentAboutSelfEvaluation::class,
                         $selection->student->codema,
                         'selection:'.$selection->getKey().':'.$mailtemplate->getKey(),
-                        $mailtemplate
+                        $mailtemplate,
+                        $scheduledFor
                     )
                 );
 
@@ -323,7 +362,7 @@ class ScheduledTasks
                 $query->where('id', SchoolTerm::getSchoolTermInEvaluationPeriod()->id ?? '');
             })->where('sitatl', 'Ativo')->doesntHave('instructorevaluation');
 
-            $stats = $this->eachBatched($selections, function (Selection $selection) use ($outbox, $mailtemplate, &$created, $cap) {
+            $stats = $this->eachBatched($selections, function (Selection $selection) use ($outbox, $mailtemplate, $scheduledFor, &$created, $cap) {
                 $link = PublicLink::instructorEvaluationCreate($selection);
 
                 foreach ($selection->schoolclass->instructors as $instructor) {
@@ -343,7 +382,8 @@ class ScheduledTasks
                             NotifyInstructorAboutEvaluation::class,
                             $instructor->codema,
                             'selection:'.$selection->getKey().':instructor:'.$instructor->codpes.':'.$mailtemplate->getKey(),
-                            $mailtemplate
+                            $mailtemplate,
+                            $scheduledFor
                         )
                     );
 
@@ -368,6 +408,14 @@ class ScheduledTasks
                 'cap' => $cap,
             ]);
         }
+
+        $dispatch->update([
+            'status' => $stats['truncated']
+                ? ScheduledEmailDispatch::STATUS_PENDING
+                : ScheduledEmailDispatch::STATUS_COMPLETED,
+            'completed_at' => $stats['truncated'] ? null : now(),
+            'queued_count' => $dispatch->queued_count + $created,
+        ]);
 
         return $stats['truncated'];
     }
@@ -414,55 +462,194 @@ class ScheduledTasks
         return max(1, (int) config('queue.batch.max_per_dispatch', 500));
     }
 
-    private function pendingKey(MailTemplate $template): string
+    /**
+     * Janela de recuperação de ocorrências perdidas (DTC-007). O scheduler
+     * pode ter ficado parado durante o minuto exato do disparo; dentro desta
+     * janela a ocorrência é recuperada uma única vez.
+     */
+    private function catchUpWindowMinutes(): int
     {
-        return 'monitoria:scheduled-pending:'.$template->getKey().':'.$this->idempotencyWindow($template);
+        return max(0, (int) config('monitoria.scheduled_email.catch_up_minutes', 1440));
     }
 
-    private function markPending(MailTemplate $template): void
-    {
-        Cache::put($this->pendingKey($template), true, $this->pendingTtl($template));
-    }
-
-    private function clearPending(MailTemplate $template): void
-    {
-        Cache::forget($this->pendingKey($template));
-    }
-
-    private function isPending(MailTemplate $template): bool
-    {
-        return (bool) Cache::get($this->pendingKey($template), false);
-    }
-
-    private function pendingTtl(MailTemplate $template): \DateTimeInterface
+    /**
+     * Janela de idempotência derivada do instante nominal da ocorrência, não
+     * do relógio da execução (FIS-001/FIS-002). Assim a retomada de uma
+     * pendência criada no dia/mês anterior reutiliza exatamente as chaves dos
+     * destinatários já enfileirados, sem duplicar envios (CTN-039/DTC-007).
+     */
+    private function idempotencyWindow(MailTemplate $template, Carbon $at): string
     {
         return match ($template->sending_frequency) {
-            'Mensal' => now()->endOfMonth(),
-            'Única' => now()->addYear(),
-            default => now()->endOfDay(),
-        };
-    }
-
-    private function idempotencyWindow(MailTemplate $template): string
-    {
-        return match ($template->sending_frequency) {
-            'Mensal' => now()->format('Y-m'),
+            'Mensal' => $at->format('Y-m'),
             'Única' => 'once',
-            default => now()->format('Y-m-d'),
+            default => $at->format('Y-m-d'),
         };
     }
 
-    private function idempotencyKey(string $mailClass, string $recipient, string $scope, MailTemplate $template): string
+    private function periodKeyFor(MailTemplate $template, Carbon $at): string
+    {
+        return match ($template->sending_frequency) {
+            'Mensal' => 'monthly:'.$at->format('Y-m'),
+            'Única' => 'once',
+            default => $at->format('Y-m-d'),
+        };
+    }
+
+    /**
+     * Ocorrências devidas no intervalo, com chave de idempotência e instante
+     * nominal. A busca por período (e não por igualdade de minuto) é o que
+     * permite catch-up após uma parada do scheduler.
+     *
+     * @return array<int, array{period_key: string, scheduled_for: Carbon}>
+     */
+    private function dueOccurrences(MailTemplate $template, Carbon $from, Carbon $to): array
+    {
+        $occurrences = [];
+
+        if ($template->sending_frequency === 'Única') {
+            $at = $this->occurrenceAt($template->sending_date, $template->sending_hour);
+
+            if ($at !== null && $this->isWithin($at, $from, $to)) {
+                $occurrences[$this->periodKeyFor($template, $at)] = [
+                    'period_key' => $this->periodKeyFor($template, $at),
+                    'scheduled_for' => $at,
+                ];
+            }
+
+            return array_values($occurrences);
+        }
+
+        if ($template->sending_frequency === 'Mensal') {
+            $configuredDay = (int) $template->sending_date;
+
+            if ($configuredDay < 1) {
+                return [];
+            }
+
+            $cursor = $from->copy()->startOfDay();
+            $end = $to->copy()->endOfDay();
+
+            while ($cursor->lessThanOrEqualTo($end)) {
+                $day = min($configuredDay, $cursor->daysInMonth);
+                $at = $this->occurrenceAt($cursor->copy()->day($day)->format('d/m/Y'), $template->sending_hour);
+
+                if ($at !== null && $this->isWithin($at, $from, $to)) {
+                    $key = $this->periodKeyFor($template, $at);
+                    $occurrences[$key] = ['period_key' => $key, 'scheduled_for' => $at];
+                }
+
+                $cursor->addDay();
+            }
+
+            return array_values($occurrences);
+        }
+
+        $days = (int) $template->sending_date;
+
+        if ($template->sending_frequency === 'Inicio do período de avaliação') {
+            $terms = SchoolTerm::whereDate('start_date_evaluations', '>=', $from->copy()->subDays($days)->toDateString())
+                ->whereDate('start_date_evaluations', '<=', $to->copy()->subDays($days)->toDateString())
+                ->get();
+
+            foreach ($terms as $term) {
+                $base = $this->parseDate($term->start_date_evaluations);
+
+                if ($base === null) {
+                    continue;
+                }
+
+                $at = $this->withHour($base->addDays($days), $template->sending_hour);
+
+                if ($at !== null && $this->isWithin($at, $from, $to)) {
+                    $key = $this->periodKeyFor($template, $at);
+                    $occurrences[$key] = ['period_key' => $key, 'scheduled_for' => $at];
+                }
+            }
+
+            return array_values($occurrences);
+        }
+
+        if ($template->sending_frequency === 'Final do período de avaliação') {
+            $terms = SchoolTerm::whereDate('end_date_evaluations', '>=', $from->copy()->addDays($days)->toDateString())
+                ->whereDate('end_date_evaluations', '<=', $to->copy()->addDays($days)->toDateString())
+                ->get();
+
+            foreach ($terms as $term) {
+                $base = $this->parseDate($term->end_date_evaluations);
+
+                if ($base === null) {
+                    continue;
+                }
+
+                $at = $this->withHour($base->subDays($days), $template->sending_hour);
+
+                if ($at !== null && $this->isWithin($at, $from, $to)) {
+                    $key = $this->periodKeyFor($template, $at);
+                    $occurrences[$key] = ['period_key' => $key, 'scheduled_for' => $at];
+                }
+            }
+
+            return array_values($occurrences);
+        }
+
+        return [];
+    }
+
+    private function occurrenceAt(?string $date, ?string $hour): ?Carbon
+    {
+        $base = $this->parseDate($date);
+
+        return $base === null ? null : $this->withHour($base, $hour);
+    }
+
+    /**
+     * A accessor de `SchoolTerm` devolve `d/m/Y` (não um Carbon): a conversão
+     * precisa ser explícita para o catch-up de períodos de avaliação.
+     */
+    private function parseDate(?string $date): ?Carbon
+    {
+        if ($date === null || trim($date) === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::createFromFormat('d/m/Y', trim($date), config('app.timezone'))->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function withHour(Carbon $date, ?string $hour): ?Carbon
+    {
+        if ($hour === null || ! preg_match('/^(\d{1,2}):(\d{2})$/', trim($hour), $matches)) {
+            return null;
+        }
+
+        return $date->setTime((int) $matches[1], (int) $matches[2], 0);
+    }
+
+    private function isWithin(Carbon $at, Carbon $from, Carbon $to): bool
+    {
+        // A borda inferior é aberta: uma ocorrência exatamente no limite da
+        // janela já é considerada vencida (a execução do período anterior é
+        // quem deveria tê-la disparado), evitando reenvio por deslocamento de
+        // exatamente 24h em frequências diárias/mensais.
+        return $at->greaterThan($from) && $at->lessThanOrEqualTo($to);
+    }
+
+    private function idempotencyKey(string $mailClass, string $recipient, string $scope, MailTemplate $template, ?Carbon $scheduledFor = null): string
     {
         // A janela evita que uma frequência legítima (mensal/diária) seja
         // bloqueada para sempre pela idempotência, mas mantém a reexecução do
-        // mesmo disparo sem duplicar envios (CTN-038).
-        return 'scheduled:'.hash('sha256', implode('|', [$mailClass, $recipient, $scope, $this->idempotencyWindow($template)]));
-    }
-
-
-    private function isDueOnDate(?string $date, ?string $hour): bool
-    {
-        return now()->format('d/m/Y') === $date && now()->format('H:i') === $hour;
+        // mesmo disparo sem duplicar envios (CTN-038). É calculada a partir do
+        // instante nominal da ocorrência para que uma retomada após a virada de
+        // dia/mês reencontre as linhas já enfileiradas (FIS-001/FIS-002).
+        return 'scheduled:'.hash('sha256', implode('|', [
+            $mailClass,
+            $recipient,
+            $scope,
+            $this->idempotencyWindow($template, $scheduledFor ?? now()->copy()),
+        ]));
     }
 }

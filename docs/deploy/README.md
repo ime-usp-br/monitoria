@@ -16,7 +16,8 @@ Serviço `web` (nginx dedicado, imagem monitoria-web)
    │  fastcgi 9000 (rede interna do compose)
    ▼
 Serviço `app` (php-fpm, imagem monitoria-app) ── worker (mesma imagem)
-   │                                          └─ scheduler (mesma imagem)
+   │                                          ├─ scheduler (mesma imagem)
+   │                                          └─ watchdog  (mesma imagem)
    │  DNS/TCP
    ▼
 Banco externo por domínio (db-dev / db-homolog / db.<dominio>)
@@ -30,6 +31,20 @@ convertendo `Ativo`→`Concluído` e auditando. O healthcheck do scheduler lê o
 heartbeat `storage/framework/scheduler.last-run` via
 `php artisan monitoria:health --scheduler-only`. O worker de fila tem timeout
 alinhado aos jobs e `stop_grace_period` ampliado (`DEC-20`).
+
+**Dead-man's switch externo (`DTC-007`):** o `docker-compose.yml` declara o
+serviço `watchdog` (`CONTAINER_ROLE=watchdog`), que executa
+`php artisan monitoria:alerts` a cada `SCHEDULER_WATCHDOG_INTERVAL` segundos,
+**fora** do processo do scheduler. O comando lê o heartbeat
+`storage/framework/scheduler.last-run` com limiar
+`ALERTS_SCHEDULER_MAX_AGE=90` (a primeira execução de um heartbeat de 1 minuto
+perdida), registra no canal `alerts` e enfileira o aviso na outbox. Nenhum
+alerta de scheduler é agendado dentro do próprio `schedule:work`; cron/systemd
+no host podem executar o mesmo comando (`monitoria:alerts --scheduler-only`)
+em substituição ao serviço `watchdog`. Os disparos de e-mail agendados são
+registrados por template/período em `scheduled_email_dispatches`; a próxima
+execução recupera ocorrências perdidas dentro de
+`SCHEDULED_EMAIL_CATCH_UP_MINUTES` sem reenviar períodos já concluídos.
 
 Princípios:
 
@@ -167,12 +182,15 @@ responsabilidade da infraestrutura de cada ambiente.
 | `TECH_ALERT_DEDUPE_MINUTES` / `TECH_ALERT_FAILED_JOBS_WINDOW` | não | Deduplicação (15 min) e janela de falhas (1440 min). |
 | `HEALTH_SCHEDULER_MAX_AGE` | não | Heartbeat tolerado pelo `monitoria:health` (padrão `300`s). |
 | `HEALTH_QUEUE_MAX_AGE` / `HEALTH_FAILED_JOBS_WINDOW` | não | Idade máxima do job mais antigo (padrão `3600`s) e janela de `failed_jobs` (padrão `1440` min). |
-| `ALERTS_SCHEDULER_MAX_AGE` | não | Limite do alerta de agendador inativo (padrão `93600`s = 26h). |
+| `ALERTS_SCHEDULER_MAX_AGE` | não | Dead-man's switch: idade máxima do heartbeat antes do alerta (padrão `90`s, a primeira execução de 1 minuto perdida). |
+| `SCHEDULED_EMAIL_CATCH_UP_MINUTES` | não | Janela de recuperação de e-mails agendados perdidos durante parada do scheduler (padrão `1440` min). |
+| `SCHEDULER_WATCHDOG_INTERVAL` | não | Intervalo do loop do serviço `watchdog`, fora do scheduler (padrão `20`s). |
 | `BACKUP_DIR` | não | `storage/backups` no container. |
 | `BACKUP_RETENTION_DAYS` | não | `14`. |
 
 `CONTAINER_ROLE` é definido pelo compose (`web` para `app`, `worker` para
-`worker`) e não deve ser configurado no Portainer.
+`worker`, `scheduler` para `scheduler`, `watchdog` para `watchdog`) e não deve
+ser configurado no Portainer.
 
 **Atestado (`P0-C14`):** o `pdflatex` nunca é chamado diretamente pelo código;
 `config/laratex.php` aponta para `scripts/pdflatex-safe.sh`, que adiciona
@@ -287,7 +305,7 @@ Migrations (`DEC-08`):
 - **Reconciliação inicial:** conferir no banco real quais das 42 migrations já
   estão aplicadas; testar as pendentes (incluindo a atualização da tabela
   `queue_monitor`) em homologação; aplicar em janela rápida combinada.
-- O worker e o `scheduler` nunca rodam migrations nem seeders.
+- O worker, o `scheduler` e o `watchdog` nunca rodam migrations nem seeders.
 - **Índices (`P1-C08`, `DEC-18`):** a migration `add_performance_indexes` é
   idempotente e aditiva; verifica `information_schema.statistics` e só cria o
   que não existe, sem duplicar as uniques de `self_evaluations`,
@@ -313,7 +331,7 @@ Migrations (`DEC-08`):
 - **Falha rápida de configuração:** em `APP_ENV=production`, o boot valida
   `APP_DEBUG=false`, `APP_KEY`, `CERTIFICATE_SECRETARIA_EMAIL` e
   `EXTERNAL_REPORT_TOKEN`; corrija as variáveis no Portainer antes de reiniciar
-  `app`, `worker` e `scheduler`.
+  `app`, `worker`, `scheduler` e `watchdog`.
 
 Healthcheck:
 
@@ -476,7 +494,7 @@ o restore.
 ## 9. Rotação de segredos
 
 1. Atualizar o valor no Portainer (não no repositório).
-2. Reiniciar `app`, `worker` e `scheduler`, além de `web` se necessário.
+2. Reiniciar `app`, `worker`, `scheduler` e `watchdog`, além de `web` se necessário.
 3. **Limpar/regenerar o cache de configuração** após a rotação:
    ```sh
    docker compose exec -T app php artisan config:clear
@@ -485,6 +503,7 @@ o restore.
    docker compose exec -T worker php artisan config:cache
    docker compose exec -T scheduler php artisan config:clear
    docker compose exec -T scheduler php artisan config:cache
+   docker compose exec -T watchdog php artisan config:cache
    ```
    Sem isso, variáveis antigas podem continuar em uso (`DIV-CTR-008`, `TEC-09`).
    Enquanto o `scheduler` não existir no compose, os comandos a ele são ignorados.
@@ -495,8 +514,8 @@ o restore.
 chave antiga; fazer em janela de manutenção. Consulte
 `docs/SEGREDOS_ROTACAO.md`.
 
-**Sentry/GlitchTip e alertas:** ao trocar o DSN, reinicie `app`, `worker` e
-`scheduler` e valide um evento de teste. `TECH_ALERT_EMAIL` não é segredo, mas
+**Sentry/GlitchTip e alertas:** ao trocar o DSN, reinicie `app`, `worker`,
+`scheduler` e `watchdog` e valide um evento de teste. `TECH_ALERT_EMAIL` não é segredo, mas
 deve apontar para caixa institucional monitorada; confirme
 `SENTRY_SEND_DEFAULT_PII=false` e os breadcrumbs SQL desativados após qualquer
 mudança. Nunca registre o DSN ou tokens no repositório.
@@ -544,10 +563,10 @@ Não trate a produção temporária como produção canônica.
 | Healthcheck falha | nginx sem `app` saudável ou porta errada | Conferir `WEB_PORT` e logs de `app`/`web`. |
 | NPM retorna 502 | alias/porta errados ou rede `web` ausente | Conferir alias `monitoria-<env>-web` e `docker network inspect web`. |
 | Permissão em `storage` | volume com dono incorreto | Conferir o volume `app-storage`; o container roda como `www-data`. |
-| Configuração antiga após trocar variável | cache de config do Laravel | Reiniciar `app`, `worker` e `scheduler` (com `WARM_CACHE=true` o cache é regerado). |
+| Configuração antiga após trocar variável | cache de config do Laravel | Reiniciar `app`, `worker`, `scheduler` e `watchdog` (com `WARM_CACHE=true` o cache é regerado). |
 | Worker não processa | fila/DB ou worker parado | `docker compose logs worker`; validar `QUEUE_CONNECTION`; `php artisan monitoria:health`. |
 | `failed_jobs` crescendo | job com erro definitivo ou timeout | `php artisan queue:failed`; corrigir a causa; `php artisan queue:retry all`; conferir `TECH_ALERT_EMAIL` e o canal `alerts`. |
-| Agendador não executou | `scheduler` parado, heartbeat velho ou sem trava | `docker compose ps scheduler`; `php artisan monitoria:health --scheduler-only`; `php artisan monitoria:alerts --dry-run`; conferir `storage/framework/scheduler.last-run` e logs do `scheduler` (`DEC-20`). |
+| Agendador não executou | `scheduler` parado, heartbeat velho ou sem trava | `docker compose ps scheduler watchdog`; `php artisan monitoria:health --scheduler-only`; `php artisan monitoria:alerts --scheduler-only --dry-run`; conferir `storage/framework/scheduler.last-run` e logs de `scheduler`/`watchdog` (`DEC-20`/`DTC-007`). |
 | Backup completo falhou | banco inacessível, `BACKUP_DIR` sem permissão, `python3`/`tar` ausente | `make backup-full`; conferir `BACKUP_DIR`, `scripts/backup-db.sh` e logs; nunca usar `set -x` com credenciais. |
 | Restore recusou o pacote | SHA-256/tamanho divergente ou manifest ausente | Rodar `scripts/restore-full.sh --dry-run <dir>` e comparar o `manifest.json` com os arquivos. |
 
@@ -557,7 +576,7 @@ Não trate a produção temporária como produção canônica.
 
 1. `docker compose exec -T app getent hosts "$DB_HOST"` e `make db-check`.
 2. Conferir firewall, DNS e disponibilidade do MariaDB com a infraestrutura.
-3. Se o banco voltou, reiniciar `app`, `worker` e `scheduler` (quando existir);
+3. Se o banco voltou, reiniciar `app`, `worker`, `scheduler` e `watchdog`;
    validar `/ready`, `/up` e o agendamento.
 4. Se houver corrupção/perda, acionar restore do backup mais recente e validar
    a aplicação antes de reabrir.
@@ -595,10 +614,15 @@ Não trate a produção temporária como produção canônica.
 
 **6. Agendador não executou / fechamento atrasado:**
 
-1. Conferir o serviço `scheduler` e `php artisan schedule:list`.
+1. Conferir o serviço `scheduler`, o serviço externo `watchdog` e
+   `php artisan schedule:list` (não deve conter `monitoria:alerts`).
 2. Executar `php artisan schedule:run` manualmente e confirmar o fechamento.
 3. Verificar o catch-up: períodos vencidos devem ser concluídos na próxima
-   execução (`DEC-07`).
+   execução (`DEC-07`); e-mails agendados perdidos são recuperados dentro de
+   `SCHEDULED_EMAIL_CATCH_UP_MINUTES` sem duplicar (`scheduled_email_dispatches`).
+4. Validar o dead-man's switch: `docker compose logs watchdog`,
+   `php artisan monitoria:alerts --scheduler-only` e
+   `stat storage/framework/scheduler.last-run`.
 
 **7. Erro 500 recorrente / alerta técnico:**
 

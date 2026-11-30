@@ -9,6 +9,7 @@ use App\Mail\NotifyInstructorAboutSelectAssistant;
 use App\Mail\NotifySelectStudent;
 use App\Mail\NotifyStudentAboutSelectionConfirmation;
 use App\Mail\NotifyStudentAboutSelfEvaluation;
+use App\Mail\NotifyTechnicalAlert;
 use Illuminate\Contracts\Database\ModelIdentifier;
 use Illuminate\Mail\Mailable;
 use InvalidArgumentException;
@@ -43,6 +44,7 @@ final class MailOutboxPayload
         NotifySelectStudent::class,
         NotifyStudentAboutSelectionConfirmation::class,
         NotifyStudentAboutSelfEvaluation::class,
+        NotifyTechnicalAlert::class,
         ModelIdentifier::class,
     ];
 

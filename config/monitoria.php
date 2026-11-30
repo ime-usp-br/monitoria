@@ -73,9 +73,25 @@ return [
         'failed_jobs_window_minutes' => (int) env('TECH_ALERT_FAILED_JOBS_WINDOW', 1440),
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Disparos agendados (DTC-007)
+    |----------------------------------------------------------------------
+    |
+    | Janela de recuperação de e-mails cuja ocorrência caiu durante uma
+    | parada do scheduler. A execução é registrada por template/período em
+    | `scheduled_email_dispatches`, garantindo catch-up sem duplicar.
+    |
+    */
+    'scheduled_email' => [
+        'catch_up_minutes' => (int) env('SCHEDULED_EMAIL_CATCH_UP_MINUTES', 1440),
+    ],
+
     'health' => [
         'scheduler_max_age_seconds' => (int) env('HEALTH_SCHEDULER_MAX_AGE', 300),
-        'alerts_scheduler_max_age_seconds' => (int) env('ALERTS_SCHEDULER_MAX_AGE', 93600),
+        // Dead-man's switch externo: o heartbeat é gravado a cada minuto; 90s
+        // detecta a primeira execução perdida sem falso positivo de jitter.
+        'alerts_scheduler_max_age_seconds' => (int) env('ALERTS_SCHEDULER_MAX_AGE', 90),
         'queue_max_age_seconds' => (int) env('HEALTH_QUEUE_MAX_AGE', 3600),
         'failed_jobs_window_minutes' => (int) env('HEALTH_FAILED_JOBS_WINDOW', 1440),
         'probe_path' => env('HEALTH_PROBE_PATH', 'storage/framework/health-probe.txt'),

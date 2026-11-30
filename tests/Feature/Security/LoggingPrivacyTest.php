@@ -3,13 +3,14 @@
 namespace Tests\Feature\Security;
 
 use App\Mail\NotifyTechnicalAlert;
+use App\Mail\Outbox\MailOutboxPayload;
+use App\Models\MailOutbox;
 use App\Logging\JsonFormatter;
 use App\Services\HealthCheckService;
 use App\Services\TechnicalAlertService;
 use App\Support\SentryScrubber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Monolog\Level;
@@ -164,31 +165,37 @@ class LoggingPrivacyTest extends TestCase
             'monitoria.alerts.email' => 'tech@example.com',
             'monitoria.alerts.dedupe_minutes' => 15,
         ]);
-        Mail::fake();
-
         Route::get('/__alerta-500', function () {
             throw new RuntimeException('falha de teste');
         });
 
         $this->get('/__alerta-500')->assertStatus(500);
 
-        Mail::assertSent(NotifyTechnicalAlert::class, function (NotifyTechnicalAlert $mail): bool {
-            return $mail->title === 'Erro 500 na aplicação'
-                && str_contains((string) ($mail->details['exception'] ?? ''), 'RuntimeException')
-                && ! array_key_exists('payload', $mail->details)
-                && ! array_key_exists('cookies', $mail->details);
-        });
+        $outbox = MailOutbox::where('mailable', NotifyTechnicalAlert::class)
+            ->where('recipient', 'tech@example.com')
+            ->firstOrFail();
+
+        $mail = MailOutboxPayload::fromStored(
+            $outbox->payload,
+            $outbox->payload_version,
+            $outbox->mailable
+        )->restoreMailable();
+
+        $this->assertInstanceOf(NotifyTechnicalAlert::class, $mail);
+        $this->assertSame('Erro 500 na aplicação', $mail->title);
+        $this->assertStringContainsString('RuntimeException', (string) ($mail->details['exception'] ?? ''));
+        $this->assertArrayNotHasKey('payload', $mail->details);
+        $this->assertArrayNotHasKey('cookies', $mail->details);
     }
 
     public function test_job_falho_gera_alerta_deduplicado(): void
     {
         config(['monitoria.alerts.email' => 'tech@example.com']);
-        Mail::fake();
 
         $alerts = app(TechnicalAlertService::class);
         $alerts->reportFailedJob('App\\Jobs\\ExemploJob', 'database', 'default', new RuntimeException('falha'));
         $alerts->reportFailedJob('App\\Jobs\\ExemploJob', 'database', 'default', new RuntimeException('falha'));
 
-        Mail::assertSent(NotifyTechnicalAlert::class, 1);
+        $this->assertSame(1, MailOutbox::where('mailable', NotifyTechnicalAlert::class)->count());
     }
 }

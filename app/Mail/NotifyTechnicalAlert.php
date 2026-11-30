@@ -7,8 +7,9 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Alerta técnico operacional (DEC-20). Enviado de forma síncrona: a fila pode
- * ser justamente o componente com problema.
+ * Alerta técnico operacional (DEC-20). Abstraído por `TechnicalAlertService`,
+ * que registra o alerta no canal `alerts` antes de enfileirá-lo na outbox
+ * transacional (INV-006/DTC-005).
  */
 class NotifyTechnicalAlert extends Mailable
 {

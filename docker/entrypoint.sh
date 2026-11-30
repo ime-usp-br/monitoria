@@ -12,6 +12,8 @@
 #                           nunca semeia e não usa a rede `web`.
 # CONTAINER_ROLE=scheduler -> espera o banco/web pronto e inicia o
 #                           `schedule:work` (catch-up idempotente). Nunca migra.
+# CONTAINER_ROLE=watchdog  -> dead-man's switch externo: executa
+#                           `monitoria:alerts` em loop fora do scheduler.
 # ---------------------------------------------------------------------------
 set -eu
 
@@ -229,8 +231,21 @@ case "$ROLE" in
         echo "[entrypoint] iniciando scheduler (schedule:work)"
         exec php artisan schedule:work
         ;;
+    watchdog)
+        wait_for_web_ready
+        interval="${SCHEDULER_WATCHDOG_INTERVAL:-20}"
+        echo "[entrypoint] iniciando watchdog externo (monitoria:alerts a cada ${interval}s)"
+        trap 'exit 0' TERM INT
+
+        while true; do
+            php artisan monitoria:alerts || true
+
+            sleep "$interval" &
+            wait $!
+        done
+        ;;
     *)
-        echo "ERRO: CONTAINER_ROLE inválido: '$ROLE'. Use web|worker|scheduler." >&2
+        echo "ERRO: CONTAINER_ROLE inválido: '$ROLE'. Use web|worker|scheduler|watchdog." >&2
         exit 1
         ;;
 esac

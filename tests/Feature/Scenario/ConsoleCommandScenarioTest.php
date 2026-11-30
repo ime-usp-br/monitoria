@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Mail\NotifyTechnicalAlert;
 use App\Models\Instructor;
+use App\Models\MailOutbox;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
+use App\Services\HealthCheckService;
 use Tests\TestHelpers\ReplicadoStubs;
 
 class ConsoleCommandScenarioTest extends ScenarioTestCase
@@ -164,6 +167,33 @@ class ConsoleCommandScenarioTest extends ScenarioTestCase
             'school_class_id' => $class->id,
             'instructor_id' => $instructor->id,
         ]);
+    }
+
+    /**
+     * CTN-039/DTC-007 — o alerta de scheduler inativo é emitido por agente
+     * externo, usa a outbox e não é reagendado pelo próprio scheduler.
+     */
+    public function test_ctn_039_alerta_de_scheduler_usa_outbox_e_nao_roda_no_scheduler()
+    {
+        config(['monitoria.alerts.email' => 'tech@example.com']);
+
+        $path = HealthCheckService::heartbeatPath();
+        @unlink($path);
+
+        $this->artisan('monitoria:alerts')
+            ->expectsOutputToContain('heartbeat ausente')
+            ->assertExitCode(1);
+
+        $this->assertSame(
+            1,
+            MailOutbox::where('mailable', NotifyTechnicalAlert::class)
+                ->where('recipient', 'tech@example.com')
+                ->count()
+        );
+
+        $this->artisan('schedule:list')
+            ->doesntExpectOutputToContain('monitoria:alerts')
+            ->assertExitCode(0);
     }
 
 }

@@ -6,7 +6,6 @@ use App\Mail\NotifyTechnicalAlert;
 use App\Support\CorrelationId;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -14,8 +13,9 @@ use Throwable;
  * Alertas técnicos automáticos (DEC-20).
  *
  * Toda notificação passa por aqui: registra no canal `alerts` (sem PII),
- * envia e-mail para TECH_ALERT_EMAIL quando configurado e aplica deduplicação
- * para não inundar a caixa em caso de erro repetido.
+ * enfileira o e-mail em `mail_outbox` (INV-006/DTC-005) para TECH_ALERT_EMAIL
+ * quando configurado e aplica deduplicação para não inundar a caixa em caso de
+ * erro repetido. O alerta nunca envia e-mail diretamente fora da outbox.
  */
 class TechnicalAlertService
 {
@@ -47,10 +47,19 @@ class TechnicalAlertService
         }
 
         try {
-            Mail::to($email)->send(new NotifyTechnicalAlert($title, $details, CorrelationId::current()));
+            app(MailOutboxService::class)->queue(
+                new NotifyTechnicalAlert($title, $details, CorrelationId::current()),
+                $email,
+                null,
+                'tech-alert:'.sha1(implode('|', [
+                    $title,
+                    $dedupeKey ?? CorrelationId::current(),
+                    now()->format('YmdHi'),
+                ]))
+            );
         } catch (Throwable $exception) {
             try {
-                Log::channel('alerts')->error('Falha ao enviar e-mail de alerta técnico.', [
+                Log::channel('alerts')->error('Falha ao enfileirar e-mail de alerta técnico na outbox.', [
                     'error' => $exception->getMessage(),
                     'correlation_id' => CorrelationId::get(),
                 ]);

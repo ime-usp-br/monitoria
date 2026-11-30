@@ -110,7 +110,11 @@ class KernelScenarioTest extends ScenarioTestCase
 
         $tasks = \Mockery::mock(ScheduledTasks::class)->makePartial();
         $tasks->shouldReceive('sendEmail')->once()
-            ->with(\Mockery::on(fn ($template) => $template->name === 'Mensal'));
+            ->with(
+                \Mockery::on(fn ($template) => $template->name === 'Mensal'),
+                \Mockery::type('string'),
+                \Mockery::type(Carbon::class)
+            );
 
         $tasks->runScheduledEmails();
 
@@ -127,7 +131,11 @@ class KernelScenarioTest extends ScenarioTestCase
 
         $tasks = \Mockery::mock(ScheduledTasks::class)->makePartial();
         $tasks->shouldReceive('sendEmail')->once()
-            ->with(\Mockery::on(fn ($template) => $template->name === 'Inicio'));
+            ->with(
+                \Mockery::on(fn ($template) => $template->name === 'Inicio'),
+                \Mockery::type('string'),
+                \Mockery::type(Carbon::class)
+            );
 
         $tasks->runScheduledEmails();
 
@@ -144,7 +152,11 @@ class KernelScenarioTest extends ScenarioTestCase
 
         $tasks = \Mockery::mock(ScheduledTasks::class)->makePartial();
         $tasks->shouldReceive('sendEmail')->once()
-            ->with(\Mockery::on(fn ($template) => $template->name === 'Final'));
+            ->with(
+                \Mockery::on(fn ($template) => $template->name === 'Final'),
+                \Mockery::type('string'),
+                \Mockery::type(Carbon::class)
+            );
 
         $tasks->runScheduledEmails();
 

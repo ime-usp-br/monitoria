@@ -49,8 +49,14 @@ x-app-environment: &app-environment
   WORKER_IMPORT_PROCESSES: ${WORKER_IMPORT_PROCESSES:-1}
   WORKER_REPORTS_PROCESSES: ${WORKER_REPORTS_PROCESSES:-1}
   TECH_ALERT_EMAIL: ${TECH_ALERT_EMAIL:-}
+  TECH_ALERT_DEDUPE_MINUTES: ${TECH_ALERT_DEDUPE_MINUTES:-15}
+  TECH_ALERT_FAILED_JOBS_WINDOW: ${TECH_ALERT_FAILED_JOBS_WINDOW:-1440}
   HEALTH_SCHEDULER_MAX_AGE: ${HEALTH_SCHEDULER_MAX_AGE:-300}
-  ALERTS_SCHEDULER_MAX_AGE: ${ALERTS_SCHEDULER_MAX_AGE:-93600}
+  # Dead-man's switch externo (DTC-007): 90s detecta a primeira execução
+  # perdida do heartbeat de 1 minuto sem falso positivo de jitter.
+  ALERTS_SCHEDULER_MAX_AGE: ${ALERTS_SCHEDULER_MAX_AGE:-90}
+  SCHEDULED_EMAIL_CATCH_UP_MINUTES: ${SCHEDULED_EMAIL_CATCH_UP_MINUTES:-1440}
+  SCHEDULER_WATCHDOG_INTERVAL: ${SCHEDULER_WATCHDOG_INTERVAL:-20}
 
   DB_CONNECTION: ${DB_CONNECTION:?DB_CONNECTION é obrigatório}
   DB_HOST: ${DB_HOST:?DB_HOST é obrigatório (domínio do banco externo)}
@@ -238,6 +244,34 @@ services:
       timeout: 10s
       retries: 3
       start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Dead-man's switch externo (DTC-007). Roda FORA do processo do scheduler:
+  # se o `schedule:work` parar, este serviço continua executando
+  # `monitoria:alerts` a cada `SCHEDULER_WATCHDOG_INTERVAL` segundos e detecta
+  # a primeira execução perdida pelo heartbeat de 1 minuto.
+  watchdog:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: ${APP_IMAGE:-monitoria-app}:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    working_dir: /var/www
+    environment:
+      <<: *app-environment
+      CONTAINER_ROLE: watchdog
+    volumes:
+      - app-storage:/var/www/storage
+    networks:
+      - default
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
     logging:
       driver: json-file
       options:
