@@ -13,7 +13,7 @@
                 <label class="mr-2">Status:</label>
                 <select name="status" class="custom-form-control mr-2">
                     <option value="">Todos</option>
-                    @foreach (['queued' => 'Na fila', 'sent' => 'Enviado', 'failed' => 'Falhou'] as $value => $label)
+                    @foreach (['queued' => 'Na fila', 'sending' => 'Enviando', 'sent' => 'Enviado', 'failed' => 'Falhou'] as $value => $label)
                         <option value="{{ $value }}" @selected($status === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
@@ -46,6 +46,7 @@
                         <td>
                             @if ($item->status === 'sent') <span class="badge badge-success">Enviado</span>
                             @elseif ($item->status === 'failed') <span class="badge badge-danger">Falhou</span>
+                            @elseif ($item->status === 'sending') <span class="badge badge-info">Enviando</span>
                             @else <span class="badge badge-secondary">Na fila</span>
                             @endif
                         </td>

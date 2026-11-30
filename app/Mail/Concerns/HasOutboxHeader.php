@@ -19,6 +19,17 @@ trait HasOutboxHeader
      */
     public array $backoff = [60, 300, 900];
 
+    /**
+     * Vincula o mailable restaurado à linha da outbox que o originou. É o
+     * ponto usado pelo worker dedicado antes de enfileirar o envio real.
+     */
+    public function forOutbox(int $outboxId): static
+    {
+        $this->outboxId = $outboxId;
+
+        return $this;
+    }
+
     protected function attachOutboxHeader(): void
     {
         $this->withSymfonyMessage(function ($message) {

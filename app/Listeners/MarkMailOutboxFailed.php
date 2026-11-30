@@ -17,7 +17,7 @@ class MarkMailOutboxFailed
 
         if (preg_match('/outboxId[^;]*;i:(\d+)/s', $command, $matches)) {
             MailOutbox::whereKey((int) $matches[1])
-                ->where('status', MailOutbox::STATUS_QUEUED)
+                ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
                 ->update([
                     'status' => MailOutbox::STATUS_FAILED,
                     'error' => mb_substr((string) $event->exception->getMessage(), 0, 2000),
@@ -26,7 +26,7 @@ class MarkMailOutboxFailed
             return;
         }
 
-        foreach (MailOutbox::where('status', MailOutbox::STATUS_QUEUED)->latest('id')->get() as $outbox) {
+        foreach (MailOutbox::whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])->latest('id')->get() as $outbox) {
             if (str_contains($command, $outbox->mailable) && str_contains($command, $outbox->recipient)) {
                 $outbox->update([
                     'status' => MailOutbox::STATUS_FAILED,

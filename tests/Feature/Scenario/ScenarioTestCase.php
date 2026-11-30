@@ -478,6 +478,21 @@ abstract class ScenarioTestCase extends TestCase
     }
 
     /**
+     * Executa os jobs da outbox que estão pendentes.
+     *
+     * Em testes a transação do RefreshDatabase mantém `afterCommit` aberto, de
+     * modo que o job não roda sozinho. Este helper exercita o mesmo caminho do
+     * worker real (claim atômico + mailable enfileirado).
+     */
+    protected function runQueuedOutboxJobs(): void
+    {
+        foreach (\App\Models\MailOutbox::where('status', \App\Models\MailOutbox::STATUS_QUEUED)->orderBy('id')->get() as $outbox) {
+            (new \App\Jobs\SendMailOutboxMessage((int) $outbox->id))
+                ->handle(app(\App\Services\MailOutboxService::class));
+        }
+    }
+
+    /**
      * Sets an environment variable across every source Laravel's env() reads,
      * and mirrors the value into the config key that the runtime actually
      * consumes (never env() outside config/*.php).

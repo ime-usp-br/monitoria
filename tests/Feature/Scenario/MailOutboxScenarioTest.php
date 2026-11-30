@@ -69,15 +69,17 @@ class MailOutboxScenarioTest extends ScenarioTestCase
             'error' => 'smtp down',
         ]);
 
-        $this->assertSame(MailOutbox::STATUS_QUEUED, $queued->fresh()->status);
+        $this->assertSame(MailOutbox::STATUS_SENDING, $queued->fresh()->status);
         $this->assertSame(2, MailOutbox::count());
 
         $this->assertSame(1, $service->retryFailed());
 
-        $this->assertSame(MailOutbox::STATUS_QUEUED, $failed->fresh()->status);
+        $this->assertSame(MailOutbox::STATUS_SENDING, $failed->fresh()->status);
         $this->assertSame(2, $failed->fresh()->attempts);
         $this->assertNull($failed->fresh()->error);
-        $this->assertSame(MailOutbox::STATUS_QUEUED, $queued->fresh()->status);
+        $this->assertSame(MailOutbox::STATUS_SENDING, $queued->fresh()->status);
+
+        $this->runQueuedOutboxJobs();
 
         Mail::assertQueued(NotifySelectStudent::class, 2);
     }
@@ -135,12 +137,16 @@ class MailOutboxScenarioTest extends ScenarioTestCase
             ->post('/emails/triggerAttendanceRecords', ['frequencies_id' => [$freq->id]])
             ->assertRedirect('/emails/attendanceRecords');
 
+        $this->runQueuedOutboxJobs();
+
         Mail::assertQueued(NotifyInstructorAboutAttendanceRecord::class, 2);
 
         $selection->update(['sitatl' => 'Desligado']);
         $this->actingAs($env['secretaria'])->from('/emails/attendanceRecords')
             ->post('/emails/triggerAttendanceRecords', ['frequencies_id' => [$freq->id]])
             ->assertRedirect('/emails/attendanceRecords');
+
+        $this->runQueuedOutboxJobs();
 
         Mail::assertQueued(NotifyInstructorAboutAttendanceRecord::class, 2);
     }
@@ -158,6 +164,8 @@ class MailOutboxScenarioTest extends ScenarioTestCase
         $this->actingAs($this->admin())->from('/mailtemplates')
             ->post('/mailtemplates/test', ['mailtemplate_id' => $template->id, 'email' => 'destino@example.com'])
             ->assertRedirect('/mailtemplates');
+
+        $this->runQueuedOutboxJobs();
 
         Mail::assertQueued(NotifyInstructorAboutEvaluation::class);
         Mail::assertNotQueued(NotifyStudentAboutSelfEvaluation::class);
@@ -202,6 +210,8 @@ class MailOutboxScenarioTest extends ScenarioTestCase
             \Illuminate\Support\Carbon::setTestNow();
         }
 
+        $this->runQueuedOutboxJobs();
+
         Mail::assertQueued(NotifySelectStudent::class);
     }
 
@@ -240,7 +250,7 @@ class MailOutboxScenarioTest extends ScenarioTestCase
             ->patch('/mailoutbox/'.$failed->id.'/retry')
             ->assertRedirect('/mailoutbox');
 
-        $this->assertSame(MailOutbox::STATUS_QUEUED, $failed->fresh()->status);
+        $this->assertSame(MailOutbox::STATUS_SENDING, $failed->fresh()->status);
         $this->assertSame(MailOutbox::STATUS_SENT, $sent->fresh()->status);
     }
 }

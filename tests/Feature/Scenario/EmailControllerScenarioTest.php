@@ -175,6 +175,8 @@ class EmailControllerScenarioTest extends ScenarioTestCase
             ->post('/emails/triggerSelections', ['school_classes_id' => [$env['class']->id]])
             ->assertRedirect('/emails/selections');
 
+        $this->runQueuedOutboxJobs();
+
         Mail::assertQueued(\App\Mail\NotifyInstructorAboutSelectAssistant::class);
         Mail::assertQueued(\App\Mail\NotifySelectStudent::class);
     }
@@ -203,6 +205,8 @@ class EmailControllerScenarioTest extends ScenarioTestCase
         $this->actingAs($env['secretaria'])->from('/emails/attendanceRecords')
             ->post('/emails/triggerAttendanceRecords', ['frequencies_id' => [$freq->id]])
             ->assertRedirect('/emails/attendanceRecords');
+
+        $this->runQueuedOutboxJobs();
 
         Mail::assertQueued(\App\Mail\NotifyInstructorAboutAttendanceRecord::class, function ($mail) use ($freq) {
             return str_contains($mail->link, 'frequencies') && str_contains($mail->link, 'signature');

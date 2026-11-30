@@ -53,6 +53,7 @@ class CertificateProtocolTest extends ScenarioTestCase
         $this->assertTrue($requests->every(fn (CertificateRequest $request) => (int) $request->school_term_id === (int) $env['term']->id));
 
         $this->assertSame(2, AuditLog::where('action', AuditLogger::CERTIFICATE_REQUESTED)->count());
+        $this->runQueuedOutboxJobs();
         Mail::assertQueued(\App\Mail\NotifyCertificateRequest::class, 2);
     }
 

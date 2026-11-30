@@ -18,7 +18,7 @@ class RecordMailOutboxSent
         }
 
         $updated = MailOutbox::whereKey((int) $value)
-            ->where('status', MailOutbox::STATUS_QUEUED)
+            ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
             ->update(['status' => MailOutbox::STATUS_SENT, 'sent_at' => now(), 'error' => null]);
 
         if ($updated === 0) {

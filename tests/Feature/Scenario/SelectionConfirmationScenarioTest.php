@@ -63,6 +63,7 @@ class SelectionConfirmationScenarioTest extends ScenarioTestCase
             ->assertRedirect();
 
         $this->assertNotNull($selection->fresh()->confirm_sent_at);
+        $this->runQueuedOutboxJobs();
         Mail::assertQueued(NotifyStudentAboutSelectionConfirmation::class, 1);
     }
 

@@ -229,6 +229,8 @@ class MailTemplateScenarioTest extends ScenarioTestCase
         $this->actingAs($admin)->from('/mailtemplates')
             ->post('/mailtemplates/test', ['mailtemplate_id' => $template->id, 'email' => 'destino@example.com']);
 
+        $this->runQueuedOutboxJobs();
+
         Mail::assertQueued(\App\Mail\NotifySelectStudent::class);
         $this->assertTrue($this->app['session']->has('alert-info') || str_contains((string) $this->app['session']->get('alert-info'), 'enviado com sucesso'));
     }

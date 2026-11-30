@@ -2,41 +2,76 @@
 
 namespace App\Services;
 
-use App\Mail\Concerns\HasOutboxHeader;
+use App\Jobs\SendMailOutboxMessage;
+use App\Mail\Outbox\MailOutboxPayload;
 use App\Models\CertificateRequest;
 use App\Models\MailOutbox;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Throwable;
 
 /**
- * Caixa de saída de e-mails (DEC-13).
+ * Caixa de saída de e-mails (DEC-13 / DOS-016 / INV-006 / DTC-005).
  *
- * Todo envio passa por aqui: registra o mailable serializado, o destinatário e
- * o status. Reenvio é permitido apenas para registros `failed`.
+ * A linha `queued` nasce na transação da regra de negócio. O job que a envia
+ * só é despachado após o commit (`afterCommit`); um rollback da regra de
+ * negócio remove a linha e nunca há envio. O worker reclama a linha de forma
+ * atômica (`queued` -> `sending`) antes de enfileirar o mailable, de modo que
+ * retries concorrentes não duplicam envios.
  */
 class MailOutboxService
 {
-    public function queue(Mailable $mailable, string $recipient, ?int $certificateRequestId = null): MailOutbox
-    {
-        $outbox = MailOutbox::create([
-            'mailable' => get_class($mailable),
-            'recipient' => $recipient,
-            'subject' => null,
-            'payload' => base64_encode(serialize($mailable)),
-            'status' => MailOutbox::STATUS_QUEUED,
-            'attempts' => 0,
-            'certificate_request_id' => $certificateRequestId,
-        ]);
+    /**
+     * Tempo máximo que uma linha pode permanecer em `sending` antes de ser
+     * considerada órfã por worker morto no meio do envio.
+     */
+    public const STALE_SENDING_SECONDS = 600;
+
+    public function queue(
+        Mailable $mailable,
+        string $recipient,
+        ?int $certificateRequestId = null,
+        ?string $idempotencyKey = null
+    ): MailOutbox {
+        $payload = MailOutboxPayload::fromMailable($mailable);
+        $idempotencyKey ??= (string) Str::uuid();
+
+        if ($existing = MailOutbox::where('idempotency_key', $idempotencyKey)->first()) {
+            return $existing;
+        }
+
+        try {
+            $outbox = MailOutbox::create([
+                'mailable' => $payload->mailableClass(),
+                'recipient' => $recipient,
+                'subject' => null,
+                'payload' => $payload->toJson(),
+                'payload_version' => $payload->version(),
+                'idempotency_key' => $idempotencyKey,
+                'status' => MailOutbox::STATUS_QUEUED,
+                'attempts' => 0,
+                'certificate_request_id' => $certificateRequestId,
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            $existing = MailOutbox::where('idempotency_key', $idempotencyKey)->first();
+
+            if (! $existing) {
+                throw $exception;
+            }
+
+            return $existing;
+        }
 
         if ($certificateRequestId !== null) {
             CertificateRequest::whereKey($certificateRequestId)->update(['outbox_id' => (string) $outbox->id]);
         }
 
-        $this->dispatch($mailable, $recipient, $outbox);
+        $this->dispatchAfterCommit($outbox);
 
         return $outbox;
     }
@@ -47,20 +82,25 @@ class MailOutboxService
             throw new InvalidArgumentException('Somente envios com falha podem ser reenviados.');
         }
 
-        $mailable = $this->restore($outbox);
+        // Valida o payload antes de reabrir a linha; envelope inválido não deve
+        // voltar para a fila.
+        $this->restoreMailable($outbox);
 
-        return DB::transaction(function () use ($outbox, $mailable) {
-            $outbox->update([
-                'status' => MailOutbox::STATUS_QUEUED,
-                'attempts' => $outbox->attempts + 1,
-                'error' => null,
-                'sent_at' => null,
-            ]);
-
-            $this->dispatch($mailable, $outbox->recipient, $outbox);
+        $outbox = DB::transaction(function () use ($outbox) {
+            MailOutbox::whereKey($outbox->id)
+                ->where('status', MailOutbox::STATUS_FAILED)
+                ->update([
+                    'status' => MailOutbox::STATUS_QUEUED,
+                    'error' => null,
+                    'sent_at' => null,
+                ]);
 
             return $outbox->refresh();
         });
+
+        $this->dispatchAfterCommit($outbox);
+
+        return $outbox;
     }
 
     /**
@@ -84,21 +124,81 @@ class MailOutboxService
         return $count;
     }
 
+    /**
+     * Varre linhas órfãs da outbox.
+     *
+     * 1. `queued` sem job: worker morreu entre o commit e o dispatch.
+     * 2. `sending` estagnada: worker morreu entre o claim e o envio (SIGKILL,
+     *    timeout de processo), então o `MailFailuing` nunca disparou. A linha é
+     *    reaberta para `queued` e reenfileirada.
+     *
+     * O claim atômico do job (`queued` -> `sending`) garante que a varredura
+     * não duplica envios mesmo se dois jobs forem enfileirados: só um worker
+     * encontra a linha em `queued` e os demais encerram sem enviar.
+     */
+    public function sweepOrphaned(int $olderThanSeconds = 120, ?int $staleSendingSeconds = null): int
+    {
+        $staleSendingSeconds ??= self::STALE_SENDING_SECONDS;
+        $count = 0;
+
+        $cutoff = now()->subSeconds(max(0, $olderThanSeconds));
+
+        MailOutbox::where('status', MailOutbox::STATUS_QUEUED)
+            ->where('updated_at', '<=', $cutoff)
+            ->orderBy('id')
+            ->chunkById(100, function ($rows) use (&$count) {
+                foreach ($rows as $outbox) {
+                    $this->dispatchAfterCommit($outbox);
+                    $count++;
+                }
+            });
+
+        $staleCutoff = now()->subSeconds(max(0, $staleSendingSeconds));
+
+        MailOutbox::where('status', MailOutbox::STATUS_SENDING)
+            ->where('updated_at', '<=', $staleCutoff)
+            ->orderBy('id')
+            ->chunkById(100, function ($rows) use (&$count, $staleCutoff) {
+                foreach ($rows as $outbox) {
+                    $reopened = MailOutbox::whereKey($outbox->id)
+                        ->where('status', MailOutbox::STATUS_SENDING)
+                        ->where('updated_at', '<=', $staleCutoff)
+                        ->update([
+                            'status' => MailOutbox::STATUS_QUEUED,
+                            'error' => null,
+                        ]);
+
+                    if ($reopened === 0) {
+                        continue;
+                    }
+
+                    $this->dispatchAfterCommit($outbox->refresh());
+                    $count++;
+                }
+            });
+
+        return $count;
+    }
+
     public function markSent(int $outboxId): void
     {
-        MailOutbox::whereKey($outboxId)->update([
-            'status' => MailOutbox::STATUS_SENT,
-            'sent_at' => now(),
-            'error' => null,
-        ]);
+        MailOutbox::whereKey($outboxId)
+            ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
+            ->update([
+                'status' => MailOutbox::STATUS_SENT,
+                'sent_at' => now(),
+                'error' => null,
+            ]);
     }
 
     public function markFailed(int $outboxId, ?string $error = null): void
     {
-        MailOutbox::whereKey($outboxId)->update([
-            'status' => MailOutbox::STATUS_FAILED,
-            'error' => $error,
-        ]);
+        MailOutbox::whereKey($outboxId)
+            ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
+            ->update([
+                'status' => MailOutbox::STATUS_FAILED,
+                'error' => $error,
+            ]);
     }
 
     /**
@@ -114,24 +214,29 @@ class MailOutboxService
         return MailOutbox::where('created_at', '<', $cutoff)->delete();
     }
 
-    private function dispatch(Mailable $mailable, string $recipient, MailOutbox $outbox): void
+    /**
+     * @throws InvalidArgumentException
+     */
+    public function restoreMailable(MailOutbox $outbox): Mailable
     {
-        if (in_array(HasOutboxHeader::class, class_uses_recursive($mailable), true)) {
-            $mailable->outboxId = $outbox->id;
-        }
+        try {
+            return MailOutboxPayload::fromStored(
+                $outbox->payload,
+                $outbox->payload_version,
+                $outbox->mailable
+            )->restoreMailable();
+        } catch (Throwable $exception) {
+            Log::error('Payload inválido em mail_outbox; envio abortado.', [
+                'outbox_id' => $outbox->id,
+                'version' => $outbox->payload_version,
+            ]);
 
-        Mail::to($recipient)->queue($mailable);
+            throw new InvalidArgumentException('Não foi possível restaurar o e-mail da outbox.', 0, $exception);
+        }
     }
 
-    private function restore(MailOutbox $outbox): Mailable
+    private function dispatchAfterCommit(MailOutbox $outbox): void
     {
-        $mailable = $outbox->payload ? unserialize(base64_decode($outbox->payload), ['allowed_classes' => true]) : null;
-
-        if (! $mailable instanceof Mailable) {
-            Log::error('Payload inválido em mail_outbox; reenvio abortado.', ['outbox_id' => $outbox->id]);
-            throw new InvalidArgumentException('Não foi possível restaurar o e-mail para reenvio.');
-        }
-
-        return $mailable;
+        SendMailOutboxMessage::dispatch($outbox->getKey())->afterCommit();
     }
 }

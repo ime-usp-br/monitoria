@@ -148,6 +148,8 @@ class CertificateScenarioTest extends ScenarioTestCase
         $resp->assertRedirect('/certificates');
         $this->assertStringContainsString('Atestado de Monitoria', (string) $this->app['session']->get('alert-info'));
 
+        $this->runQueuedOutboxJobs();
+
         Mail::assertQueued(NotifyCertificateRequest::class, 1);
 
         $request = CertificateRequest::where('selection_id', $concluded->id)->firstOrFail();

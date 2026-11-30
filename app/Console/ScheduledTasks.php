@@ -53,6 +53,17 @@ class ScheduledTasks
             ->withoutOverlapping(10)
             ->onOneServer();
 
+        // Varredura da outbox: linha `queued` cujo job se perdeu (processo
+        // morto entre o commit e o dispatch) é reenfileirada, e linha `sending`
+        // estagnada (processo morto durante o envio) é reaberta para `queued`.
+        // O claim atômico do job evita envio duplicado mesmo se a linha receber
+        // dois jobs.
+        $schedule->call(fn () => $this->sweepMailOutbox())
+            ->name('monitoria:mail-outbox-sweep')
+            ->everyMinute()
+            ->withoutOverlapping(5)
+            ->onOneServer();
+
         $schedule->call(fn () => $this->closeFinishedTerms())
             ->name('monitoria:close-finished-terms')
             ->everyMinute()
@@ -95,6 +106,11 @@ class ScheduledTasks
                 }
             }
         }
+    }
+
+    public function sweepMailOutbox(): void
+    {
+        app(MailOutboxService::class)->sweepOrphaned();
     }
 
     public function closeFinishedTerms(): void
