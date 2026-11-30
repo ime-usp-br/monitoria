@@ -1,0 +1,301 @@
+openapi: 3.0.3
+info:
+  title: Relatório externo — Sistema de Monitoria do IME-USP
+  version: v1
+  description: |
+    Contrato versionado do relatório externo (`DOS-020` / `DTC-009`).
+
+    - Em produção a autenticação é obrigatória via `Authorization: Bearer`.
+    - O token em query string (`?token=...`) não é aceito como padrão de
+      produção. Durante a janela de depreciação (`PND-008`) ele pode ser
+      habilitado explicitamente (`REPORT_EXTERNAL_ALLOW_QUERY_TOKEN=true`) e a
+      resposta passa a trazer os cabeçalhos `Deprecation: true` e `Sunset`.
+    - A rota sem versão (`/reports/external`) permanece apenas como alias
+      depreciado de `/v1/reports/external` e responde com `Sunset`.
+    - A credencial deve ter pelo menos 32 bytes aleatórios. A rotação é feita
+      com dupla credencial: `EXTERNAL_REPORT_TOKEN` e
+      `EXTERNAL_REPORT_TOKEN_NEXT` são aceitos simultaneamente até a remoção
+      da credencial antiga.
+    - Sucesso e erro usam o **mesmo envelope**: `contract_version`, `status`,
+      `message`, `data` e `error`.
+
+servers:
+  - url: https://monitoria.ime.usp.br
+    description: Produção
+  - url: https://homolog.monitoria.ime.usp.br
+    description: Homologação
+
+paths:
+  /v1/reports/external:
+    get:
+      operationId: getExternalReportV1
+      summary: Gera e retorna o relatório externo do semestre
+      description: |
+        Gera (ou reaproveita do cache versionado) o PDF do relatório externo
+        do período informado e o devolve em base64 dentro do envelope.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Ano'
+        - $ref: '#/components/parameters/Periodo'
+      responses:
+        '200':
+          description: Relatório gerado com sucesso.
+          headers:
+            Sunset:
+              $ref: '#/components/headers/Sunset'
+            Deprecation:
+              $ref: '#/components/headers/Deprecation'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ExternalReportEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ExternalReportData'
+                      error:
+                        nullable: true
+                        example: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/TermNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/GenerationError'
+
+  /reports/external:
+    get:
+      operationId: getExternalReportLegacy
+      summary: Alias depreciado do relatório externo (v1)
+      deprecated: true
+      description: |
+        Mesmo contrato de `/v1/reports/external`. Mantido apenas durante a
+        janela de depreciação; toda resposta inclui `Deprecation: true` e,
+        quando configurado, `Sunset`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Ano'
+        - $ref: '#/components/parameters/Periodo'
+      responses:
+        '200':
+          description: Relatório gerado com sucesso.
+          headers:
+            Sunset:
+              $ref: '#/components/headers/Sunset'
+            Deprecation:
+              $ref: '#/components/headers/Deprecation'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalReportEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/TermNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/GenerationError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: |
+        Credencial do consumidor externo com pelo menos 32 bytes aleatórios.
+        Aceita a credencial primária (`EXTERNAL_REPORT_TOKEN`) e, durante a
+        rotação, a credencial secundária (`EXTERNAL_REPORT_TOKEN_NEXT`).
+
+  parameters:
+    Ano:
+      name: ano
+      in: query
+      required: true
+      description: Ano do período letivo.
+      schema:
+        type: integer
+        minimum: 1900
+        maximum: 2100
+        example: 2026
+    Periodo:
+      name: periodo
+      in: query
+      required: true
+      description: '`1` = 1° Semestre, `2` = 2° Semestre.'
+      schema:
+        type: string
+        enum: ['1', '2']
+        example: '1'
+
+  headers:
+    Sunset:
+      description: Data em que a credencial em query e/ou a rota legada deixa de ser aceita (RFC 8594).
+      schema:
+        type: string
+        example: 'Tue, 31 Mar 2027 23:59:59 GMT'
+    Deprecation:
+      description: Marca que a credencial em query ou a rota sem versão está depreciada.
+      schema:
+        type: string
+        example: 'true'
+
+  responses:
+    Unauthorized:
+      description: Credencial ausente, inválida ou query token recusado em produção.
+      headers:
+        Sunset:
+          $ref: '#/components/headers/Sunset'
+        Deprecation:
+          $ref: '#/components/headers/Deprecation'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ExternalReportEnvelope'
+          examples:
+            missing_token:
+              value:
+                contract_version: v1
+                status: false
+                message: Não foi encontrado o token.
+                data: null
+                error:
+                  code: missing_token
+                  message: Não foi encontrado o token.
+            bearer_required:
+              value:
+                contract_version: v1
+                status: false
+                message: 'Autenticação via Authorization: Bearer é obrigatória.'
+                data: null
+                error:
+                  code: bearer_required
+                  message: 'Autenticação via Authorization: Bearer é obrigatória.'
+    TermNotFound:
+      description: Nenhum período letivo corresponde a ano/periodo.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ExternalReportEnvelope'
+          example:
+            contract_version: v1
+            status: false
+            message: Não foi encontrado um semestre que atenda sua busca.
+            data: null
+            error:
+              code: term_not_found
+              message: Não foi encontrado um semestre que atenda sua busca.
+    ValidationError:
+      description: Parâmetro `ano` ou `periodo` ausente/fora do domínio.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ExternalReportEnvelope'
+          examples:
+            missing_year:
+              value:
+                contract_version: v1
+                status: false
+                message: Não foi encontrado o ano.
+                data: null
+                error:
+                  code: missing_year
+                  message: Não foi encontrado o ano.
+            invalid_period:
+              value:
+                contract_version: v1
+                status: false
+                message: O periodo deve ser 1 ou 2.
+                data: null
+                error:
+                  code: invalid_period
+                  message: O periodo deve ser 1 ou 2.
+    GenerationError:
+      description: Falha ao gerar o PDF/gráficos do relatório.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ExternalReportEnvelope'
+          example:
+            contract_version: v1
+            status: false
+            message: Não foi possível gerar o relatório externo.
+            data: null
+            error:
+              code: report_generation_failed
+              message: Não foi possível gerar o relatório externo.
+
+  schemas:
+    ExternalReportEnvelope:
+      type: object
+      required:
+        - contract_version
+        - status
+        - message
+        - data
+        - error
+      additionalProperties: false
+      properties:
+        contract_version:
+          type: string
+          example: v1
+        status:
+          type: boolean
+          description: '`true` em sucesso, `false` em erro.'
+        message:
+          type: string
+        data:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ExternalReportData'
+        error:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ExternalReportError'
+    ExternalReportData:
+      type: object
+      required:
+        - report
+        - school_term_id
+        - ano
+        - periodo
+      additionalProperties: false
+      properties:
+        report:
+          type: string
+          format: byte
+          description: PDF do relatório codificado em base64.
+        school_term_id:
+          type: integer
+        ano:
+          type: integer
+        periodo:
+          type: integer
+          enum: [1, 2]
+    ExternalReportError:
+      type: object
+      required:
+        - code
+        - message
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          enum:
+            - missing_token
+            - invalid_token
+            - bearer_required
+            - missing_year
+            - invalid_year
+            - missing_period
+            - invalid_period
+            - term_not_found
+            - report_generation_failed
+        message:
+          type: string

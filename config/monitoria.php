@@ -50,6 +50,16 @@ return [
     'report' => [
         'python_cmd' => env('PYTHON_CMD', '/usr/bin/python3'),
         'external_bearer_only' => filter_var(env('REPORT_EXTERNAL_BEARER_ONLY', false), FILTER_VALIDATE_BOOLEAN),
+        // Contrato versionado do relatório externo (DOS-020/DTC-009). O valor
+        // acompanha o path `/v1/reports/external` e é ecoado no envelope.
+        'external_version' => env('REPORT_EXTERNAL_VERSION', 'v1'),
+        // Janela de depreciação (PND-008): o token em query só segue aceito
+        // quando explicitamente habilitado. Em produção o padrão é fechado,
+        // exigindo Authorization: Bearer. Use apenas durante a transição.
+        'external_allow_query_token' => filter_var(env('REPORT_EXTERNAL_ALLOW_QUERY_TOKEN', false), FILTER_VALIDATE_BOOLEAN),
+        // Cabeçalho Sunset (RFC 8594) da credencial em query. Sem data
+        // configurada, o cabeçalho não é emitido.
+        'external_sunset' => env('REPORT_EXTERNAL_SUNSET', ''),
     ],
 
     'backup' => [

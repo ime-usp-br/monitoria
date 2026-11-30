@@ -159,59 +159,107 @@ class ReportController extends Controller
 
     public function external(Request $request): JsonResponse
     {
-        $bearerOnly = (bool) config('monitoria.report.external_bearer_only');
+        $version = (string) config('monitoria.report.external_version', 'v1');
+        $legacyRoute = $request->routeIs('reports.external');
+
         $bearer = $request->bearerToken();
-        $queryToken = $request->input('token');
+        $queryToken = $request->query('token');
+        $queryToken = is_string($queryToken) ? $queryToken : null;
 
-        if ($bearerOnly && empty($bearer)) {
-            return $this->error('Autenticação via Authorization: Bearer é obrigatória.', 401);
+        $bearerOnly = (bool) config('monitoria.report.external_bearer_only');
+        $allowQueryToken = (bool) config('monitoria.report.external_allow_query_token');
+
+        // Em produção o padrão é Bearer obrigatório. O token em query só
+        // continua aceito quando a janela de depreciação é habilitada
+        // explicitamente (PND-008), emitindo `Sunset` na resposta.
+        if (app()->environment('production') && ! $allowQueryToken) {
+            $bearerOnly = true;
         }
 
-        $token = $bearer ?: $queryToken;
+        if (filled($bearer)) {
+            $slot = $this->matchExternalToken($bearer);
 
-        if (empty($token)) {
-            return $this->error('Não foi encontrado o token.', 401);
+            if ($slot === null) {
+                $this->logExternalCredential($request, 'bearer', 'none', false);
+
+                return $this->externalError($version, 'invalid_token', 'Token incorreto.', 401, $legacyRoute);
+            }
+
+            $credential = ['type' => 'bearer', 'slot' => $slot];
+        } elseif (filled($queryToken)) {
+            if ($bearerOnly) {
+                $this->logExternalCredential($request, 'query', 'none', false);
+
+                return $this->externalError(
+                    $version,
+                    'bearer_required',
+                    'Autenticação via Authorization: Bearer é obrigatória.',
+                    401,
+                    $legacyRoute
+                );
+            }
+
+            $slot = $this->matchExternalToken($queryToken);
+
+            if ($slot === null) {
+                $this->logExternalCredential($request, 'query', 'none', false);
+
+                return $this->externalError($version, 'invalid_token', 'Token incorreto.', 401, $legacyRoute);
+            }
+
+            $credential = ['type' => 'query', 'slot' => $slot];
+        } else {
+            return $this->externalError($version, 'missing_token', 'Não foi encontrado o token.', 401, $legacyRoute);
         }
 
-        $expectedToken = (string) config('services.external_report.token');
+        $this->logExternalCredential($request, $credential['type'], $credential['slot'], true);
 
-        if (! hash_equals($expectedToken, (string) $token)) {
-            return $this->error('Token incorreto.', 401);
-        }
+        $usedQueryCredential = $credential['type'] === 'query';
+        $emitDeprecation = $legacyRoute || $usedQueryCredential;
 
-        if (! $bearer && $queryToken) {
-            Log::notice('Token do relatório externo enviado na URL; use Authorization: Bearer.', [
+        if ($usedQueryCredential) {
+            Log::notice('external_report.query_token_deprecated', [
+                'sunset' => (string) config('monitoria.report.external_sunset', ''),
                 'ip' => $request->ip(),
             ]);
         }
 
         $ano = $request->query('ano');
-        $periodo = $request->query('periodo');
+        $ano = is_scalar($ano) ? (string) $ano : '';
 
-        if ($ano === null || $ano === '') {
-            return $this->error('Não foi encontrado o ano.', 422);
+        $periodo = $request->query('periodo');
+        $periodo = is_scalar($periodo) ? (string) $periodo : '';
+
+        if ($ano === '') {
+            return $this->externalError($version, 'missing_year', 'Não foi encontrado o ano.', 422, $emitDeprecation);
         }
 
         if (! is_numeric($ano) || (int) $ano < 1900 || (int) $ano > 2100) {
-            return $this->error('O ano deve ser um inteiro entre 1900 e 2100.', 422);
+            return $this->externalError($version, 'invalid_year', 'O ano deve ser um inteiro entre 1900 e 2100.', 422, $emitDeprecation);
         }
 
-        if ($periodo === null || $periodo === '') {
-            return $this->error('Não foi encontrado o periodo.', 422);
+        if ($periodo === '') {
+            return $this->externalError($version, 'missing_period', 'Não foi encontrado o periodo.', 422, $emitDeprecation);
         }
 
-        if (! in_array((string) $periodo, ['1', '2'], true)) {
-            return $this->error('O periodo deve ser 1 ou 2.', 422);
+        if (! in_array($periodo, ['1', '2'], true)) {
+            return $this->externalError($version, 'invalid_period', 'O periodo deve ser 1 ou 2.', 422, $emitDeprecation);
         }
 
-        $periodLabel = (string) $periodo === '1' ? '1° Semestre' : '2° Semestre';
+        $periodLabel = $periodo === '1' ? '1° Semestre' : '2° Semestre';
 
         $semestre = SchoolTerm::where('year', (int) $ano)
             ->where('period', $periodLabel)
             ->first();
 
         if (! $semestre) {
-            return $this->error('Não foi encontrado um semestre que atenda sua busca.', 404);
+            return $this->externalError(
+                $version,
+                'term_not_found',
+                'Não foi encontrado um semestre que atenda sua busca.',
+                404,
+                $emitDeprecation
+            );
         }
 
         try {
@@ -227,21 +275,103 @@ class ReportController extends Controller
                 'exception' => $exception->getMessage(),
             ]);
 
-            return $this->error('Não foi possível gerar o relatório externo.', 500);
+            return $this->externalError(
+                $version,
+                'report_generation_failed',
+                'Não foi possível gerar o relatório externo.',
+                500,
+                $emitDeprecation
+            );
         }
 
-        return response()->json([
+        return $this->externalResponse([
+            'contract_version' => $version,
             'status' => true,
             'message' => 'Relatório gerado com sucesso.',
-            'report' => base64_encode($pdf),
+            'data' => [
+                'report' => base64_encode($pdf),
+                'school_term_id' => $semestre->getKey(),
+                'ano' => (int) $ano,
+                'periodo' => (int) $periodo,
+            ],
+            'error' => null,
+        ], 200, $emitDeprecation);
+    }
+
+    /**
+     * Aceita a credencial primária e a credencial de rotação (dupla
+     * credencial) e devolve qual slot casou.
+     */
+    private function matchExternalToken(string $provided): ?string
+    {
+        $candidates = [
+            'primary' => (string) config('services.external_report.token'),
+            'next' => (string) config('services.external_report.next_token'),
+        ];
+
+        foreach ($candidates as $slot => $expected) {
+            if ($expected !== '' && hash_equals($expected, $provided)) {
+                return $slot;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Telemetria de uso por credencial (DTC-009): permite medir a adoção de
+     * Bearer antes de desligar o token em query.
+     */
+    private function logExternalCredential(Request $request, string $type, string $slot, bool $accepted): void
+    {
+        Log::info('external_report.credential_used', [
+            'credential' => $type,
+            'slot' => $slot,
+            'accepted' => $accepted,
+            'route' => $request->route() ? $request->route()->getName() : null,
+            'ip' => $request->ip(),
         ]);
     }
 
-    private function error(string $message, int $status): JsonResponse
-    {
-        return response()->json([
+    private function externalError(
+        string $version,
+        string $code,
+        string $message,
+        int $status,
+        bool $emitDeprecation
+    ): JsonResponse {
+        return $this->externalResponse([
+            'contract_version' => $version,
             'status' => false,
             'message' => $message,
-        ], $status);
+            'data' => null,
+            'error' => [
+                'code' => $code,
+                'message' => $message,
+            ],
+        ], $status, $emitDeprecation);
+    }
+
+    /**
+     * Envelope único de sucesso e erro. A forma do JSON nunca muda: o estado
+     * vive em `status`, o conteúdo em `data` e a falha em `error`.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function externalResponse(array $payload, int $status, bool $emitDeprecation): JsonResponse
+    {
+        $response = response()->json($payload, $status);
+
+        if ($emitDeprecation) {
+            $response->headers->set('Deprecation', 'true');
+
+            $sunset = trim((string) config('monitoria.report.external_sunset', ''));
+
+            if ($sunset !== '') {
+                $response->headers->set('Sunset', $sunset);
+            }
+        }
+
+        return $response;
     }
 }

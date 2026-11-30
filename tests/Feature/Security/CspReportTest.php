@@ -79,6 +79,80 @@ class CspReportTest extends TestCase
         Log::shouldNotHaveReceived('warning');
     }
 
+    public function test_endpoint_de_relatorio_csp_registra_json_invalido_de_forma_observavel(): void
+    {
+        Log::spy();
+
+        $this->call(
+            'POST',
+            '/csp-report',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            '{not-json'
+        )->assertNoContent();
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(fn ($message, $context) => $message === 'csp_report_invalid'
+                && ($context['reason'] ?? null) === 'invalid_json');
+    }
+
+    public function test_endpoint_de_relatorio_csp_recusa_content_type_desconhecido(): void
+    {
+        Log::spy();
+
+        $this->call(
+            'POST',
+            '/csp-report',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'text/plain'],
+            json_encode(['csp-report' => ['document-uri' => 'https://example.test/']])
+        )->assertNoContent();
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(fn ($message, $context) => $message === 'csp_report_invalid'
+                && ($context['reason'] ?? null) === 'unsupported_content_type');
+    }
+
+    public function test_endpoint_de_relatorio_csp_recusa_schema_sem_campo_reconhecido(): void
+    {
+        Log::spy();
+
+        $this->postJson('/csp-report', ['foo' => 'bar'])->assertNoContent();
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(fn ($message, $context) => $message === 'csp_report_invalid'
+                && ($context['reason'] ?? null) === 'invalid_schema');
+    }
+
+    public function test_endpoint_de_relatorio_csp_aceita_reporting_api(): void
+    {
+        Log::spy();
+
+        $this->call(
+            'POST',
+            '/csp-report',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/reports+json'],
+            json_encode([[
+                'type' => 'csp-violation',
+                'body' => [
+                    'document-uri' => 'https://example.test/page?token=secret',
+                    'violated-directive' => "script-src 'self'",
+                ],
+            ]])
+        )->assertNoContent();
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(fn ($message, $context) => $message === 'csp_report'
+                && ($context['report']['document-uri'] ?? null) === 'https://example.test/page');
+    }
+
     public function test_cors_usa_somente_app_url(): void
     {
         $origins = config('cors.allowed_origins');

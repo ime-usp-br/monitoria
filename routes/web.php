@@ -45,6 +45,9 @@ Route::view('/privacidade', 'privacy')->name('privacy');
 Route::get('/ready', HealthController::class)->name('health.ready');
 Route::post('/csp-report', CspReportController::class)->name('csp.report')->middleware('throttle:30,1');
 Route::get('/schoolterms/{schoolterm}/edital', [SchoolTermController::class, 'publicNotice'])->name('schoolterms.publicNotice');
+// Relatório externo versionado (DOS-020/DTC-009). A rota sem versão continua
+// aceita durante a janela de depreciação e responde com `Sunset`.
+Route::get('/v1/reports/external', [ReportController::class, 'external'])->name('reports.external.v1')->middleware('throttle:20,1');
 Route::get('/reports/external', [ReportController::class, 'external'])->name('reports.external')->middleware('throttle:20,1');
 Route::get('/frequencies/{schoolclass}/{tutor}', [FrequencyController::class, 'show'])->name('frequencies.show')->middleware('throttle:public-frequency');
 Route::get('frequencies/{frequency}', [FrequencyController::class, 'confirm'])->name('frequencies.confirm')->middleware('throttle:public-frequency');

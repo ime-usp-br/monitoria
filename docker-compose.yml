@@ -155,6 +155,15 @@ x-app-environment: &app-environment
 
   CERTIFICATE_SECRETARIA_EMAIL: ${CERTIFICATE_SECRETARIA_EMAIL:-}
   EXTERNAL_REPORT_TOKEN: ${EXTERNAL_REPORT_TOKEN:-}
+  # Contrato versionado do relatório externo (DOS-020/DTC-009).
+  # Credencial secundária para rotação sem downtime.
+  EXTERNAL_REPORT_TOKEN_NEXT: ${EXTERNAL_REPORT_TOKEN_NEXT:-}
+  REPORT_EXTERNAL_VERSION: ${REPORT_EXTERNAL_VERSION:-v1}
+  # Janela de depreciação (PND-008): query token só é aceito se explicitamente
+  # habilitado; em produção o padrão é Bearer obrigatório.
+  REPORT_EXTERNAL_ALLOW_QUERY_TOKEN: ${REPORT_EXTERNAL_ALLOW_QUERY_TOKEN:-false}
+  # Data do cabeçalho Sunset (RFC 8594), ex.: Tue, 31 Mar 2027 23:59:59 GMT.
+  REPORT_EXTERNAL_SUNSET: ${REPORT_EXTERNAL_SUNSET:-}
   LOG_AS_ADMINISTRATOR: ${LOG_AS_ADMINISTRATOR:-}
   UNIDADE: ${UNIDADE:-}
   IS_SUPERVISOR_CONFIG: ${IS_SUPERVISOR_CONFIG:-false}
