@@ -23,6 +23,7 @@ use App\Http\Controllers\MailOutboxController;
 use App\Http\Controllers\SelfEvaluationController;
 use App\Http\Controllers\InstructorEvaluationController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\PersonalDataController;
 
 /*
 |--------------------------------------------------------------------------
@@ -55,6 +56,9 @@ Route::post('/instructorevaluations', [InstructorEvaluationController::class, 's
 
 // Autenticado
 Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
+    Route::get('/meus-dados', [PersonalDataController::class, 'show'])->name('personal-data.show');
+    Route::post('/meus-dados/exportacao', [PersonalDataController::class, 'export'])->name('personal-data.export');
+
     Route::get('/users/loginas', [UserController::class, 'loginas'])->name('users.loginas');
     Route::get('/users/search', [UserController::class, 'search'])->name('users.search');
     Route::resource('users', UserController::class)->only(['index', 'edit', 'update']);

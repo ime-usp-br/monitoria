@@ -261,6 +261,25 @@ class PrivacyMinimizationTest extends ScenarioTestCase
             ->assertSee('lgpd@usp.br');
     }
 
+    public function test_ctn_018_area_meus_dados_exporta_e_registra_solicitacao(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $this->actingAs($env['aluno'])
+            ->get('/meus-dados')
+            ->assertOk()
+            ->assertSee('Meus Dados');
+
+        $this->actingAs($env['aluno'])
+            ->post('/meus-dados/exportacao')
+            ->assertOk()
+            ->assertHeader('Content-Disposition');
+
+        $this->assertTrue(
+            AuditLog::where('action', AuditLogger::PERSONAL_DATA_EXPORTED)->exists()
+        );
+    }
+
     public function test_relatorio_interno_nao_expoe_emails(): void
     {
         $env = $this->seedEnvironment();

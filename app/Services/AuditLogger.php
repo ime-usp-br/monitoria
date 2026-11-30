@@ -41,6 +41,7 @@ class AuditLogger
     public const INSTRUCTOR_EVALUATION_SUBMITTED = 'instructor_evaluation.submitted';
     public const ACCESS_DENIED = 'access.denied';
     public const PRIVACY_PURGED = 'privacy.purged';
+    public const PERSONAL_DATA_EXPORTED = 'personal_data.exported';
 
     /**
      * @param  array<string, mixed>|null  $before
@@ -111,6 +112,28 @@ class AuditLogger
         }
 
         return $affected;
+    }
+
+    /**
+     * Registra o atendimento de DSAR: quem exportou, quando e quais seções
+     * foram entregues (RGN-013 / CTN-018). O conteúdo exportado não é
+     * copiado para a trilha.
+     *
+     * @param  array<int, string>  $sections
+     */
+    public function personalDataExported(User $user, array $sections, ?User $actor = null): AuditLog
+    {
+        return $this->record(
+            self::PERSONAL_DATA_EXPORTED,
+            User::class,
+            $user->getKey(),
+            null,
+            [
+                'format' => 'json',
+                'sections' => array_values(array_map('strval', $sections)),
+            ],
+            $actor ?? $user
+        );
     }
 
     /**

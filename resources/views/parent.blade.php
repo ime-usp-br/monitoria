@@ -79,6 +79,9 @@
               <a href="{{ route('privacy') }}">Aviso de Privacidade</a>
           </li>
           <li>
+              <a href="{{ route('personal-data.show') }}">Meus Dados</a>
+          </li>
+          <li>
               <form style="padding:0px;" action="{{ route('logout') }}" method="POST" id="logout_form2">
                   @csrf
                   <a href="#" id="logout-link">Sair</a>
