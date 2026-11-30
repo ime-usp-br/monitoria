@@ -135,6 +135,10 @@ class UserController extends Controller
 
     public function loginas()
     {
+        if (config('senhaunica.disableLoginas')) {
+            abort(404);
+        }
+
         if(!Gate::allows('editar usuario')){
             abort(403);
         }

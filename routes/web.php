@@ -24,6 +24,7 @@ use App\Http\Controllers\SelfEvaluationController;
 use App\Http\Controllers\InstructorEvaluationController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\PersonalDataController;
+use App\Http\Controllers\AuditLogController;
 
 /*
 |--------------------------------------------------------------------------
@@ -58,6 +59,8 @@ Route::post('/instructorevaluations', [InstructorEvaluationController::class, 's
 Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::get('/meus-dados', [PersonalDataController::class, 'show'])->name('personal-data.show');
     Route::post('/meus-dados/exportacao', [PersonalDataController::class, 'export'])->name('personal-data.export');
+
+    Route::get('/audit', [AuditLogController::class, 'index'])->name('audit.index');
 
     Route::get('/users/loginas', [UserController::class, 'loginas'])->name('users.loginas');
     Route::get('/users/search', [UserController::class, 'search'])->name('users.search');

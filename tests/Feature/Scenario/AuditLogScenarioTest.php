@@ -7,6 +7,7 @@ use App\Models\CertificateRequest;
 use App\Models\InstructorEvaluation;
 use App\Models\Selection;
 use App\Services\AuditLogger;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use RuntimeException;
@@ -219,5 +220,75 @@ class AuditLogScenarioTest extends ScenarioTestCase
         $this->assertSame((int) $env['instructor']->id, $certificateLog->after['instructor_id']);
         $this->assertSame($snapshot['instructor_name_snapshot'], $certificateLog->after['instructor_name_snapshot']);
         $this->assertSame(Selection::RESPONSIBLE_ROLE, $certificateLog->after['instructor_role_snapshot']);
+    }
+
+    public function test_ctn_021_negativa_de_impersonacao_em_producao_fica_na_trilha(): void
+    {
+        $env = $this->seedEnvironment();
+        $originalEnv = $this->app['env'];
+
+        $this->app['env'] = 'production';
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class);
+
+        try {
+            $this->actingAs($env['admin'])->post('/loginas', [
+                'codpes' => $env['aluno']->codpes,
+                'reason' => 'Tentativa em produção',
+                'expires_at' => now()->addMinutes(10)->toDateTimeString(),
+            ])->assertForbidden();
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => AuditLogger::IMPERSONATION_DENIED,
+            'actor_id' => $env['admin']->id,
+        ]);
+    }
+
+    public function test_ctn_022_trilha_registra_inicio_fim_ator_alvo_motivo_e_expiracao(): void
+    {
+        $actor = $this->admin();
+        $target = $this->aluno();
+        $expiresAt = Carbon::parse('2026-12-31 23:59:00');
+        $logger = app(AuditLogger::class);
+
+        $start = $logger->impersonationStarted(
+            $actor,
+            (string) $target->codpes,
+            'Suporte excepcional',
+            $expiresAt,
+            $target
+        );
+        $start->refresh();
+
+        $this->assertSame(AuditLogger::IMPERSONATION_STARTED, $start->action);
+        $this->assertSame($actor->id, $start->actor_id);
+        $this->assertSame((string) $target->codpes, $start->after['target_codpes']);
+        $this->assertSame('Suporte excepcional', $start->after['reason']);
+        $this->assertSame($expiresAt->toIso8601String(), $start->after['expires_at']);
+
+        $end = $logger->impersonationEnded(
+            $actor,
+            (string) $target->codpes,
+            [
+                'actor_id' => $actor->id,
+                'actor_codpes' => (string) $actor->codpes,
+                'target_codpes' => (string) $target->codpes,
+                'target_id' => $target->id,
+                'reason' => 'Suporte excepcional',
+                'expires_at' => $expiresAt->toIso8601String(),
+                'started_at' => now()->toIso8601String(),
+            ],
+            $target
+        );
+        $end->refresh();
+
+        $this->assertSame(AuditLogger::IMPERSONATION_ENDED, $end->action);
+        $this->assertSame($actor->id, $end->actor_id);
+        $this->assertSame((string) $target->codpes, $end->after['target_codpes']);
+        $this->assertSame('Suporte excepcional', $end->after['reason']);
+        $this->assertSame($expiresAt->toIso8601String(), $end->after['expires_at']);
+        $this->assertNotNull($end->after['ended_at']);
     }
 }

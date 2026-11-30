@@ -2,7 +2,12 @@
 
 namespace Tests\Feature\Security;
 
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Services\AuditLogger;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
 use Tests\Feature\Scenario\ScenarioTestCase;
 
 class InternalEndpointsSecurityTest extends ScenarioTestCase
@@ -101,5 +106,129 @@ class InternalEndpointsSecurityTest extends ScenarioTestCase
         $this->actingAs($env['secretaria'])
             ->get('/schoolclasses/999999/electedTutors')
             ->assertNotFound();
+    }
+
+    public function test_ctn_021_impersonacao_e_recusada_em_producao(): void
+    {
+        $env = $this->seedEnvironment();
+        $originalEnv = $this->app['env'];
+
+        $this->app['env'] = 'production';
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class);
+
+        try {
+            $this->actingAs($env['admin'])->post('/loginas', [
+                'codpes' => $env['aluno']->codpes,
+                'reason' => 'Tentativa em produção',
+                'expires_at' => now()->addMinutes(10)->toDateTimeString(),
+            ])->assertForbidden();
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+
+        $denied = AuditLog::query()
+            ->where('action', AuditLogger::IMPERSONATION_DENIED)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($denied);
+        $this->assertSame('production_disabled', $denied->after['reason']);
+    }
+
+    public function test_ctn_022_impersonacao_excepcional_registra_inicio_e_fim(): void
+    {
+        $env = $this->seedEnvironment();
+        $admin = $env['admin'];
+        $target = $env['aluno'];
+
+        $this->createSenhaunicaHierarchy();
+
+        $admin->givePermissionTo(Permission::findByName('admin', 'senhaunica'));
+        $target->givePermissionTo(Permission::findByName('user', 'senhaunica'));
+
+        $expiresAt = now()->addMinutes(10)->startOfMinute();
+
+        $this->actingAs($admin)->post('/loginas', [
+            'codpes' => $target->codpes,
+            'reason' => 'Suporte solicitado pelo aluno',
+            'expires_at' => $expiresAt->toDateTimeString(),
+        ])->assertRedirect('/');
+
+        $this->assertAuthenticatedAs($target->fresh());
+
+        $start = AuditLog::query()
+            ->where('action', AuditLogger::IMPERSONATION_STARTED)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($start);
+        $this->assertSame($admin->id, $start->actor_id);
+        $this->assertSame((string) $admin->codpes, (string) $start->actor_codpes);
+        $this->assertSame((string) $target->codpes, $start->after['target_codpes']);
+        $this->assertSame((string) $target->id, (string) $start->after['target_id']);
+        $this->assertSame('Suporte solicitado pelo aluno', $start->after['reason']);
+        $this->assertTrue(Carbon::parse($start->after['expires_at'])->equalTo($expiresAt));
+
+        $this->get('/undologinas')->assertRedirect('/');
+
+        $this->assertAuthenticatedAs($admin->fresh());
+
+        $end = AuditLog::query()
+            ->where('action', AuditLogger::IMPERSONATION_ENDED)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($end);
+        $this->assertSame($admin->id, $end->actor_id);
+        $this->assertSame((string) $target->codpes, $end->after['target_codpes']);
+        $this->assertSame('Suporte solicitado pelo aluno', $end->after['reason']);
+        $this->assertTrue(Carbon::parse($end->after['expires_at'])->equalTo($expiresAt));
+        $this->assertNotNull($end->after['ended_at']);
+    }
+
+    public function test_ctn_022_impersonacao_de_administrador_e_recusada(): void
+    {
+        $env = $this->seedEnvironment();
+        $otherAdmin = $this->admin();
+
+        $this->createSenhaunicaHierarchy();
+        $env['admin']->givePermissionTo(Permission::findByName('admin', 'senhaunica'));
+
+        $this->actingAs($env['admin'])->post('/loginas', [
+            'codpes' => $otherAdmin->codpes,
+            'reason' => 'Tentativa de alvo administrador',
+            'expires_at' => now()->addMinutes(10)->toDateTimeString(),
+        ])->assertForbidden();
+
+        $denied = AuditLog::query()
+            ->where('action', AuditLogger::IMPERSONATION_DENIED)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($denied);
+        $this->assertSame('administrator_target', $denied->after['reason']);
+    }
+
+    public function test_leitura_da_auditoria_e_restrita_e_registrada(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $this->actingAs($env['aluno'])->get('/audit')->assertForbidden();
+
+        $this->actingAs($env['admin'])->get('/audit')->assertOk();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => AuditLogger::AUDIT_VIEWED,
+            'actor_id' => $env['admin']->id,
+        ]);
+
+        $this->actingAs($env['secretaria'])->get('/audit')->assertOk();
+    }
+
+    private function createSenhaunicaHierarchy(): void
+    {
+        foreach (User::$permissoesHierarquia as $permission) {
+            Permission::findOrCreate($permission, 'senhaunica');
+        }
     }
 }

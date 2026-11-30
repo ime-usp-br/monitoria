@@ -61,6 +61,19 @@ return [
     // se true, ele grava no filesystem o retorno json do servidor oauth
     'debug' => (bool) env('SENHAUNICA_DEBUG', false),
 
+    // RGN-015/INV-004: impersonação desabilitada por padrão em produção.
+    // O vendor só registra /loginas e /undologinas quando este valor é falso.
+    'disableLoginas' => filter_var(
+        env('SENHAUNICA_DISABLE_LOGINAS', env('APP_ENV') === 'production'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
+
+    // Quando a exceção é habilitada, a impersonação exige motivo e uma
+    // expiração curta, auditados no início e no fim.
+    'impersonation' => [
+        'ttl_minutes' => (int) env('SENHAUNICA_IMPERSONATION_TTL_MINUTES', 30),
+    ],
+
     'dev' => env('SENHAUNICA_DEV', 'no'),
     'callback_id' => env('SENHAUNICA_CALLBACK_ID'),
 

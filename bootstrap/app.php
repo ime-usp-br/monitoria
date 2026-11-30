@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CorrelationIdMiddleware;
+use App\Http\Middleware\EnsureImpersonationAllowed;
 use App\Http\Middleware\RateLimitLogin;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\SanitizeLoginRedirect;
@@ -40,7 +41,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(TrustHosts::class);
         $middleware->prepend(CorrelationIdMiddleware::class);
 
-        $webAppend = [SanitizeLoginRedirect::class];
+        $webAppend = [
+            SanitizeLoginRedirect::class,
+            EnsureImpersonationAllowed::class,
+        ];
 
         // Congelamento de relógio exclusivo do E2E. A classe vive em
         // tests/Support/E2e e não é autoloadável em produção. A fonte

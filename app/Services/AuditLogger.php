@@ -42,6 +42,12 @@ class AuditLogger
     public const ACCESS_DENIED = 'access.denied';
     public const PRIVACY_PURGED = 'privacy.purged';
     public const PERSONAL_DATA_EXPORTED = 'personal_data.exported';
+    public const AUTH_LOGIN = 'auth.login';
+    public const AUTH_LOGOUT = 'auth.logout';
+    public const IMPERSONATION_STARTED = 'impersonation.started';
+    public const IMPERSONATION_ENDED = 'impersonation.ended';
+    public const IMPERSONATION_DENIED = 'impersonation.denied';
+    public const AUDIT_VIEWED = 'audit.viewed';
 
     /**
      * @param  array<string, mixed>|null  $before
@@ -133,6 +139,151 @@ class AuditLogger
                 'sections' => array_values(array_map('strval', $sections)),
             ],
             $actor ?? $user
+        );
+    }
+
+    /**
+     * Registra login/logout (INV-004). Durante uma impersonação o ator real
+     * permanece sendo quem iniciou a sessão, e o alvo é explicitado no
+     * payload — a trilha não confunde alvo com autor.
+     *
+     * @param  array<string, mixed>|null  $impersonation
+     */
+    public function authenticationEvent(string $action, User $user, ?array $impersonation = null): AuditLog
+    {
+        $actorOverride = null;
+
+        if ($impersonation !== null) {
+            $actorOverride = [
+                'actor_id' => $impersonation['actor_id'] ?? null,
+                'actor_codpes' => (string) ($impersonation['actor_codpes'] ?? ''),
+            ];
+        }
+
+        return $this->record(
+            $action,
+            User::class,
+            $user->getKey(),
+            null,
+            [
+                'codpes' => (string) $user->codpes,
+                'roles' => $user->getRoleNames()->values()->all(),
+                'impersonated' => $impersonation !== null,
+                'impersonation' => $impersonation === null ? null : [
+                    'actor_codpes' => (string) ($impersonation['actor_codpes'] ?? ''),
+                    'target_codpes' => (string) ($impersonation['target_codpes'] ?? $user->codpes),
+                    'reason' => $impersonation['reason'] ?? null,
+                    'expires_at' => $impersonation['expires_at'] ?? null,
+                ],
+            ],
+            null,
+            $actorOverride
+        );
+    }
+
+    /**
+     * Início de impersonação excepcional (RGN-015 / CTN-022).
+     */
+    public function impersonationStarted(
+        User $actor,
+        string $targetCodpes,
+        string $reason,
+        Carbon $expiresAt,
+        ?User $target = null
+    ): AuditLog {
+        return $this->record(
+            self::IMPERSONATION_STARTED,
+            User::class,
+            $target?->getKey(),
+            null,
+            [
+                'actor_codpes' => (string) $actor->codpes,
+                'target_codpes' => $targetCodpes,
+                'target_id' => $target?->getKey(),
+                'reason' => $reason,
+                'expires_at' => $expiresAt->toIso8601String(),
+                'started_at' => now()->toIso8601String(),
+            ],
+            $actor
+        );
+    }
+
+    /**
+     * Fim de impersonação excepcional (RGN-015 / CTN-022), registrando o
+     * mesmo motivo, alvo e expiração do início.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function impersonationEnded(
+        ?User $actor,
+        string $targetCodpes,
+        array $context,
+        ?User $target = null,
+        string $result = 'ended'
+    ): AuditLog {
+        $actorCodpes = $context['actor_codpes']
+            ?? ($actor !== null ? (string) $actor->codpes : '');
+
+        return $this->record(
+            self::IMPERSONATION_ENDED,
+            User::class,
+            $target?->getKey(),
+            null,
+            [
+                'actor_codpes' => (string) $actorCodpes,
+                'target_codpes' => $targetCodpes,
+                'target_id' => $target?->getKey() ?? ($context['target_id'] ?? null),
+                'reason' => $context['reason'] ?? null,
+                'expires_at' => $context['expires_at'] ?? null,
+                'started_at' => $context['started_at'] ?? null,
+                'ended_at' => now()->toIso8601String(),
+                'result' => $result,
+            ],
+            $actor
+        );
+    }
+
+    /**
+     * Tentativa de impersonação recusada (produção, alvo Administrador,
+     * payload inválido). Mantém a negativa auditável.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function impersonationDenied(
+        ?User $actor,
+        string $reason,
+        ?string $targetCodpes = null,
+        array $context = []
+    ): AuditLog {
+        return $this->record(
+            self::IMPERSONATION_DENIED,
+            User::class,
+            null,
+            null,
+            array_merge([
+                'denied' => true,
+                'reason' => $reason,
+                'actor_codpes' => $actor?->codpes !== null ? (string) $actor->codpes : '',
+                'target_codpes' => $targetCodpes,
+            ], $context),
+            $actor
+        );
+    }
+
+    /**
+     * A leitura da própria trilha é um evento auditável (INV-004/RGN-015).
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function auditViewed(User $actor, array $filters = []): AuditLog
+    {
+        return $this->record(
+            self::AUDIT_VIEWED,
+            User::class,
+            $actor->getKey(),
+            null,
+            ['filters' => $filters],
+            $actor
         );
     }
 

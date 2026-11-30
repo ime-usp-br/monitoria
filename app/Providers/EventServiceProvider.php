@@ -3,9 +3,12 @@
 namespace App\Providers;
 
 use App\Listeners\AttachCorrelationIdToJob;
+use App\Listeners\AuditAuthenticationEvent;
 use App\Listeners\MarkMailOutboxFailed;
 use App\Listeners\NotifyTechnicalAlertOfJobFailure;
 use App\Listeners\RecordMailOutboxSent;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -31,6 +34,12 @@ class EventServiceProvider extends ServiceProvider
         ],
         JobProcessing::class => [
             AttachCorrelationIdToJob::class,
+        ],
+        Login::class => [
+            AuditAuthenticationEvent::class,
+        ],
+        Logout::class => [
+            AuditAuthenticationEvent::class,
         ],
     ];
 

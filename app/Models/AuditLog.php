@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use RuntimeException;
 
 class AuditLog extends Model
@@ -34,6 +35,16 @@ class AuditLog extends Model
     public function delete()
     {
         throw new RuntimeException('Registros de auditoria não podem ser excluídos.');
+    }
+
+    /**
+     * Ator identificado do evento. `actor_id` pode ser nulo quando o evento
+     * ocorre por link público ou tentativa anônima; nesse caso `actor_codpes`
+     * permanece vazio e a trilha continua íntegra.
+     */
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
     }
 
     /**

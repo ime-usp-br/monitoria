@@ -22,11 +22,18 @@
           @can("editar usuario")
               <li>
                   <a href="{{ route('users.index') }}">Usuários</a>
-                  <ul>
-                      <li>
-                          <a href="{{ route('users.loginas') }}">Logar Como</a>
-                      </li>
-                  </ul>
+                  @if(!config('senhaunica.disableLoginas'))
+                      <ul>
+                          <li>
+                              <a href="{{ route('users.loginas') }}">Logar Como</a>
+                          </li>
+                      </ul>
+                  @endif
+              </li>
+          @endcan
+          @can("visualizar auditoria")
+              <li>
+                  <a href="{{ route('audit.index') }}">Auditoria</a>
               </li>
           @endcan
           @can("visualizar periodo letivo")
