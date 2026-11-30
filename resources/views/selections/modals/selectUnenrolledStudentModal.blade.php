@@ -42,6 +42,17 @@
                 </div>
             </div>
             @endcan
+            @if($cotaExcedida ?? false)
+                <div class="row custom-form-group align-items-center">
+                    <div class="col-12 col-lg-4 text-lg-right">
+                        <label for="justificativa_cota_unenrolled">Justificativa da cota</label>
+                    </div>
+                    <div class="col-12 col-md-8">
+                        <textarea class="custom-form-control" name="justificativa_cota" id="justificativa_cota_unenrolled"
+                            maxlength="1000" required placeholder="Obrigatória para exceder a cota informativa"></textarea>
+                    </div>
+                </div>
+            @endif
             <div class="row custom-form-group align-items-center">
                 <div class="col-12" id="msn-div">
                 </div>

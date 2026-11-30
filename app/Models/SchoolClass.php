@@ -6,6 +6,8 @@ use App\Enums\SchoolTermStatus;
 use App\Services\Replicado\ReplicadoGateway;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Models\SchoolTerm;
 use App\Models\Instructor;
 use App\Models\ClassSchedule;
@@ -75,8 +77,35 @@ class SchoolClass extends Model
         return $this->belongsToMany(ClassSchedule::class);
     }
 
-    public function requisition(){
-        return $this->hasOne(Requisition::class);
+    /**
+     * Relação real do banco: uma turma pode ter 1:N solicitações docentes
+     * (RGN-011). A ordem já expõe a solicitação de referência: maior
+     * prioridade e, no empate, a mais recente.
+     */
+    public function requisitions(): HasMany
+    {
+        return $this->hasMany(Requisition::class)
+            ->orderByDesc('priority')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Compatibilidade de leitura: a solicitação única devolvida é a de
+     * referência determinística, nunca a primeira linha arbitrária do banco.
+     */
+    public function requisition(): HasOne
+    {
+        return $this->hasOne(Requisition::class)
+            ->orderByDesc('priority')
+            ->orderByDesc('id');
+    }
+
+    public function referenceRequisition(): ?Requisition
+    {
+        /** @var \Illuminate\Database\Eloquent\Collection<int, Requisition> $requisitions */
+        $requisitions = $this->requisitions;
+
+        return $requisitions->first();
     }
 
     public function enrollments()

@@ -63,10 +63,13 @@
                     <label for="requested_number" style="margin-top:5px;">Número de monitores solicitados:*</label>
                 </div>
                 <div class="col-lg-auto">
-                    <input class="custom-form-control" style="max-width:70px;"  type="number" name="requested_number" id="requested_number"
+                    <input class="custom-form-control" style="max-width:70px;"  type="number" min="1" step="1" name="requested_number" id="requested_number"
                         value="{{ old('requested_number', $turma->requisition->requested_number ?? '1') }}"
                         {!! \App\Support\FormFeedback::attributes($errors, 'requested_number') !!}
                     />
+                    <div class="small text-muted mt-1">
+                        Meta informativa: a Comissão pode eleger acima deste número mediante justificativa registrada.
+                    </div>
                     @include('partials.fieldError', ['field' => 'requested_number'])
                 </div>
             </div>

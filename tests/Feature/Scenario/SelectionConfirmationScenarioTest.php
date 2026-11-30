@@ -153,11 +153,13 @@ class SelectionConfirmationScenarioTest extends ScenarioTestCase
             'instructor_id' => $instructorA->id,
             'school_class_id' => $class->id,
             'priority' => 1,
+            'requested_number' => 2,
         ]);
         $priority = $this->createRequisition([
             'instructor_id' => $instructorB->id,
             'school_class_id' => $class->id,
             'priority' => 3,
+            'requested_number' => 2,
         ]);
 
         $student = $this->createStudent(['nompes' => 'Aluno Turma Multi']);

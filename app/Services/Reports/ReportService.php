@@ -29,8 +29,8 @@ class ReportService
         $classes = SchoolClass::where('school_term_id', $term->getKey())
             ->with([
                 'department',
-                'requisition.instructor',
-                'requisition.activities',
+                'requisitions.instructor',
+                'requisitions.activities',
                 'selections.student',
                 'selections.enrollment',
                 'enrollments.student',
@@ -57,7 +57,7 @@ class ReportService
             $departments[$abbreviation] = [
                 'name' => $name,
                 'classes' => $departmentClasses->count(),
-                'requested' => (int) $departmentClasses->sum(fn (SchoolClass $class) => (int) ($class->requisition?->requested_number ?? 0)),
+                'requested' => (int) $departmentClasses->sum(fn (SchoolClass $class) => $this->referenceRequestedNumber($class)),
                 'enrollments' => (int) $departmentClasses->sum(fn (SchoolClass $class) => $class->enrollments->count()),
                 'elected' => $departmentSelections['elected']->count(),
                 'pending' => $departmentSelections['pending']->count(),
@@ -78,7 +78,7 @@ class ReportService
 
         $totals = [
             'classes' => $classes->count(),
-            'requested' => (int) $classes->sum(fn (SchoolClass $class) => (int) ($class->requisition?->requested_number ?? 0)),
+            'requested' => (int) $classes->sum(fn (SchoolClass $class) => $this->referenceRequestedNumber($class)),
             'enrollments' => $totalEnrollments,
             'students' => $totalStudents,
             'elected' => $totalsSelections['elected']->count(),
@@ -119,11 +119,15 @@ class ReportService
                 'course' => (string) ($coursesByStudent->get($selection->student_id)?->first()?->nomcur ?? 'Não Encontrado'),
             ];
 
+            $reference = $class->requisitions->first();
+
             $rows[] = [
                 'coddis' => (string) $class->coddis,
                 'codtur' => (string) $class->codtur,
                 'nomdis' => (string) $class->nomdis,
-                'instructor' => (string) ($class->requisition?->instructor?->getNomAbrev() ?? ''),
+                'requisition_id' => $reference?->getKey(),
+                'requested' => (int) ($reference?->requested_number ?? 0),
+                'instructor' => (string) ($reference?->instructor?->getNomAbrev() ?? ''),
                 'elected' => $classified['elected']->map($map)->values()->all(),
                 'pending' => $classified['pending']->map($map)->values()->all(),
                 'refused' => $classified['refused']->map($map)->values()->all(),
@@ -146,12 +150,15 @@ class ReportService
                 continue;
             }
 
+            $reference = $class->requisitions->first();
+
             $rows[] = [
                 'coddis' => (string) $class->coddis,
                 'codtur' => (string) $class->codtur,
                 'nomdis' => (string) $class->nomdis,
-                'activities' => $class->requisition?->activities?->pluck('description')->map(fn ($value) => (string) $value)->values()->all() ?? [],
-                'requested' => (int) ($class->requisition?->requested_number ?? 0),
+                'requisition_id' => $reference?->getKey(),
+                'activities' => $reference?->activities?->pluck('description')->map(fn ($value) => (string) $value)->values()->all() ?? [],
+                'requested' => (int) ($reference?->requested_number ?? 0),
                 'elected' => $classified['elected']->count(),
                 'pending' => $classified['pending']->count(),
                 'refused' => $classified['refused']->count(),
@@ -159,6 +166,15 @@ class ReportService
         }
 
         return $rows;
+    }
+
+    /**
+     * Número solicitado da solicitação de referência da turma (RGN-011).
+     * A agregação por turma usa sempre a mesma referência do detalhamento.
+     */
+    private function referenceRequestedNumber(SchoolClass $class): int
+    {
+        return (int) ($class->requisitions->first()?->requested_number ?? 0);
     }
 
     /**

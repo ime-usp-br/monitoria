@@ -29,6 +29,7 @@ class SelectUnenrolledSelectionRequest extends FormRequest
             'dispensar_historico' => 'sometimes|bool',
             'motivo_dispensa' => 'nullable|max:512',
             'requisition_id' => 'nullable|numeric|exists:App\Models\Requisition,id',
+            'justificativa_cota' => 'nullable|string|max:1000',
         ];
     }
 }

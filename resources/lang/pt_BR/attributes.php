@@ -11,6 +11,7 @@ return [
     'period' => 'período',
     'status' => 'estado',
     'justificativa' => 'justificativa',
+    'justificativa_cota' => 'justificativa de excedente de cota',
     'max_enrollments' => 'máximo de inscrições',
     'started_at' => 'data inicial',
     'finished_at' => 'data final',

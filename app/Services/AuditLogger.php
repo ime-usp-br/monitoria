@@ -24,6 +24,7 @@ class AuditLogger
     public const SELECTION_DISMISSED = 'selection.dismissed';
     public const SELECTION_CONCLUDED = 'selection.concluded';
     public const SELECTION_EXCEPTION_USED = 'selection.exception_used';
+    public const SELECTION_REFERENCE_REQUISITION = 'selection.reference_requisition';
     public const FREQUENCY_CHANGED = 'frequency.changed';
     public const CERTIFICATE_REQUESTED = 'certificate.requested';
     public const SCHOOL_TERM_CREATED = 'school_term.created';
@@ -107,6 +108,38 @@ class AuditLogger
                 'period' => $schoolTerm->period,
                 'status' => $schoolTerm->status,
                 'result' => $result,
+            ],
+            $actor
+        );
+    }
+
+    /**
+     * Registra a ciência da solicitação de referência usada na eleição e, se
+     * for o caso, o excedente de cota informativa com a justificativa
+     * apresentada (RGN-011 / CTN-013 / CTN-014).
+     */
+    public function selectionReferenceRequisition(
+        Selection $selection,
+        Requisition $reference,
+        int $occupiedBefore,
+        bool $exceededQuota,
+        ?string $justification = null,
+        ?User $actor = null
+    ): AuditLog {
+        return $this->record(
+            self::SELECTION_REFERENCE_REQUISITION,
+            Selection::class,
+            $selection->getKey(),
+            null,
+            [
+                'requisition_id' => $reference->getKey(),
+                'instructor_id' => $reference->instructor_id,
+                'priority' => (int) $reference->priority,
+                'requested_number' => (int) $reference->requested_number,
+                'occupied_selections' => $occupiedBefore,
+                'exceeded_quota' => $exceededQuota,
+                'justification' => $justification,
+                'acknowledged' => true,
             ],
             $actor
         );

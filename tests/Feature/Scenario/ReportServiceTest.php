@@ -44,6 +44,81 @@ class ReportServiceTest extends ScenarioTestCase
         $this->assertSame([], DB::getQueryLog(), 'O template LaTeX não pode executar consultas.');
     }
 
+    public function test_relatorio_com_turma_sem_solicitacao_conta_cota_zero(): void
+    {
+        $env = $this->seedEnvironment();
+
+        // Estado normal: a solicitação docente é criada pelo docente, não na
+        // importação da turma. Uma turma do período sem solicitação não pode
+        // abortar o relatório (FIS-001).
+        $this->createSchoolClass([
+            'school_term_id' => $env['term']->id,
+            'department_id' => $env['department_mat']->id,
+            'coddis' => 'MAT0999',
+            'codtur' => '2026199',
+        ]);
+
+        $data = app(ReportService::class)->forTerm($env['term']);
+
+        $this->assertSame(3, $data->totals['classes']);
+        $this->assertSame(1, $data->department('MAC', 'requested'));
+        $this->assertSame(1, $data->department('MAT', 'requested'));
+        $this->assertSame(2, $data->totals['requested']);
+    }
+
+    public function test_ctn_013_relatorio_agrega_por_turma_com_a_solicitacao_de_referencia(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $outroInstructor = $this->createInstructor(['department_id' => $env['department_mac']->id]);
+
+        // Turma MAC com duas solicitações: a de maior prioridade é a referência.
+        $env['requisition']->update(['priority' => 1, 'requested_number' => 5]);
+
+        $reference = $this->createRequisition([
+            'instructor_id' => $outroInstructor->id,
+            'school_class_id' => $env['class']->id,
+            'priority' => 3,
+            'requested_number' => 2,
+        ]);
+
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+
+        // A turma MAT também possui seleção, para que a agregação por turma
+        // possa ser reconciliada com o total do relatório.
+        $studentMat = $this->createStudent(['nompes' => 'Aluno Do Mat Agregado']);
+        $enrollmentMat = $this->createEnrollment([
+            'student_id' => $studentMat->id,
+            'school_class_id' => $env['class_mat']->id,
+        ]);
+        $this->createSelection(['enrollment_id' => $enrollmentMat->id]);
+
+        $data = app(ReportService::class)->forTerm($env['term']);
+
+        $macExternal = collect($data->externalTables['MAC'])
+            ->firstWhere('codtur', $env['class']->codtur);
+        $this->assertNotNull($macExternal);
+        $this->assertSame($reference->id, $macExternal['requisition_id']);
+        $this->assertSame(2, $macExternal['requested']);
+
+        $macInternal = collect($data->internalTables['MAC'])
+            ->firstWhere('codtur', $env['class']->codtur);
+        $this->assertNotNull($macInternal);
+        $this->assertSame($reference->id, $macInternal['requisition_id']);
+        $this->assertSame(2, $macInternal['requested']);
+        $this->assertSame($outroInstructor->getNomAbrev(), $macInternal['instructor']);
+
+        // A agregação por turma em todos os departamentos confere com o total
+        // oficial de vagas solicitadas do relatório.
+        $somaPorTurma = collect($data->externalTables)
+            ->flatten(1)
+            ->sum('requested');
+
+        $this->assertSame($data->totals['requested'], $somaPorTurma);
+        $this->assertSame(2, $data->department('MAC', 'requested'));
+        $this->assertSame(1, $data->department('MAT', 'requested'));
+    }
+
     public function test_ctn_012_eleitos_somam_apenas_ativo_e_concluido(): void
     {
         $env = $this->seedEnvironment();

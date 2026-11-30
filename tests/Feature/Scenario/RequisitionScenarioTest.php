@@ -9,6 +9,7 @@ use App\Models\Requisition;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Student;
+use App\Services\RequisitionResolver;
 
 class RequisitionScenarioTest extends ScenarioTestCase
 {
@@ -387,6 +388,50 @@ class RequisitionScenarioTest extends ScenarioTestCase
 
         $requisition = Requisition::first();
         $this->assertSame($env['instructor']->id, $requisition->instructor_id);
+    }
+
+    public function test_ctn_013_resolver_usa_maior_prioridade_e_empate_pela_mais_recente(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $outroInstructor = $this->createInstructor(['department_id' => $env['department_mac']->id]);
+        $terceiroInstructor = $this->createInstructor(['department_id' => $env['department_mac']->id]);
+
+        // A turma já possui uma solicitação de prioridade 1 (env['requisition']).
+        $this->createRequisition([
+            'instructor_id' => $outroInstructor->id,
+            'school_class_id' => $env['class']->id,
+            'priority' => 3,
+            'requested_number' => 4,
+        ]);
+
+        $maisRecente = $this->createRequisition([
+            'instructor_id' => $terceiroInstructor->id,
+            'school_class_id' => $env['class']->id,
+            'priority' => 3,
+            'requested_number' => 7,
+        ]);
+
+        $resolver = app(RequisitionResolver::class);
+
+        $reference = $resolver->forSelection($env['class']);
+        $this->assertSame($maisRecente->id, $reference->id);
+        $this->assertSame($maisRecente->id, $resolver->referenceFor($env['class'])?->id);
+        $this->assertSame(7, $resolver->requestedNumberFor($env['class']));
+
+        // A escolha explícita prevalece sobre a referência automática.
+        $explicit = $resolver->forSelection($env['class'], null, $env['requisition']->id);
+        $this->assertSame($env['requisition']->id, $explicit->id);
+
+        // Solicitação de outra turma não pode ser usada como vínculo explícito.
+        $outraTurma = $this->createSchoolClass(['school_term_id' => $env['term']->id, 'coddis' => 'MAC0999']);
+        $outraRequisicao = $this->createRequisition([
+            'instructor_id' => $outroInstructor->id,
+            'school_class_id' => $outraTurma->id,
+        ]);
+
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $resolver->forSelection($env['class'], null, $outraRequisicao->id);
     }
 
     // ------------------------------------------------------------------

@@ -14,6 +14,7 @@ use App\Models\Selection;
 use App\Models\SelfEvaluation;
 use App\Models\Student;
 use App\Services\AuditLogger;
+use Illuminate\Support\Facades\DB;
 
 class SelectionScenarioTest extends ScenarioTestCase
 {
@@ -521,6 +522,124 @@ class SelectionScenarioTest extends ScenarioTestCase
 
         $this->assertSessionHasWarningContaining('motivo');
         $this->assertSame(0, Selection::count());
+    }
+
+    public function test_ctn_014_terceiro_monitor_acima_da_cota_exige_justificativa(): void
+    {
+        $env = $this->seedEnvironment();
+        $env['requisition']->update(['requested_number' => 2]);
+
+        foreach ([1, 2] as $index) {
+            $student = $this->createStudent(['nompes' => 'Monitor Ocupa Cota '.$index]);
+            $enrollment = $this->createEnrollment([
+                'student_id' => $student->id,
+                'school_class_id' => $env['class']->id,
+            ]);
+
+            $this->createSelection([
+                'enrollment_id' => $enrollment->id,
+                'sitatl' => \App\Enums\SelectionStatus::Ativo->value,
+            ]);
+        }
+
+        $this->assertSame(2, Selection::where('school_class_id', $env['class']->id)->count());
+
+        $this->actingAs($env['secretaria'])->from('/selections')
+            ->post('/selections', ['enrollment_id' => $env['enrollment']->id])
+            ->assertRedirect();
+
+        $this->assertSessionHasWarningContaining('Cota informativa excedida');
+        $this->assertSame(2, Selection::where('school_class_id', $env['class']->id)->count());
+        $this->assertDatabaseMissing('selections', ['enrollment_id' => $env['enrollment']->id]);
+
+        $justificativa = 'Terceiro monitor necessário para cobrir plantão extra aprovado pela Comissão.';
+
+        $this->actingAs($env['secretaria'])->from('/selections')
+            ->post('/selections', [
+                'enrollment_id' => $env['enrollment']->id,
+                'justificativa_cota' => $justificativa,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('selections', ['enrollment_id' => $env['enrollment']->id]);
+
+        $log = \App\Models\AuditLog::where('action', AuditLogger::SELECTION_REFERENCE_REQUISITION)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertTrue($log->after['exceeded_quota']);
+        $this->assertSame($justificativa, $log->after['justification']);
+        $this->assertSame(2, $log->after['requested_number']);
+        $this->assertSame(2, $log->after['occupied_selections']);
+        $this->assertTrue($log->after['acknowledged']);
+    }
+
+    public function test_ctn_014_eleicao_bloqueia_a_turma_antes_de_contar_a_cota(): void
+    {
+        $env = $this->seedEnvironment();
+        $env['requisition']->update(['requested_number' => 1]);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->actingAs($env['secretaria'])->from('/selections')
+            ->post('/selections', ['enrollment_id' => $env['enrollment']->id])
+            ->assertRedirect();
+
+        $queries = collect(DB::getQueryLog())
+            ->pluck('query')
+            ->map(fn ($query) => strtolower($query));
+
+        DB::disableQueryLog();
+
+        $lockIndex = $queries->search(
+            fn ($query) => str_contains($query, 'from `school_classes`') && str_contains($query, 'for update')
+        );
+        $countIndex = $queries->search(
+            fn ($query) => str_contains($query, 'from `selections`') && str_contains($query, 'count(*)')
+        );
+
+        $this->assertNotFalse($lockIndex, 'A eleição deve bloquear a linha da turma.');
+        $this->assertNotFalse($countIndex, 'A eleição deve contar as seleções ocupantes da cota.');
+        $this->assertLessThan(
+            $countIndex,
+            $lockIndex,
+            'O lock da turma deve ser adquirido antes da contagem da cota.'
+        );
+    }
+
+    public function test_ctn_013_selecao_registra_ciencia_da_solicitacao_de_referencia(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $outroInstructor = $this->createInstructor(['department_id' => $env['department_mac']->id]);
+
+        // A solicitação já existente da turma permanece como prioridade menor.
+        $env['requisition']->update(['priority' => 1, 'requested_number' => 5]);
+
+        $reference = $this->createRequisition([
+            'instructor_id' => $outroInstructor->id,
+            'school_class_id' => $env['class']->id,
+            'priority' => 3,
+            'requested_number' => 4,
+        ]);
+
+        $this->actingAs($env['secretaria'])->from('/selections')
+            ->post('/selections', ['enrollment_id' => $env['enrollment']->id])
+            ->assertRedirect();
+
+        $selection = Selection::where('enrollment_id', $env['enrollment']->id)->firstOrFail();
+        $this->assertSame($reference->id, $selection->requisition_id);
+
+        $log = \App\Models\AuditLog::where('action', AuditLogger::SELECTION_REFERENCE_REQUISITION)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame($reference->id, $log->after['requisition_id']);
+        $this->assertSame(3, $log->after['priority']);
+        $this->assertSame(4, $log->after['requested_number']);
+        $this->assertFalse($log->after['exceeded_quota']);
+        $this->assertTrue($log->after['acknowledged']);
     }
 
     public function test_eleicao_reaproveita_registro_recusado_da_mesma_turma_e_periodo()

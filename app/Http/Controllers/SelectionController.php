@@ -129,23 +129,40 @@ class SelectionController extends Controller
         // I/O externo (Replicado) antes da transação de escrita.
         $course = Course::getCourseFromReplicado($inscricao->student, $term);
 
-        $requisition = app(RequisitionResolver::class)->forSelection(
+        $resolver = app(RequisitionResolver::class);
+
+        $requisition = $resolver->forSelection(
             $inscricao->schoolclass,
             Auth::user(),
             $validated['requisition_id'] ?? null
         );
 
-        try {
-            // 3. Escrever somente dentro de transação. A linha da inscrição e do
-            // aluno são bloqueadas antes das checagens exists() e da eleição,
-            // serializando submissões concorrentes para o mesmo aluno.
-            DB::transaction(function () use ($inscricao, $course, $requisition, $term, $excecaoAplicada, $motivoExcecao) {
-                Enrollment::whereKey($inscricao->getKey())->lockForUpdate()->firstOrFail();
-                Student::whereKey($inscricao->student_id)->lockForUpdate()->firstOrFail();
+        // A cota é a meta informativa da solicitação de referência da turma
+        // (maior prioridade; empate pela mais recente), independentemente da
+        // solicitação escolhida explicitamente para o vínculo.
+        $reference = $resolver->referenceFor($inscricao->schoolclass) ?? $requisition;
+        $hasMultipleRequisitions = Requisition::whereBelongsTo($inscricao->schoolclass)->count() > 1;
+        $justificativaCota = trim((string) ($validated['justificativa_cota'] ?? ''));
 
+        try {
+            // 3. Escrever somente dentro de transação. A turma, a inscrição e o
+            // aluno são bloqueados antes das checagens exists(), da cota e da
+            // eleição, serializando submissões concorrentes.
+            DB::transaction(function () use ($inscricao, $course, $requisition, $reference, $hasMultipleRequisitions, $justificativaCota, $term, $excecaoAplicada, $motivoExcecao) {
                 $studentId = (int) $inscricao->student_id;
                 $classId = (int) $inscricao->school_class_id;
                 $termId = (int) $inscricao->schoolclass->school_term_id;
+
+                // Âncora por turma: serializa eleições concorrentes da mesma
+                // turma antes de qualquer leitura consistente da cota. Sob
+                // REPEATABLE READ o read view é criado no primeiro SELECT
+                // consistente, já depois deste lock, garantindo que a contagem
+                // enxergue as seleções commitadas pela transação anterior
+                // (RGN-011 / CTN-014).
+                SchoolClass::whereKey($classId)->lockForUpdate()->firstOrFail();
+
+                Enrollment::whereKey($inscricao->getKey())->lockForUpdate()->firstOrFail();
+                Student::whereKey($studentId)->lockForUpdate()->firstOrFail();
 
                 if(Selection::query()
                               ->where('student_id', $studentId)
@@ -168,6 +185,13 @@ class SelectionController extends Controller
                         'selection' => 'Aluno já possui monitoria vigente nesta turma. Use Desligar ou aguarde a confirmação.',
                     ]);
                 }
+
+                [$occupied, $exceededQuota] = $this->assertQuota(
+                    $classId,
+                    $termId,
+                    (int) $reference->requested_number,
+                    $justificativaCota
+                );
 
                 $attributes = [
                     'student_id' => $studentId,
@@ -205,6 +229,17 @@ class SelectionController extends Controller
                     app(AuditLogger::class)->selectionExceptionUsed($selecao, $term, $motivoExcecao, Auth::user());
                 }
 
+                if ($hasMultipleRequisitions || $exceededQuota || (int) $requisition->getKey() !== (int) $reference->getKey()) {
+                    app(AuditLogger::class)->selectionReferenceRequisition(
+                        $selecao,
+                        $reference,
+                        $occupied,
+                        $exceededQuota,
+                        $justificativaCota !== '' ? $justificativaCota : null,
+                        Auth::user()
+                    );
+                }
+
                 app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
             });
         } catch (ValidationException $e) {
@@ -220,6 +255,45 @@ class SelectionController extends Controller
         }
 
         return back();
+    }
+
+    /**
+     * Conta as seleções que ocupam vaga na turma/período: aguardando
+     * confirmação, ativas e concluídas. Recusadas e desligadas liberam a cota
+     * (RGN-017 / RGN-004).
+     */
+    private function occupiedSelectionsCount(int $schoolClassId, int $schoolTermId): int
+    {
+        return Selection::query()
+            ->where('school_class_id', $schoolClassId)
+            ->where('school_term_id', $schoolTermId)
+            ->whereIn('sitatl', [
+                SelectionStatus::AguardandoConfirmacao->value,
+                SelectionStatus::Ativo->value,
+                SelectionStatus::Concluido->value,
+            ])
+            ->count();
+    }
+
+    /**
+     * Valida a meta informativa: exceder o número solicitado é permitido,
+     * porém exige justificativa registrada (RGN-011 / CTN-014).
+     *
+     * @return array{0: int, 1: bool} [ocupadas antes da eleição, excedeu a cota]
+     */
+    private function assertQuota(int $schoolClassId, int $schoolTermId, int $requestedNumber, string $justification): array
+    {
+        $occupied = $this->occupiedSelectionsCount($schoolClassId, $schoolTermId);
+        $exceeded = $requestedNumber > 0 && ($occupied + 1) > $requestedNumber;
+
+        if ($exceeded && $justification === '') {
+            throw ValidationException::withMessages([
+                'justificativa_cota' => "Cota informativa excedida: a turma já possui {$occupied} monitor(es) "
+                    ."para {$requestedNumber} solicitado(s). Informe a justificativa para eleger acima da cota.",
+            ]);
+        }
+
+        return [$occupied, $exceeded];
     }
 
     private function isDuplicateKey(QueryException $e): bool
@@ -337,12 +411,22 @@ class SelectionController extends Controller
 
         $turma = SchoolClass::with([
             'department',
-            'requisition.instructor',
-            'requisition.activities',
-            'requisition.recommendations.student',
-            'requisition.others_scholarships',
+            'requisitions.instructor',
+            'requisitions.activities',
+            'requisitions.recommendations.student',
+            'requisitions.others_scholarships',
             'instructors',
         ])->findOrFail($schoolclass->id);
+
+        // Leitura explícita da relação 1:N: a referência é a de maior
+        // prioridade e, no empate, a mais recente (RGN-011). A relação
+        // singular é mantida apenas como compatibilidade da view.
+        $referenceRequisition = $turma->requisitions->first();
+        $turma->setRelation('requisition', $referenceRequisition);
+
+        $requestedNumber = (int) ($referenceRequisition->requested_number ?? 0);
+        $occupiedCount = $this->occupiedSelectionsCount((int) $turma->id, (int) $turma->school_term_id);
+        $cotaExcedida = $requestedNumber > 0 && $occupiedCount >= $requestedNumber;
 
         $schoolterm = app(SchoolTermLocator::class)->forStage('inscricao');
         $search = $request->validated()['search'] ?? null;
@@ -374,7 +458,7 @@ class SelectionController extends Controller
             )
             ->orderByRaw(
                 'case when exists (select 1 from recommendations r where r.student_id = enrollments.student_id and r.requisition_id = ?) then 0 else 1 end',
-                [$turma->requisition?->id ?? 0]
+                [$referenceRequisition?->getKey() ?? 0]
             )
             ->orderBy('students.nompes');
 
@@ -384,7 +468,16 @@ class SelectionController extends Controller
 
         $inscricoes = $query->paginate(20)->withQueryString();
 
-        return view('selections.enrollments', compact(['turma', 'inscricoes', 'schoolterm', 'pending']));
+        return view('selections.enrollments', compact([
+            'turma',
+            'inscricoes',
+            'schoolterm',
+            'pending',
+            'referenceRequisition',
+            'requestedNumber',
+            'occupiedCount',
+            'cotaExcedida',
+        ]));
     }
 
     public function selectUnenrolled(SelectUnenrolledSelectionRequest $request){
@@ -427,19 +520,40 @@ class SelectionController extends Controller
             return back();
         }
 
-        $requisition = app(RequisitionResolver::class)->forSelection(
+        $resolver = app(RequisitionResolver::class);
+
+        $requisition = $resolver->forSelection(
             $schoolclass,
             Auth::user(),
             $validated['requisition_id'] ?? null
         );
 
+        $reference = $resolver->referenceFor($schoolclass) ?? $requisition;
+        $hasMultipleRequisitions = Requisition::whereBelongsTo($schoolclass)->count() > 1;
+        $justificativaCota = trim((string) ($validated['justificativa_cota'] ?? ''));
+
         // I/O externo (Replicado) resolvido antes da transação de escrita.
         $studentData = Student::getFromReplicadoByCodpes($validated['codpes']);
 
         try {
-            DB::transaction(function () use ($validated, $schoolclass, $requisition, $studentData) {
+            DB::transaction(function () use ($validated, $schoolclass, $requisition, $reference, $hasMultipleRequisitions, $justificativaCota, $studentData) {
+                $classId = (int) $schoolclass->getKey();
+                $termId = (int) $schoolclass->school_term_id;
+
+                // Âncora por turma (ver store): serializa a contagem e a
+                // inserção de eleições concorrentes na mesma turma antes de
+                // qualquer leitura consistente da cota (RGN-011 / CTN-014).
+                SchoolClass::whereKey($classId)->lockForUpdate()->firstOrFail();
+
                 $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],$studentData);
                 Student::whereKey($estudante->getKey())->lockForUpdate()->firstOrFail();
+
+                [$occupied, $exceededQuota] = $this->assertQuota(
+                    $classId,
+                    $termId,
+                    (int) $reference->requested_number,
+                    $justificativaCota
+                );
 
                 $inscricao = Enrollment::create([
                     'student_id'=>$estudante->id,
@@ -453,7 +567,7 @@ class SelectionController extends Controller
 
                 $selection = $validated;
                 $selection['student_id'] = $estudante->id;
-                unset($selection['codpes'], $selection['dispensar_historico'], $selection['motivo_dispensa']);
+                unset($selection['codpes'], $selection['dispensar_historico'], $selection['motivo_dispensa'], $selection['justificativa_cota']);
                 $selection['enrollment_id'] = $inscricao->id;
                 $selection['school_term_id'] = $schoolclass->school_term_id;
                 $selection['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
@@ -477,6 +591,17 @@ class SelectionController extends Controller
                     $selecao->save();
                 } else {
                     $selecao = Selection::create($selection);
+                }
+
+                if ($hasMultipleRequisitions || $exceededQuota || (int) $requisition->getKey() !== (int) $reference->getKey()) {
+                    app(AuditLogger::class)->selectionReferenceRequisition(
+                        $selecao,
+                        $reference,
+                        $occupied,
+                        $exceededQuota,
+                        $justificativaCota !== '' ? $justificativaCota : null,
+                        Auth::user()
+                    );
                 }
 
                 app(AuditLogger::class)->selectionCreated($selecao, Auth::user());

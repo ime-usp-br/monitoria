@@ -69,6 +69,14 @@
                 </div>
             @endif
 
+            @if($cotaExcedida)
+                <div class="alert alert-warning" role="alert">
+                    <b>Cota informativa atingida:</b> a solicitação de referência pede
+                    {{ $requestedNumber }} monitor(es) e a turma já possui {{ $occupiedCount }} seleção(ões) ocupando vaga.
+                    Eleger um novo monitor excede a meta e exige justificativa registrada.
+                </div>
+            @endif
+
             <p class="text-right">
                 <a class="btn btn-outline-primary"
                     data-toggle="tooltip" data-placement="top"
@@ -200,6 +208,13 @@
                                                     required maxlength="1000" placeholder="Motivo da exceção (obrigatório)"
                                                     aria-label="Motivo da exceção para eleição em período encerrado">
                                             @endif
+                                            @if($cotaExcedida)
+                                                <label class="sr-only" for="justificativa-cota-reeleicao-{{ $inscricao->id }}">Justificativa para exceder a cota informativa</label>
+                                                <textarea class="form-control form-control-sm mb-1" name="justificativa_cota"
+                                                    id="justificativa-cota-reeleicao-{{ $inscricao->id }}" required maxlength="1000"
+                                                    placeholder="Justificativa para exceder a cota (obrigatória)"
+                                                    aria-label="Justificativa para exceder a cota informativa"></textarea>
+                                            @endif
                                             <button class='btn btn-outline-dark btn-sm'>Eleger Monitor Novamente</button>
                                         </form>
                                     @else
@@ -217,6 +232,13 @@
                                             <input class="form-control form-control-sm mb-1" type="text" name="motivo_excecao"
                                                 required maxlength="1000" placeholder="Motivo da exceção (obrigatório)"
                                                 aria-label="Motivo da exceção para eleição em período encerrado">
+                                        @endif
+                                        @if($cotaExcedida)
+                                            <label class="sr-only" for="justificativa-cota-{{ $inscricao->id }}">Justificativa para exceder a cota informativa</label>
+                                            <textarea class="form-control form-control-sm mb-1" name="justificativa_cota"
+                                                id="justificativa-cota-{{ $inscricao->id }}" required maxlength="1000"
+                                                placeholder="Justificativa para exceder a cota (obrigatória)"
+                                                aria-label="Justificativa para exceder a cota informativa"></textarea>
                                         @endif
                                         <button class='btn btn-outline-dark btn-sm'>Eleger Monitor</button>
                                     </form>
