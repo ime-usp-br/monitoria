@@ -28,16 +28,8 @@
         >
                 <option value="" {{ ($mailtemplate->mail_class) ? '' : 'selected'}}></option>
 
-            @foreach ([
-                        "E-mail enviado aos professores ao final do processo de seleção"=>"NotifyInstructorAboutSelectAssistant",
-                        "E-mail enviado aos monitores ao final do processo de seleção"=>"NotifySelectStudent",
-                        "E-mail de convocação para o aluno confirmar/recusar a vaga de monitoria"=>"NotifyStudentAboutSelectionConfirmation",
-                        "E-mail enviado aos professores sobre o registro de frequência dos monitores"=>"NotifyInstructorAboutAttendanceRecord",
-                        "E-mail enviado aos monitores sobre a auto avaliação"=>"NotifyStudentAboutSelfEvaluation",
-                        "E-mail enviado aos professores sobre a avaliação dos monitores"=>"NotifyInstructorAboutEvaluation",
-                        "E-mail enviado à Secretaria sobre a solicitação de Atestado de Monitoria"=>"NotifyCertificateRequest",
-                     ] as $key=>$value)
-                <option value='{"description":"{{$key}}","mail_class":"{{$value}}"}' {{ ( $mailtemplate->mail_class === $value) ? 'selected' : ''}}>{{ $key }}</option>
+            @foreach (\App\Models\MailTemplate::MAIL_CLASSES as $class => $label)
+                <option value='{"description":"{{$label}}","mail_class":"{{$class}}"}' {{ ( $mailtemplate->mail_class === $class) ? 'selected' : ''}}>{{ $label }}</option>
             @endforeach
         </select>
         @include('partials.fieldError', ['field' => 'description_and_mail_class'])
@@ -55,13 +47,7 @@
             >
                     <option value="" {{ ($mailtemplate->sending_frequency) ? '' : 'selected'}}></option>
 
-                @foreach (config('monitoria.forms.mail_frequencies', [
-                            "Manual",
-                            "Única",
-                            "Mensal",
-                            "Inicio do período de avaliação",
-                            "Final do período de avaliação"
-                        ]) as $frequency)
+                @foreach (\App\Models\MailTemplate::sendingFrequencies() as $frequency)
                     <option value='{{$frequency}}' {{ ( $mailtemplate->sending_frequency === $frequency) ? 'selected' : ''}}>{{ $frequency }}</option>
                 @endforeach
             </select>

@@ -25,10 +25,11 @@
                 </div>
                 <div class="row custom-form-group align-items-center">
                     <div class="col-md-5 text-lg-right">
-                        <label for="email">Enviar para o e-mail*:</label>   
+                        <label for="email">Enviar para o e-mail do operador*:</label>   
                     </div> 
                     <div class="col-md-7">
-                        <input type="email" value="" name="email" id="email" class="custom-form-control" required>
+                        <input type="email" value="{{ auth()->user()->email }}" id="email" class="custom-form-control" readonly disabled>
+                        <small class="form-text text-muted">O e-mail de teste é enviado apenas para você; os links são inertes e não produzem efeito real.</small>
                     </div>
                 </div>
             </div>

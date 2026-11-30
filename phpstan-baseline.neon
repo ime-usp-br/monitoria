@@ -669,12 +669,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
 			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/MailTemplateController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$student\.$#'
-			identifier: property.notFound
 			count: 1
 			path: app/Http/Controllers/MailTemplateController.php
 

@@ -3,8 +3,11 @@
 namespace Tests\Feature\Scenario;
 
 use App\Models\MailTemplate;
+use App\Models\MailOutbox;
 use App\Models\Selection;
 use App\Models\Frequency;
+use App\Services\MailOutboxService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Mail;
 
 class MailTemplateScenarioTest extends ScenarioTestCase
@@ -238,13 +241,173 @@ class MailTemplateScenarioTest extends ScenarioTestCase
     public function test_cen_mailtemplate_012_test_sem_registros_reais_falha_graciosamente()
     {
         $admin = $this->admin();
-        $template = $this->createMailTemplate(['mail_class' => 'NotifySelectStudent']);
+        $template = $this->createMailTemplate(['mail_class' => 'NotifySelectStudent', 'active' => true]);
 
         // sem nenhuma seleção
         $this->from('/mailtemplates')->actingAs($admin)
-            ->post('/mailtemplates/test', ['mailtemplate_id' => $template->id, 'email' => 'destino@example.com']);
+            ->post('/mailtemplates/test', ['mailtemplate_id' => $template->id]);
 
         $this->assertSessionHasWarningContaining('nenhum monitor');
+    }
+
+    public function test_cen_mailtemplate_014_ctn_025_segundo_ativo_mesma_finalidade_e_frequencia_e_recusado()
+    {
+        $admin = $this->admin();
+        $t1 = $this->createMailTemplate([
+            'name' => 'T1 Única',
+            'mail_class' => 'NotifySelectStudent',
+            'sending_frequency' => 'Única',
+            'sending_date' => '01/01/2030',
+            'sending_hour' => '08:00',
+            'active' => true,
+        ]);
+        $t2 = $this->createMailTemplate([
+            'name' => 'T2 Única',
+            'mail_class' => 'NotifySelectStudent',
+            'sending_frequency' => 'Única',
+            'sending_date' => '02/01/2030',
+            'sending_hour' => '09:00',
+            'active' => false,
+        ]);
+
+        $this->from('/mailtemplates')->actingAs($admin)->patch('/mailtemplates/activate/'.$t2->id);
+
+        $this->assertSessionHasWarningContaining('modelo ativo');
+        $this->assertSame(0, (int) $t2->fresh()->active);
+        $this->assertSame(1, (int) $t1->fresh()->active);
+    }
+
+    public function test_cen_mailtemplate_015_ctn_025_banco_recusa_dois_ativos_mesma_finalidade_e_frequencia()
+    {
+        $this->createMailTemplate([
+            'name' => 'Ativo original',
+            'mail_class' => 'NotifySelectStudent',
+            'sending_frequency' => 'Única',
+            'sending_date' => '01/01/2030',
+            'sending_hour' => '08:00',
+            'active' => true,
+        ]);
+
+        $this->expectException(UniqueConstraintViolationException::class);
+
+        $this->createMailTemplate([
+            'name' => 'Ativo duplicado',
+            'mail_class' => 'NotifySelectStudent',
+            'sending_frequency' => 'Única',
+            'sending_date' => '02/01/2030',
+            'sending_hour' => '09:00',
+            'active' => true,
+        ]);
+    }
+
+    public function test_cen_mailtemplate_016_ctn_026_disparo_de_modelo_inativo_e_recusado()
+    {
+        $admin = $this->admin();
+        $template = $this->createMailTemplate(['mail_class' => 'NotifySelectStudent', 'active' => false]);
+
+        Mail::fake();
+
+        $this->from('/mailtemplates')->actingAs($admin)
+            ->post('/mailtemplates/test', ['mailtemplate_id' => $template->id]);
+
+        $this->assertSessionHasWarningContaining('Somente modelos ativos');
+        $this->assertSame(0, MailOutbox::count());
+    }
+
+    public function test_cen_mailtemplate_017_ctn_026_teste_vai_para_o_operador_com_link_inerte()
+    {
+        $admin = $this->admin(['email' => 'operador@example.com']);
+        $env = $this->seedEnvironment();
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+
+        $template = $this->createMailTemplate([
+            'mail_class' => 'NotifyStudentAboutSelectionConfirmation',
+            'active' => true,
+        ]);
+
+        Mail::fake();
+
+        $this->actingAs($admin)->from('/mailtemplates')
+            ->post('/mailtemplates/test', [
+                'mailtemplate_id' => $template->id,
+                'email' => 'destino-arbitrario@example.com',
+            ])
+            ->assertRedirect('/mailtemplates');
+
+        $outbox = MailOutbox::latest('id')->firstOrFail();
+        $this->assertSame('operador@example.com', $outbox->recipient);
+        $this->assertNotSame('destino-arbitrario@example.com', $outbox->recipient);
+
+        $mailable = app(MailOutboxService::class)->restoreMailable($outbox);
+        $this->assertSame(route('mailtemplates.index', ['teste' => 1]), $mailable->link);
+        $this->assertStringNotContainsString('confirm', $mailable->link);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'mail_template.tested',
+            'entity_type' => MailTemplate::class,
+            'entity_id' => $template->id,
+        ]);
+    }
+
+    public function test_cen_mailtemplate_018_store_recusa_frequencia_fora_do_catalogo()
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->post('/mailtemplates', $this->payload([
+                'sending_frequency' => 'A cada minuto',
+            ]))
+            ->assertSessionHasErrors('sending_frequency');
+
+        $this->assertDatabaseCount('mail_templates', 0);
+    }
+
+    public function test_cen_mailtemplate_019_store_recusa_mail_class_fora_do_catalogo()
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->post('/mailtemplates', $this->payload([
+                'description_and_mail_class' => json_encode([
+                    'description' => 'Finalidade inexistente',
+                    'mail_class' => 'NotifyUnknownPurpose',
+                ]),
+            ]))
+            ->assertSessionHasErrors('description_and_mail_class');
+
+        $this->assertDatabaseCount('mail_templates', 0);
+    }
+
+    public function test_cen_mailtemplate_020_update_recusa_configuracao_fora_do_catalogo()
+    {
+        $admin = $this->admin();
+        $template = $this->createMailTemplate([
+            'name' => 'Configuração válida',
+            'mail_class' => 'NotifySelectStudent',
+            'sending_frequency' => 'Manual',
+        ]);
+
+        $this->actingAs($admin)
+            ->put('/mailtemplates/'.$template->id, $this->payload([
+                'name' => 'Configuração válida',
+                'sending_frequency' => 'A cada minuto',
+            ]))
+            ->assertSessionHasErrors('sending_frequency');
+
+        $this->actingAs($admin)
+            ->put('/mailtemplates/'.$template->id, $this->payload([
+                'name' => 'Configuração válida',
+                'description_and_mail_class' => json_encode([
+                    'description' => 'Finalidade inexistente',
+                    'mail_class' => 'NotifyUnknownPurpose',
+                ]),
+            ]))
+            ->assertSessionHasErrors('description_and_mail_class');
+
+        $template->refresh();
+        $this->assertSame('NotifySelectStudent', $template->mail_class);
+        $this->assertSame('Manual', $template->sending_frequency);
+        $this->assertDatabaseCount('mail_templates', 1);
     }
 
     public function test_cen_mailtemplate_013_destroy_exclui_o_modelo()

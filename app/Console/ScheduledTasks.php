@@ -86,7 +86,11 @@ class ScheduledTasks
 
     public function runScheduledEmails(): void
     {
-        $emails = MailTemplate::where('active', true)->where('sending_frequency', '!=', 'Manual')->get();
+        $emails = MailTemplate::where('active', true)
+            ->where('sending_frequency', '!=', 'Manual')
+            ->whereIn('mail_class', array_keys(MailTemplate::MAIL_CLASSES))
+            ->whereIn('sending_frequency', MailTemplate::sendingFrequencies())
+            ->get();
         $from = now()->copy()->subMinutes($this->catchUpWindowMinutes());
         $to = now()->copy();
 

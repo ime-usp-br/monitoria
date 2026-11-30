@@ -40,4 +40,37 @@ class MailTemplateAuditCommandTest extends ScenarioTestCase
             ->expectsOutputToContain('template(s) com problema')
             ->assertExitCode(1);
     }
+
+    public function test_auditoria_reprova_configuracao_fora_do_catalogo(): void
+    {
+        MailTemplate::create([
+            'name' => 'Template frequência inválida',
+            'description' => 'Frequência fora do catálogo',
+            'mail_class' => 'NotifySelectStudent',
+            'sending_frequency' => 'A cada minuto',
+            'active' => false,
+            'subject' => 'Teste',
+            'body' => '<p>Corpo</p>',
+        ]);
+
+        $this->artisan('mailtemplates:audit')
+            ->expectsOutputToContain('sending_frequency fora do catálogo')
+            ->assertExitCode(1);
+
+        MailTemplate::query()->delete();
+
+        MailTemplate::create([
+            'name' => 'Template classe inválida',
+            'description' => 'Classe fora do catálogo',
+            'mail_class' => 'NotifyUnknownPurpose',
+            'sending_frequency' => 'Manual',
+            'active' => false,
+            'subject' => 'Teste',
+            'body' => '<p>Corpo</p>',
+        ]);
+
+        $this->artisan('mailtemplates:audit')
+            ->expectsOutputToContain('mail_class fora do catálogo')
+            ->assertExitCode(1);
+    }
 }

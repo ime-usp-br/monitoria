@@ -136,7 +136,7 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::get('/mailoutbox', [MailOutboxController::class, 'index'])->name('mailoutbox.index');
     Route::post('/mailoutbox/retry-failed', [MailOutboxController::class, 'retryFailed'])->name('mailoutbox.retryFailed');
     Route::patch('/mailoutbox/{mailoutbox}/retry', [MailOutboxController::class, 'retry'])->name('mailoutbox.retry');
-    Route::post('/mailtemplates/test', [MailTemplateController::class, 'test'])->name('mailtemplates.test');
+    Route::post('/mailtemplates/test', [MailTemplateController::class, 'test'])->name('mailtemplates.test')->middleware('throttle:10,1');
     Route::patch('/mailtemplates/activate/{mailtemplate}', [MailTemplateController::class, 'activate'])->name('mailtemplates.activate');
     Route::patch('/mailtemplates/deactivate/{mailtemplate}', [MailTemplateController::class, 'deactivate'])->name('mailtemplates.deactivate');
     Route::resource('mailtemplates', MailTemplateController::class);

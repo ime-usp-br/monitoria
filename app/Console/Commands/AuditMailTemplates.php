@@ -30,6 +30,14 @@ class AuditMailTemplates extends Command
             $problems = [];
             $placeholders = [];
 
+            if (! MailTemplate::isValidMailClass($template->mail_class)) {
+                $problems[] = 'mail_class fora do catálogo: '.$template->mail_class;
+            }
+
+            if (! MailTemplate::isValidSendingFrequency($template->sending_frequency)) {
+                $problems[] = 'sending_frequency fora do catálogo: '.$template->sending_frequency;
+            }
+
             foreach (['subject', 'body'] as $field) {
                 $value = html_entity_decode((string) $template->{$field});
 

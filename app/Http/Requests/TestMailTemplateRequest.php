@@ -25,7 +25,6 @@ class TestMailTemplateRequest extends FormRequest
     {
         $rules = [
             'mailtemplate_id' => 'required|numeric|exists:App\Models\MailTemplate,id',
-            'email' => 'required|email',
         ];
 
         return $rules;
