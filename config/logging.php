@@ -58,6 +58,7 @@ return [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
+            'formatter' => \App\Logging\JsonFormatter::class,
         ],
 
         'sentry' => [
@@ -72,6 +73,7 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => (int) env('LOG_DAILY_DAYS', 60),
+            'formatter' => \App\Logging\JsonFormatter::class,
         ],
 
         // Alertas operacionais (nunca dados pessoais). Alimenta o e-mail
@@ -81,6 +83,7 @@ return [
             'path' => storage_path('logs/alerts.log'),
             'level' => 'warning',
             'days' => (int) env('LOG_DAILY_DAYS', 60),
+            'formatter' => \App\Logging\JsonFormatter::class,
         ],
 
         'slack' => [
@@ -105,7 +108,7 @@ return [
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,
-            'formatter' => env('LOG_STDERR_FORMATTER'),
+            'formatter' => env('LOG_STDERR_FORMATTER') ?: \App\Logging\JsonFormatter::class,
             'with' => [
                 'stream' => 'php://stderr',
             ],

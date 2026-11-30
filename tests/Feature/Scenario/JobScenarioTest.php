@@ -3,8 +3,12 @@
 namespace Tests\Feature\Scenario;
 
 use App\Jobs\ProcessGetSchoolClassesFromReplicado;
+use App\Jobs\SendMailOutboxMessage;
 use App\Models\SchoolClass;
 use App\Services\Replicado\ReplicadoUnavailableException;
+use App\Support\CorrelationId;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Support\Facades\DB;
 use Tests\TestHelpers\ReplicadoStubs;
 
 class JobScenarioTest extends ScenarioTestCase
@@ -79,5 +83,42 @@ class JobScenarioTest extends ScenarioTestCase
         (new ProcessGetSchoolClassesFromReplicado($term))->handle();
 
         $this->assertTrue($class->fresh()->instructors->contains('id', $manual->id));
+    }
+
+    public function test_ctn_039_payload_da_fila_carrega_o_correlation_id_da_requisicao(): void
+    {
+        $original = config('queue.default');
+        config(['queue.default' => 'database']);
+        DB::table('jobs')->delete();
+
+        $correlationId = 'trace-payload-01';
+        CorrelationId::set($correlationId);
+
+        try {
+            SendMailOutboxMessage::dispatch(999999)->onConnection('database');
+
+            $payload = json_decode((string) DB::table('jobs')->orderBy('id')->value('payload'), true);
+
+            $this->assertIsArray($payload);
+            $this->assertSame($correlationId, $payload['correlation_id'] ?? null);
+        } finally {
+            DB::table('jobs')->delete();
+            config(['queue.default' => $original]);
+            CorrelationId::reset();
+        }
+    }
+
+    public function test_ctn_039_job_processing_reaproveita_correlation_id_do_payload(): void
+    {
+        CorrelationId::reset();
+
+        $job = $this->createMock(\Illuminate\Contracts\Queue\Job::class);
+        $job->method('payload')->willReturn(['correlation_id' => 'trace-listener-01']);
+
+        (new \App\Listeners\AttachCorrelationIdToJob())->handle(new JobProcessing('database', $job));
+
+        $this->assertSame('trace-listener-01', CorrelationId::current());
+
+        CorrelationId::reset();
     }
 }

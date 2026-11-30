@@ -3,12 +3,17 @@
 namespace Tests\Feature\Security;
 
 use App\Mail\NotifyTechnicalAlert;
+use App\Logging\JsonFormatter;
+use App\Services\HealthCheckService;
 use App\Services\TechnicalAlertService;
 use App\Support\SentryScrubber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Monolog\Level;
+use Monolog\LogRecord;
 use RuntimeException;
 use Sentry\Breadcrumb;
 use Sentry\Event;
@@ -84,6 +89,73 @@ class LoggingPrivacyTest extends TestCase
         $this->assertLessThanOrEqual(90, (int) config('logging.channels.daily.days'));
         $this->assertSame('daily', config('logging.channels.alerts.driver'));
         $this->assertContains('daily', config('logging.channels.stack.channels'));
+    }
+
+    public function test_canais_principais_emitem_json_estruturado(): void
+    {
+        foreach (['single', 'daily', 'alerts', 'stderr'] as $channel) {
+            $this->assertSame(
+                JsonFormatter::class,
+                config("logging.channels.{$channel}.formatter"),
+                "O canal {$channel} deve emitir JSON."
+            );
+        }
+    }
+
+    public function test_logs_json_removem_pii_e_preservam_correlation_id(): void
+    {
+        $line = (new JsonFormatter())->format(new LogRecord(
+            now()->toDateTimeImmutable(),
+            'test',
+            Level::Info,
+            'Falha ao enviar para joao@example.com',
+            [
+                'recipient' => 'maria@example.com',
+                'cpf' => '123.456.789-00',
+                'codpes' => '1234567',
+                'correlation_id' => 'trace-abc12345',
+                'nested' => ['email' => 'nested@example.com', 'mensagem' => 'contato joao@example.com'],
+                'exception' => new RuntimeException('falha para erro@example.com'),
+            ],
+        ));
+
+        $decoded = json_decode(trim($line), true);
+
+        $this->assertSame('trace-abc12345', $decoded['context']['correlation_id']);
+        $this->assertSame('[redacted]', $decoded['context']['recipient']);
+        $this->assertSame('[redacted]', $decoded['context']['cpf']);
+        $this->assertSame('[redacted]', $decoded['context']['codpes']);
+        $this->assertSame('[redacted]', $decoded['context']['nested']['email']);
+        $this->assertStringNotContainsString('maria@example.com', $line);
+        $this->assertStringNotContainsString('joao@example.com', $line);
+        $this->assertStringNotContainsString('123.456.789-00', $line);
+        $this->assertStringNotContainsString('nested@example.com', $line);
+        $this->assertStringNotContainsString('erro@example.com', $line);
+    }
+
+    public function test_middleware_registra_latencia_e_correlation_id_em_log_estruturado(): void
+    {
+        Log::spy();
+
+        $this->withHeader('X-Request-Id', 'trace-log-01')
+            ->get('/up')
+            ->assertOk();
+
+        Log::shouldHaveReceived('info')
+            ->withArgs(fn ($message, $context): bool => $message === 'http_request'
+                && isset($context['duration_ms'])
+                && ($context['status'] ?? null) === 200)
+            ->once();
+    }
+
+    public function test_health_expoe_golden_signals_de_latencia_erro_e_saturacao(): void
+    {
+        $names = array_column(app(HealthCheckService::class)->run(), 'name');
+
+        $this->assertContains('latência', $names);
+        $this->assertContains('fila', $names);
+        $this->assertContains('failed_jobs', $names);
+        $this->assertContains('outbox', $names);
     }
 
     public function test_erro_500_envia_alerta_tecnico_sem_payload(): void

@@ -28,9 +28,11 @@ class HealthCheckService
         return [
             $this->checkDatabase(),
             $this->checkQueue(),
+            $this->checkLatency(),
             $this->checkStorage(),
             $this->checkScheduler(),
             $this->checkFailedJobs(),
+            $this->checkOutbox(),
         ];
     }
 
@@ -106,6 +108,90 @@ class HealthCheckService
             return $this->result('fila', true, 'driver '.$driver.' com '.Queue::size().' job(s) pendente(s)');
         } catch (Throwable $exception) {
             return $this->result('fila', false, 'indisponível: '.$exception->getMessage());
+        }
+    }
+
+    /**
+     * Golden Signal de latência (DTC-007): round-trip mínimo ao banco.
+     *
+     * @return array{name: string, ok: bool, message: string}
+     */
+    public function checkLatency(): array
+    {
+        $maxMs = max(1, (int) config('monitoria.health.latency_max_ms', 1000));
+
+        try {
+            $startedAt = microtime(true);
+            DB::select('select 1');
+            $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
+
+            if ($elapsedMs > $maxMs) {
+                return $this->result(
+                    'latência',
+                    false,
+                    "consulta ao banco em {$elapsedMs}ms (limite {$maxMs}ms)"
+                );
+            }
+
+            return $this->result('latência', true, "consulta ao banco em {$elapsedMs}ms (limite {$maxMs}ms)");
+        } catch (Throwable $exception) {
+            return $this->result('latência', false, 'indisponível: '.$exception->getMessage());
+        }
+    }
+
+    /**
+     * Golden Signal de saturação/erro da outbox (DOS-016 / DTC-007).
+     *
+     * Exposição mínima para o painel de saúde: quantas linhas aguardam envio,
+     * a idade da mais antiga e quantas falharam na janela recente.
+     *
+     * @return array{name: string, ok: bool, message: string}
+     */
+    public function checkOutbox(): array
+    {
+        try {
+            if (! Schema::hasTable('mail_outbox')) {
+                return $this->result('outbox', true, 'tabela ausente; nenhuma pendência');
+            }
+
+            $maxAge = max(1, (int) config('monitoria.health.outbox_max_age_seconds', 900));
+            $window = max(1, (int) config('monitoria.health.outbox_failed_window_minutes', 15));
+
+            $backlog = (int) DB::table('mail_outbox')
+                ->whereIn('status', ['queued', 'sending'])
+                ->count();
+            $oldest = DB::table('mail_outbox')
+                ->whereIn('status', ['queued', 'sending'])
+                ->min('updated_at');
+            $oldestAt = $oldest === null
+                ? now()->timestamp
+                : (is_numeric($oldest) ? (int) $oldest : Carbon::parse($oldest)->timestamp);
+            $age = max(0, now()->timestamp - $oldestAt);
+
+            $failed = (int) DB::table('mail_outbox')
+                ->where('status', 'failed')
+                ->where('updated_at', '>=', now()->subMinutes($window))
+                ->count();
+
+            if ($failed > 0) {
+                return $this->result(
+                    'outbox',
+                    false,
+                    "{$failed} falha(s) de envio nas últimas {$window} minuto(s)"
+                );
+            }
+
+            if ($backlog > 0 && $age > $maxAge) {
+                return $this->result(
+                    'outbox',
+                    false,
+                    "{$backlog} envio(s) pendente(s); o mais antigo aguarda há {$age}s (limite {$maxAge}s)"
+                );
+            }
+
+            return $this->result('outbox', true, "{$backlog} envio(s) pendente(s); mais antigo há {$age}s");
+        } catch (Throwable $exception) {
+            return $this->result('outbox', false, 'indisponível: '.$exception->getMessage());
         }
     }
 

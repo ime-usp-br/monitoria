@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Mail\Concerns\HasOutboxHeader;
 use App\Models\MailOutbox;
 use App\Services\MailOutboxService;
+use App\Support\CorrelationId;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -35,15 +36,21 @@ class SendMailOutboxMessage implements ShouldQueue
     /** @var array<int, int> */
     public array $backoff = [60, 300, 900];
 
-    public function __construct(public int $outboxId)
+    public function __construct(public int $outboxId, public ?string $correlationId = null)
     {
         // Worker dedicado de e-mail (DTC-005): a própria outbox e o envio real
         // do mailable ficam na fila `mail`, isolados de `import`/`reports`.
         $this->onQueue((string) config('queue.queues.mail', 'mail'));
+
+        // Correlação HTTP -> job -> outbox (DOS-018 / DTC-007). O valor chega
+        // pelo payload criado na requisição ou pela linha persistida.
+        $this->correlationId ??= CorrelationId::current();
     }
 
     public function handle(MailOutboxService $service): void
     {
+        $this->restoreCorrelationContext();
+
         $claimed = MailOutbox::whereKey($this->outboxId)
             ->where('status', MailOutbox::STATUS_QUEUED)
             ->update([
@@ -90,5 +97,26 @@ class SendMailOutboxMessage implements ShouldQueue
     public function uniqueId(): string
     {
         return (string) $this->outboxId;
+    }
+
+    /**
+     * Reaplica no worker a correlação criada na requisição. A linha da outbox
+     * é a fonte durável; o payload do job é a fonte em trânsito.
+     */
+    private function restoreCorrelationContext(): void
+    {
+        $persisted = MailOutbox::whereKey($this->outboxId)->value('correlation_id');
+
+        $correlationId = CorrelationId::sanitize(
+            is_string($persisted) ? $persisted : $this->correlationId
+        );
+
+        if ($correlationId === null) {
+            return;
+        }
+
+        $this->correlationId = $correlationId;
+        CorrelationId::set($correlationId);
+        Log::withContext(['correlation_id' => $correlationId]);
     }
 }

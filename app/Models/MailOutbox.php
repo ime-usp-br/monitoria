@@ -22,6 +22,7 @@ class MailOutbox extends Model
         'payload',
         'payload_version',
         'idempotency_key',
+        'correlation_id',
         'status',
         'attempts',
         'error',

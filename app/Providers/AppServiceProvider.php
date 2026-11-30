@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Support\ProductionConfigValidator;
+use App\Support\CorrelationId;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Requisition;
@@ -16,6 +17,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
@@ -78,6 +80,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot()
     {
         Paginator::useBootstrap();
+
+        // Correlação HTTP -> job (DOS-018 / DTC-007): o id criado pelo
+        // middleware viaja no payload da fila e é relido por
+        // `AttachCorrelationIdToJob`. Sem requisição de origem (scheduler),
+        // o job permanece como raiz do próprio trace.
+        Queue::createPayloadUsing(function (): array {
+            $correlationId = CorrelationId::current();
+
+            return $correlationId === null ? [] : ['correlation_id' => $correlationId];
+        });
 
         ProductionConfigValidator::assertValid($this->app->isProduction(), [
             'app_env' => config('monitoria.app_env'),

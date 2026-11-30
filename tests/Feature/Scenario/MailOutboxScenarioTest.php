@@ -16,6 +16,7 @@ use App\Models\MailOutbox;
 use App\Models\MailTemplate;
 use App\Models\Selection;
 use App\Services\MailOutboxService;
+use App\Support\CorrelationId;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestHelpers\ReplicadoStubs;
@@ -255,6 +256,47 @@ class MailOutboxScenarioTest extends ScenarioTestCase
         $this->runQueuedOutboxJobs();
 
         Mail::assertQueued(NotifySelectStudent::class);
+    }
+
+    public function test_ctn_039_correlation_id_da_requisicao_chega_ao_job_e_a_outbox(): void
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id, 'sitatl' => 'Ativo']);
+        $freq = Frequency::create([
+            'school_class_id' => $env['class']->id,
+            'student_id' => $env['student']->id,
+            'month' => 4,
+            'registered' => false,
+        ]);
+        $this->template('NotifyInstructorAboutAttendanceRecord');
+
+        Mail::fake();
+
+        $correlationId = 'trace-abc12345';
+
+        $this->actingAs($env['secretaria'])
+            ->withHeader('X-Request-Id', $correlationId)
+            ->from('/emails/attendanceRecords')
+            ->post('/emails/triggerAttendanceRecords', ['frequencies_id' => [$freq->id]])
+            ->assertRedirect('/emails/attendanceRecords');
+
+        $outbox = MailOutbox::where('correlation_id', $correlationId)->orderBy('id')->first();
+
+        $this->assertNotNull($outbox, 'A linha da outbox deve carregar o correlation_id da requisição.');
+        $this->assertSame($correlationId, $outbox->correlation_id);
+
+        // Simula o worker assíncrono relendo a linha persistida: o mesmo
+        // correlation_id precisa reaparecer no contexto do job.
+        $outbox->update(['status' => MailOutbox::STATUS_QUEUED]);
+        CorrelationId::reset();
+
+        (new SendMailOutboxMessage((int) $outbox->id))->handle(app(MailOutboxService::class));
+
+        $this->assertSame(
+            $correlationId,
+            CorrelationId::current(),
+            'O job da outbox deve reaproveitar o correlation_id persistido.'
+        );
     }
 
     public function test_caixa_de_saida_exige_permissao_e_reenvia_somente_falha_pela_interface(): void

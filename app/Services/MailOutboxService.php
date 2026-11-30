@@ -6,6 +6,7 @@ use App\Jobs\SendMailOutboxMessage;
 use App\Mail\Outbox\MailOutboxPayload;
 use App\Models\CertificateRequest;
 use App\Models\MailOutbox;
+use App\Support\CorrelationId;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Carbon;
@@ -53,6 +54,7 @@ class MailOutboxService
                 'payload' => $payload->toJson(),
                 'payload_version' => $payload->version(),
                 'idempotency_key' => $idempotencyKey,
+                'correlation_id' => CorrelationId::current(),
                 'status' => MailOutbox::STATUS_QUEUED,
                 'attempts' => 0,
                 'certificate_request_id' => $certificateRequestId,
@@ -302,7 +304,7 @@ class MailOutboxService
 
     private function dispatchAfterCommit(MailOutbox $outbox): void
     {
-        SendMailOutboxMessage::dispatch($outbox->getKey())
+        SendMailOutboxMessage::dispatch($outbox->getKey(), $outbox->correlation_id)
             ->onQueue((string) config('queue.queues.mail', 'mail'))
             ->afterCommit();
     }
