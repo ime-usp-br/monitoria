@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Models\AuditLog;
 use App\Models\Frequency;
 use App\Models\Requisition;
 use App\Models\SchoolClass;
 use App\Models\Selection;
 use App\Models\Student;
+use App\Services\AuditLogger;
 use App\Support\PublicLink;
 use Carbon\Carbon;
 
@@ -252,6 +254,104 @@ class FrequencyScenarioTest extends ScenarioTestCase
             ->assertForbidden();
 
         $this->assertSame(0, (int) $frequency->fresh()->registered);
+    }
+
+    public function test_ctn_007_link_assinado_identifica_docente_responsavel_e_registra_historico()
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $frequency = $this->createFrequency([
+            'selection_id' => $selection->id,
+            'month' => 6,
+            'registered' => false,
+        ]);
+
+        $this->from('/')
+            ->patch(PublicLink::frequencyUpdate($frequency), ['registered' => 1])
+            ->assertRedirect('/');
+
+        $fresh = $frequency->fresh();
+        $this->assertSame(1, (int) $fresh->registered);
+        $this->assertSame((string) $env['instructor']->codpes, (string) $fresh->actor_codpes);
+        $this->assertSame($env['instructor']->nome_exibicao, $fresh->actor_name);
+        $this->assertSame('Docente', $fresh->actor_role);
+        $this->assertNotNull($fresh->registered_at);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => AuditLogger::FREQUENCY_CHANGED,
+            'entity_type' => Frequency::class,
+            'entity_id' => $frequency->id,
+            'actor_codpes' => (string) $env['instructor']->codpes,
+        ]);
+
+        $log = AuditLog::where('action', AuditLogger::FREQUENCY_CHANGED)
+            ->where('entity_id', $frequency->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertFalse($log->before['registered']);
+        $this->assertTrue($log->after['registered']);
+
+        $this->get(PublicLink::frequencyShow($env['class'], $env['student']->id))
+            ->assertOk()
+            ->assertSee('Histórico de retificações')
+            ->assertSee($env['instructor']->nome_exibicao)
+            ->assertSee('Ausente')
+            ->assertSee('Presente');
+    }
+
+    public function test_ctn_007_secretaria_autenticada_e_identificada_no_registro()
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $frequency = $this->createFrequency([
+            'selection_id' => $selection->id,
+            'month' => 6,
+            'registered' => false,
+        ]);
+
+        $this->actingAs($env['secretaria'])
+            ->from('/frequencies')
+            ->patch(route('frequencies.update', ['frequency' => $frequency->id]), ['registered' => 1])
+            ->assertRedirect('/frequencies');
+
+        $fresh = $frequency->fresh();
+        $this->assertSame(1, (int) $fresh->registered);
+        $this->assertSame((string) $env['secretaria']->codpes, (string) $fresh->actor_codpes);
+        $this->assertSame($env['secretaria']->nome_exibicao, $fresh->actor_name);
+        $this->assertSame('Secretaria', $fresh->actor_role);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => AuditLogger::FREQUENCY_CHANGED,
+            'entity_id' => $frequency->id,
+            'actor_id' => $env['secretaria']->id,
+            'actor_codpes' => (string) $env['secretaria']->codpes,
+        ]);
+    }
+
+    public function test_ctn_007_retificacao_recusada_fora_de_em_andamento_sem_autoria()
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $frequency = $this->createFrequency([
+            'selection_id' => $selection->id,
+            'month' => 6,
+            'registered' => false,
+        ]);
+
+        $env['term']->status = 'Encerrado';
+        $env['term']->save();
+
+        $this->from('/frequencies')
+            ->patch(PublicLink::frequencyUpdate($frequency), ['registered' => 1])
+            ->assertRedirect('/frequencies');
+
+        $this->assertSessionHasWarningContaining('Em Andamento');
+
+        $fresh = $frequency->fresh();
+        $this->assertSame(0, (int) $fresh->registered);
+        $this->assertNull($fresh->actor_codpes);
+        $this->assertSame(0, AuditLog::where('action', AuditLogger::FREQUENCY_CHANGED)->count());
     }
 
     public function test_ctn_006_reposicao_reaproveita_frequencias_sem_duplicar_meses()

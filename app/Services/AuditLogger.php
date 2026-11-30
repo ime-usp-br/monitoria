@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\SelectionStatus;
 use App\Models\AuditLog;
 use App\Models\Frequency;
+use App\Models\Instructor;
 use App\Models\Requisition;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
@@ -39,6 +40,7 @@ class AuditLogger
     /**
      * @param  array<string, mixed>|null  $before
      * @param  array<string, mixed>|null  $after
+     * @param  array{actor_id?: int|null, actor_codpes?: string|null}|null  $actorOverride
      */
     public function record(
         string $action,
@@ -46,14 +48,23 @@ class AuditLogger
         int|string|null $entityId = null,
         ?array $before = null,
         ?array $after = null,
-        ?User $actor = null
+        ?User $actor = null,
+        ?array $actorOverride = null
     ): AuditLog {
         $actor ??= Auth::user();
         $context = $this->requestContext();
 
+        if ($actorOverride !== null) {
+            $actorId = $actorOverride['actor_id'] ?? null;
+            $actorCodpes = (string) ($actorOverride['actor_codpes'] ?? '');
+        } else {
+            $actorId = $actor?->getKey();
+            $actorCodpes = $actor?->codpes !== null ? (string) $actor->codpes : '';
+        }
+
         return AuditLog::record($action, [
-            'actor_id' => $actor?->getKey(),
-            'actor_codpes' => $actor?->codpes !== null ? (string) $actor->codpes : '',
+            'actor_id' => $actorId,
+            'actor_codpes' => $actorCodpes,
             'entity_type' => $entityType,
             'entity_id' => $entityId !== null ? (int) $entityId : null,
             'before' => $before,
@@ -160,9 +171,15 @@ class AuditLogger
     /**
      * @param  array<string, mixed>  $before
      * @param  array<string, mixed>  $after
+     * @param  array{actor_id?: int|null, actor_codpes?: string|null}|null  $actorOverride
      */
-    public function frequencyChanged(Frequency $frequency, array $before, array $after, ?User $actor = null): AuditLog
-    {
+    public function frequencyChanged(
+        Frequency $frequency,
+        array $before,
+        array $after,
+        ?User $actor = null,
+        ?array $actorOverride = null
+    ): AuditLog {
         $identity = [
             'student_id' => $frequency->student_id,
             'school_class_id' => $frequency->school_class_id,
@@ -180,8 +197,72 @@ class AuditLogger
                 'month' => $after['month'] ?? $frequency->month,
                 'registered' => $after['registered'] ?? null,
             ],
-            $actor
+            $actor,
+            $actorOverride
         );
+    }
+
+    /**
+     * Histórico de retificações de frequência do monitor na turma (RGN-005).
+     *
+     * Retorna as alterações em ordem decrescente, com o nome do responsável
+     * resolvido a partir do `actor_codpes` (docente ou conta autenticada).
+     *
+     * @return \Illuminate\Support\Collection<int, array{
+     *     id: int,
+     *     created_at: \Illuminate\Support\Carbon|null,
+     *     actor_codpes: string,
+     *     actor_name: string,
+     *     month: int,
+     *     before_registered: bool|null,
+     *     after_registered: bool|null
+     * }>
+     */
+    public function frequencyHistoryFor(int $studentId, int $schoolClassId)
+    {
+        $frequencyIds = Frequency::query()
+            ->where('student_id', $studentId)
+            ->where('school_class_id', $schoolClassId)
+            ->pluck('id');
+
+        if ($frequencyIds->isEmpty()) {
+            return collect();
+        }
+
+        $logs = AuditLog::query()
+            ->where('action', self::FREQUENCY_CHANGED)
+            ->where('entity_type', Frequency::class)
+            ->whereIn('entity_id', $frequencyIds)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $codpes = $logs->pluck('actor_codpes')->filter()->unique()->values()->all();
+        $instructors = Instructor::query()
+            ->whereIn('codpes', $codpes)
+            ->get()
+            ->keyBy(static fn (Instructor $instructor): string => (string) $instructor->codpes);
+        $users = User::query()
+            ->whereIn('codpes', $codpes)
+            ->get()
+            ->keyBy(static fn (User $user): string => (string) $user->codpes);
+
+        return $logs->map(function (AuditLog $log) use ($instructors, $users): array {
+            $codpes = (string) $log->actor_codpes;
+            $name = $instructors->get($codpes)?->getNomeExibicaoAttribute()
+                ?: $users->get($codpes)?->getNomeExibicaoAttribute()
+                ?: ($codpes !== '' ? $codpes : 'Não identificado');
+
+            return [
+                'id' => (int) $log->getKey(),
+                'created_at' => $log->created_at,
+                'actor_codpes' => $codpes,
+                'actor_name' => (string) $name,
+                'month' => (int) ($log->after['month'] ?? $log->before['month'] ?? 0),
+                'before_registered' => $log->before['registered'] ?? null,
+                'after_registered' => $log->after['registered'] ?? null,
+            ];
+        });
     }
 
     public function certificateRequested(\App\Models\CertificateRequest $certificateRequest, ?User $actor = null): AuditLog

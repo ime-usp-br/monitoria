@@ -139,4 +139,39 @@ class AuditLogScenarioTest extends ScenarioTestCase
         $this->assertSame('Secretaria', $log->after['role']);
         $this->assertContains('Secretaria', $log->after['roles']);
     }
+
+    public function test_ctn_007_historico_de_frequencia_preserva_ator_e_antes_depois(): void
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $frequency = $this->createFrequency([
+            'selection_id' => $selection->id,
+            'month' => 6,
+            'registered' => false,
+        ]);
+
+        $logger = app(AuditLogger::class);
+
+        $log = $logger->frequencyChanged(
+            $frequency,
+            ['month' => 6, 'registered' => false],
+            ['month' => 6, 'registered' => true],
+            null,
+            ['actor_codpes' => (string) $env['instructor']->codpes]
+        );
+
+        $this->assertSame((string) $env['instructor']->codpes, (string) $log->actor_codpes);
+        $this->assertNull($log->actor_id);
+        $this->assertSame(\App\Models\Frequency::class, $log->entity_type);
+        $this->assertSame($frequency->id, $log->entity_id);
+
+        $history = $logger->frequencyHistoryFor((int) $env['student']->id, (int) $env['class']->id);
+
+        $this->assertCount(1, $history);
+        $this->assertSame($env['instructor']->nome_exibicao, $history->first()['actor_name']);
+        $this->assertSame((string) $env['instructor']->codpes, $history->first()['actor_codpes']);
+        $this->assertSame(6, $history->first()['month']);
+        $this->assertFalse($history->first()['before_registered']);
+        $this->assertTrue($history->first()['after_registered']);
+    }
 }

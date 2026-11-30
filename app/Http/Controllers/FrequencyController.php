@@ -13,6 +13,7 @@ use App\Services\SchoolTermLocator;
 use App\Support\CalendarWindow;
 use Auth;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Session;
 
@@ -100,11 +101,15 @@ class FrequencyController extends Controller
             abort(403);
         }
 
+        $history = app(AuditLogger::class)
+            ->frequencyHistoryFor((int) $tutor->getKey(), (int) $schoolclass->getKey());
+
         return view('frequencies.show', [
             'monitor' => $tutor,
             'turma' => $schoolclass,
             'signature' =>$request->signature,
             'expires' => $this->linkExpiration($request),
+            'history' => $history,
         ]);
     }
 
@@ -160,8 +165,11 @@ class FrequencyController extends Controller
     {
         $this->authorizeFrequency($request, $frequency);
 
+        $user = Auth::user();
+
         try {
-            $this->frequencyService->assertEditable($frequency, Auth::user());
+            $this->frequencyService->assertEditable($frequency, $user);
+            $actor = $this->frequencyService->resolveActor($frequency, $user);
         } catch (ValidationException $exception) {
             Session::flash('alert-warning', $exception->errors()['frequency'][0] ?? 'Frequência bloqueada.');
             return back();
@@ -172,13 +180,24 @@ class FrequencyController extends Controller
             'registered' => (bool) $frequency->registered,
         ];
 
-        $frequency->registered = $request->boolean('registered');
-        $frequency->save();
-
-        app(AuditLogger::class)->frequencyChanged($frequency, $before, [
+        $after = [
             'month' => (int) $frequency->month,
-            'registered' => (bool) $frequency->registered,
-        ]);
+            'registered' => $request->boolean('registered'),
+        ];
+
+        DB::transaction(function () use ($frequency, $before, $after, $actor, $user) {
+            $frequency->registered = $after['registered'];
+            $frequency->recordActor($actor);
+            $frequency->save();
+
+            app(AuditLogger::class)->frequencyChanged(
+                $frequency,
+                $before,
+                $after,
+                $user,
+                $actor['actor_user_id'] === null ? ['actor_codpes' => $actor['actor_codpes']] : null
+            );
+        });
 
         Session::flash('alert-success', 'Frequência atualizada com sucesso.');
         return back();

@@ -9,6 +9,8 @@ use App\Models\Student;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
+use App\Models\User;
+use App\Support\CalendarWindow;
 
 class Frequency extends Model
 {
@@ -22,11 +24,17 @@ class Frequency extends Model
         'month',
         'year',
         'registered',
+        'actor_user_id',
+        'actor_codpes',
+        'actor_name',
+        'actor_role',
+        'registered_at',
     ];
 
     protected $casts = [
         'registered' => 'boolean',
         'year' => 'integer',
+        'registered_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -91,6 +99,30 @@ class Frequency extends Model
     public function selection()
     {
         return $this->belongsTo(Selection::class, 'selection_id');
+    }
+
+    /**
+     * Conta autenticada responsável pela última alteração de presença.
+     * Registros feitos por link assinado não têm usuário; a autoria fica no
+     * `actor_codpes`/`actor_name`/`actor_role` da própria frequência.
+     */
+    public function actor()
+    {
+        return $this->belongsTo(User::class, 'actor_user_id');
+    }
+
+    /**
+     * @param  array{actor_user_id: int|null, actor_codpes: string, actor_name: string, actor_role: string}  $actor
+     */
+    public function recordActor(array $actor): self
+    {
+        $this->actor_user_id = $actor['actor_user_id'];
+        $this->actor_codpes = $actor['actor_codpes'];
+        $this->actor_name = $actor['actor_name'];
+        $this->actor_role = $actor['actor_role'];
+        $this->registered_at = CalendarWindow::now();
+
+        return $this;
     }
 
     /**

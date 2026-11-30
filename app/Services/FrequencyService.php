@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\SchoolTermStatus;
 use App\Enums\SelectionStatus;
 use App\Models\Frequency;
+use App\Models\Instructor;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
 use App\Models\User;
@@ -76,6 +77,92 @@ class FrequencyService
                 'frequency' => 'Mês inválido para o semestre: use março a junho ou agosto a novembro.',
             ]);
         }
+    }
+
+    /**
+     * Identifica o autor do registro de frequência (RGN-005 / CTN-007).
+     *
+     * Usuário autenticado (docente, Secretaria ou Administrador) tem
+     * precedência. No link assinado sem sessão, a autoria é o docente
+     * responsável pela turma (solicitação de referência) ou, na ausência
+     * dela, o primeiro docente vinculado à turma. Sem docente identificável o
+     * fluxo falha fechado, pois não é permitido gravar presença sem autoria.
+     *
+     * @return array{actor_user_id: int|null, actor_codpes: string, actor_name: string, actor_role: string}
+     *
+     * @throws ValidationException
+     */
+    public function resolveActor(Frequency $frequency, ?User $user = null): array
+    {
+        if ($user !== null) {
+            $codpes = (string) $user->codpes;
+
+            return [
+                'actor_user_id' => (int) $user->getKey(),
+                'actor_codpes' => $codpes,
+                'actor_name' => $this->actorName($codpes, $user->nome_exibicao),
+                'actor_role' => $this->actorRole($user),
+            ];
+        }
+
+        $instructor = $this->responsibleInstructor($frequency);
+
+        if ($instructor === null) {
+            throw ValidationException::withMessages([
+                'frequency' => 'Não foi possível identificar o docente responsável por esta turma.',
+            ]);
+        }
+
+        return [
+            'actor_user_id' => null,
+            'actor_codpes' => (string) $instructor->codpes,
+            'actor_name' => (string) $instructor->getNomeExibicaoAttribute(),
+            'actor_role' => 'Docente',
+        ];
+    }
+
+    /**
+     * Docente responsável pelo monitor: o da solicitação de referência do
+     * vínculo e, como fallback, o primeiro docente da turma.
+     */
+    private function responsibleInstructor(Frequency $frequency): ?Instructor
+    {
+        $selection = $this->selectionFor($frequency);
+        $instructor = $selection?->requisition?->instructor;
+
+        if ($instructor !== null) {
+            return $instructor;
+        }
+
+        return $frequency->schoolclass?->instructors()->orderBy('instructors.id')->first();
+    }
+
+    private function actorRole(User $user): string
+    {
+        if ($user->hasRole('Secretaria')) {
+            return 'Secretaria';
+        }
+
+        if ($user->hasRole('Administrador')) {
+            return 'Administrador';
+        }
+
+        if ($user->hasRole('Docente')) {
+            return 'Docente';
+        }
+
+        return (string) ($user->getRoleNames()->first() ?? 'Usuário');
+    }
+
+    private function actorName(string $codpes, ?string $fallback): string
+    {
+        $instructor = Instructor::query()->where('codpes', $codpes)->first();
+
+        if ($instructor !== null) {
+            return (string) $instructor->getNomeExibicaoAttribute();
+        }
+
+        return (string) ($fallback ?: $codpes);
     }
 
     /**
