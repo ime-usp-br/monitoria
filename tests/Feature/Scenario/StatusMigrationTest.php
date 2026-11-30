@@ -4,7 +4,10 @@ namespace Tests\Feature\Scenario;
 
 use App\Enums\SchoolTermStatus;
 use App\Enums\SelectionStatus;
+use App\Models\SchemaQuarantine;
 use App\Models\SchoolTerm;
+use App\Models\Selection;
+use Illuminate\Support\Facades\Schema;
 
 class StatusMigrationTest extends ScenarioTestCase
 {
@@ -44,5 +47,78 @@ class StatusMigrationTest extends ScenarioTestCase
         $this->assertSame(SchoolTermStatus::EmAndamento, $term->fresh()->status_enum);
         $this->assertSame('Concluido', $selection->fresh()->sitatl);
         $this->assertSame('Em Preparação', $preparation->fresh()->status);
+    }
+
+    public function test_saneamento_do_schema_e_idempotente_e_auditavel(): void
+    {
+        $this->assertTrue(Schema::hasTable('schema_quarantine'));
+        $this->assertTrue(Schema::hasTable('schema_rejects'));
+
+        $term = $this->createOpenTerm();
+        $class = $this->createSchoolClass(['school_term_id' => $term->id]);
+        $student = $this->createStudent();
+        $enrollment = $this->createEnrollment([
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+        ]);
+        $requisition = $this->createRequisition(['school_class_id' => $class->id]);
+
+        $attributes = [
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'enrollment_id' => $enrollment->id,
+            'requisition_id' => $requisition,
+            'sitatl' => 'Desligado',
+        ];
+
+        $kept = $this->createSelection($attributes);
+        $duplicate = $this->createSelection($attributes);
+
+        foreach ([
+            ['QuarantineSchemaViolations', '2026_11_29_000018_quarantine_schema_violations.php'],
+            ['BackfillSchemaInvariants', '2026_11_29_000019_backfill_schema_invariants.php'],
+            ['QuarantineSchemaViolations', '2026_11_29_000018_quarantine_schema_violations.php'],
+            ['BackfillSchemaInvariants', '2026_11_29_000019_backfill_schema_invariants.php'],
+        ] as [$class_, $file]) {
+            if (! class_exists($class_)) {
+                require_once database_path('migrations/'.$file);
+            }
+
+            (new $class_())->up();
+        }
+
+        $this->assertSame(1, Selection::where([
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'school_term_id' => $term->id,
+        ])->count());
+
+        $this->assertSame($kept->id, (int) Selection::where([
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'school_term_id' => $term->id,
+        ])->value('id'));
+
+        $this->assertDatabaseHas('schema_rejects', [
+            'table_name' => 'selections',
+            'record_id' => $duplicate->id,
+            'reason' => 'duplicate_selection_group',
+        ]);
+
+        $recorded = SchemaQuarantine::countRecorded();
+        $rejected = SchemaQuarantine::countRejected();
+
+        if (! class_exists('QuarantineSchemaViolations')) {
+            require_once database_path('migrations/2026_11_29_000018_quarantine_schema_violations.php');
+        }
+        if (! class_exists('BackfillSchemaInvariants')) {
+            require_once database_path('migrations/2026_11_29_000019_backfill_schema_invariants.php');
+        }
+
+        (new \QuarantineSchemaViolations())->up();
+        (new \BackfillSchemaInvariants())->up();
+
+        $this->assertSame($recorded, SchemaQuarantine::countRecorded());
+        $this->assertSame($rejected, SchemaQuarantine::countRejected());
     }
 }

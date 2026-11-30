@@ -9,6 +9,7 @@ use App\Models\Frequency;
 use App\Models\Instructor;
 use App\Models\InstructorEvaluation;
 use App\Models\Requisition;
+use App\Models\SchemaQuarantine;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
@@ -17,6 +18,7 @@ use App\Models\Student;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class ReferentialIntegrityTest extends TestCase
@@ -202,6 +204,128 @@ class ReferentialIntegrityTest extends TestCase
         $migration->up();
 
         $this->assertSame('RESTRICT', $this->deleteRule('school_classes', 'school_classes_school_term_id_foreign'));
+    }
+
+    public function test_schema_quarantine_e_rejects_estao_disponiveis(): void
+    {
+        $this->assertTrue(Schema::hasTable('schema_quarantine'));
+        $this->assertTrue(Schema::hasTable('schema_rejects'));
+
+        foreach (['migration', 'table_name', 'record_id', 'reason', 'fingerprint'] as $column) {
+            $this->assertTrue(Schema::hasColumn('schema_quarantine', $column), "schema_quarantine.{$column} ausente.");
+            $this->assertTrue(Schema::hasColumn('schema_rejects', $column), "schema_rejects.{$column} ausente.");
+        }
+
+        $this->assertSame('schema_quarantine', (new SchemaQuarantine())->getTable());
+    }
+
+    public function test_orfao_residual_e_quarentenado_sem_abortar_e_com_idempotencia(): void
+    {
+        $term = $this->term();
+        $student = $this->student();
+
+        DB::statement('SET FOREIGN_KEY_CHECKS=0');
+
+        try {
+            $frequencyId = DB::table('frequencies')->insertGetId([
+                'student_id' => $student->id,
+                'school_class_id' => 99999999,
+                'school_term_id' => $term->id,
+                'month' => 1,
+                'registered' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } finally {
+            DB::statement('SET FOREIGN_KEY_CHECKS=1');
+        }
+
+        $this->runSanitizationMigration('QuarantineSchemaViolations', '2026_11_29_000018_quarantine_schema_violations.php');
+
+        $this->assertDatabaseHas('schema_quarantine', [
+            'table_name' => 'frequencies',
+            'record_id' => $frequencyId,
+            'reason' => 'residual_orphan',
+        ]);
+
+        $recorded = SchemaQuarantine::countRecorded();
+        $rejected = SchemaQuarantine::countRejected();
+
+        $this->runSanitizationMigration('QuarantineSchemaViolations', '2026_11_29_000018_quarantine_schema_violations.php');
+
+        $this->assertSame($recorded, SchemaQuarantine::countRecorded(), 'Reexecução não deve duplicar a quarentena.');
+        $this->assertSame($rejected, SchemaQuarantine::countRejected(), 'Reexecução não deve duplicar rejeitados.');
+    }
+
+    public function test_backfill_deduplica_grupo_de_selecao_e_registra_rejeitado_idempotente(): void
+    {
+        $term = $this->term();
+        $class = $this->schoolClass($term);
+        $student = $this->student();
+        $enrollment = $this->enrollment($student, $class);
+        $instructor = $this->instructor();
+        $requisition = Requisition::create([
+            'instructor_id' => $instructor->id,
+            'school_class_id' => $class->id,
+            'requested_number' => 1,
+            'priority' => '1',
+        ]);
+
+        $base = [
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'enrollment_id' => $enrollment->id,
+            'requisition_id' => $requisition->id,
+            'selecionado_sem_inscricao' => 0,
+            'codpescad' => 1,
+            'sitatl' => 'Desligado',
+        ];
+
+        $kept = Selection::create($base);
+        $duplicate = Selection::create($base);
+
+        SelfEvaluation::create([
+            'selection_id' => $duplicate->id,
+            'student_amount' => 1,
+            'homework_amount' => 1,
+            'workload' => 1,
+        ]);
+
+        $this->runSanitizationMigration('BackfillSchemaInvariants', '2026_11_29_000019_backfill_schema_invariants.php');
+
+        $this->assertSame(1, Selection::where([
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'school_term_id' => $term->id,
+        ])->count());
+
+        $this->assertDatabaseHas('schema_rejects', [
+            'table_name' => 'selections',
+            'record_id' => $duplicate->id,
+            'reason' => 'duplicate_selection_group',
+        ]);
+
+        $this->assertDatabaseHas('self_evaluations', ['selection_id' => $kept->id]);
+
+        $recorded = SchemaQuarantine::countRecorded();
+        $rejected = SchemaQuarantine::countRejected();
+        $selections = Selection::count();
+
+        $this->runSanitizationMigration('BackfillSchemaInvariants', '2026_11_29_000019_backfill_schema_invariants.php');
+
+        $this->assertSame($recorded, SchemaQuarantine::countRecorded(), 'Backfill deve ser idempotente.');
+        $this->assertSame($rejected, SchemaQuarantine::countRejected(), 'Backfill não deve gerar novos rejeitados.');
+        $this->assertSame($selections, Selection::count(), 'Backfill não deve remover linhas adicionais.');
+    }
+
+    private function runSanitizationMigration(string $class, string $file): void
+    {
+        if (! class_exists($class)) {
+            require_once database_path('migrations/'.$file);
+        }
+
+        $migration = new $class();
+        $migration->up();
     }
 
     private function deleteRule(string $table, string $constraint): ?string

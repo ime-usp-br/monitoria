@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\SchemaQuarantine;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -22,13 +23,86 @@ class HardenReferentialIntegrity extends Migration
         'frequencies' => ['student_id', 'school_class_id'],
     ];
 
+    /**
+     * Relações verificadas pelo diagnóstico database/diagnostics/orphans.sql.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string}>
+     */
+    private const ORPHAN_RELATIONS = [
+        'school_classes.school_term_id' => ['school_classes', 'school_term_id', 'school_terms'],
+        'school_classes.department_id' => ['school_classes', 'department_id', 'departments'],
+        'instructors.department_id' => ['instructors', 'department_id', 'departments'],
+        'requisitions.instructor_id' => ['requisitions', 'instructor_id', 'instructors'],
+        'requisitions.school_class_id' => ['requisitions', 'school_class_id', 'school_classes'],
+        'enrollments.student_id' => ['enrollments', 'student_id', 'students'],
+        'enrollments.school_class_id' => ['enrollments', 'school_class_id', 'school_classes'],
+        'school_records.student_id' => ['school_records', 'student_id', 'students'],
+        'school_records.schoolterm_id' => ['school_records', 'schoolterm_id', 'school_terms'],
+        'selections.student_id' => ['selections', 'student_id', 'students'],
+        'selections.school_class_id' => ['selections', 'school_class_id', 'school_classes'],
+        'selections.enrollment_id' => ['selections', 'enrollment_id', 'enrollments'],
+        'selections.requisition_id' => ['selections', 'requisition_id', 'requisitions'],
+        'frequencies.student_id' => ['frequencies', 'student_id', 'students'],
+        'frequencies.school_class_id' => ['frequencies', 'school_class_id', 'school_classes'],
+        'self_evaluations.selection_id' => ['self_evaluations', 'selection_id', 'selections'],
+        'instructor_evaluations.selection_id' => ['instructor_evaluations', 'selection_id', 'selections'],
+        'courses.student_id' => ['courses', 'student_id', 'students'],
+        'courses.schoolterm_id' => ['courses', 'schoolterm_id', 'school_terms'],
+    ];
+
+    /**
+     * Filhos que o banco legado apaga em cascata. Antes de remover um pai
+     * inválido, o saneamento copia recursivamente cada filho para
+     * schema_rejects, garantindo que nenhuma linha desapareça em silêncio.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const CASCADE_CHILDREN = [
+        'departments' => [
+            'school_classes' => 'department_id',
+            'instructors' => 'department_id',
+        ],
+        'school_terms' => [
+            'school_classes' => 'school_term_id',
+            'school_records' => 'schoolterm_id',
+            'courses' => 'schoolterm_id',
+        ],
+        'students' => [
+            'enrollments' => 'student_id',
+            'school_records' => 'student_id',
+            'recommendations' => 'student_id',
+            'frequencies' => 'student_id',
+            'courses' => 'student_id',
+            'selections' => 'student_id',
+        ],
+        'instructors' => [
+            'requisitions' => 'instructor_id',
+        ],
+        'school_classes' => [
+            'requisitions' => 'school_class_id',
+            'enrollments' => 'school_class_id',
+            'selections' => 'school_class_id',
+            'frequencies' => 'school_class_id',
+        ],
+        'enrollments' => [
+            'selections' => 'enrollment_id',
+        ],
+        'requisitions' => [
+            'recommendations' => 'requisition_id',
+            'selections' => 'requisition_id',
+        ],
+        'selections' => [
+            'self_evaluations' => 'selection_id',
+            'instructor_evaluations' => 'selection_id',
+        ],
+    ];
+
     public function up()
     {
-        $this->assertNoOrphans();
-        $this->assertNoDuplicates();
+        $this->sanitize();
 
         foreach (self::RESTRICT_FKS as $table => $columns) {
-            Schema::table($table, function (Blueprint $blueprint) use ($table, $columns) {
+            Schema::table($table, function (Blueprint $blueprint) use ($columns) {
                 foreach ($columns as $column) {
                     $blueprint->dropForeign([$column]);
                 }
@@ -77,7 +151,7 @@ class HardenReferentialIntegrity extends Migration
         });
 
         foreach (self::RESTRICT_FKS as $table => $columns) {
-            Schema::table($table, function (Blueprint $blueprint) use ($table, $columns) {
+            Schema::table($table, function (Blueprint $blueprint) use ($columns) {
                 foreach ($columns as $column) {
                     $blueprint->dropForeign([$column]);
                 }
@@ -89,6 +163,18 @@ class HardenReferentialIntegrity extends Migration
                 }
             });
         }
+    }
+
+    /**
+     * Saneamento idempotente: reconcilia o que tem pai determinístico,
+     * quarentena o que não tem e registra todo rejeitado antes de excluir.
+     */
+    public function sanitize(): void
+    {
+        $this->quarantineOrphans();
+        $this->quarantineDuplicateRows('self_evaluations', ['selection_id'], 'duplicate_self_evaluation_selection_id');
+        $this->quarantineDuplicateRows('instructor_evaluations', ['selection_id'], 'duplicate_instructor_evaluation_selection_id');
+        $this->quarantineDuplicateRows('courses', ['student_id', 'schoolterm_id'], 'duplicate_course_student_term');
     }
 
     private function referencedTable(string $column): string
@@ -105,94 +191,160 @@ class HardenReferentialIntegrity extends Migration
         };
     }
 
-    /**
-     * Executa o diagnóstico documentado em database/diagnostics/orphans.sql e
-     * interrompe a migration quando houver registros órfãos, evitando que a
-     * criação das FKs falhe sem um relatório compreensível.
-     */
-    private function assertNoOrphans(): void
+    private function quarantineOrphans(): void
     {
-        $orphans = [
-            'school_classes.school_term_id' => ['school_classes', 'school_term_id', 'school_terms'],
-            'school_classes.department_id' => ['school_classes', 'department_id', 'departments'],
-            'instructors.department_id' => ['instructors', 'department_id', 'departments'],
-            'requisitions.instructor_id' => ['requisitions', 'instructor_id', 'instructors'],
-            'requisitions.school_class_id' => ['requisitions', 'school_class_id', 'school_classes'],
-            'enrollments.student_id' => ['enrollments', 'student_id', 'students'],
-            'enrollments.school_class_id' => ['enrollments', 'school_class_id', 'school_classes'],
-            'school_records.student_id' => ['school_records', 'student_id', 'students'],
-            'school_records.schoolterm_id' => ['school_records', 'schoolterm_id', 'school_terms'],
-            'selections.student_id' => ['selections', 'student_id', 'students'],
-            'selections.school_class_id' => ['selections', 'school_class_id', 'school_classes'],
-            'selections.enrollment_id' => ['selections', 'enrollment_id', 'enrollments'],
-            'selections.requisition_id' => ['selections', 'requisition_id', 'requisitions'],
-            'frequencies.student_id' => ['frequencies', 'student_id', 'students'],
-            'frequencies.school_class_id' => ['frequencies', 'school_class_id', 'school_classes'],
-            'self_evaluations.selection_id' => ['self_evaluations', 'selection_id', 'selections'],
-            'instructor_evaluations.selection_id' => ['instructor_evaluations', 'selection_id', 'selections'],
-            'courses.student_id' => ['courses', 'student_id', 'students'],
-            'courses.schoolterm_id' => ['courses', 'schoolterm_id', 'school_terms'],
-        ];
-
-        $problems = [];
-
-        foreach ($orphans as $label => [$table, $column, $parent]) {
-            $count = DB::table($table)
+        foreach (self::ORPHAN_RELATIONS as $label => [$table, $column, $parent]) {
+            $rows = DB::table($table)
                 ->leftJoin($parent, "{$parent}.id", '=', "{$table}.{$column}")
                 ->whereNotNull("{$table}.{$column}")
                 ->whereNull("{$parent}.id")
-                ->count();
+                ->select("{$table}.*")
+                ->get();
 
-            if ($count > 0) {
-                $problems[] = "{$label}: {$count} registro(s) órfão(s)";
+            foreach ($rows as $row) {
+                if ($this->reconcileOrphan($table, $column, $row)) {
+                    SchemaQuarantine::record(self::class, $table, (int) $row->id, 'orphan_reconciled', [
+                        'relation' => $label,
+                        'column' => $column,
+                        'original_value' => $row->{$column},
+                    ]);
+
+                    continue;
+                }
+
+                SchemaQuarantine::record(self::class, $table, (int) $row->id, 'orphan_unreconciled', [
+                    'relation' => $label,
+                    'column' => $column,
+                    'parent_table' => $parent,
+                ]);
+
+                $this->deleteWithRejects($table, $row, 'orphan_'.$column);
             }
-        }
-
-        if ($problems !== []) {
-            throw new RuntimeException(
-                "Integridade referencial violada antes da criação das FKs:\n - "
-                . implode("\n - ", $problems)
-                . "\nConsulte database/diagnostics/orphans.sql para localizar e corrigir os registros."
-            );
         }
     }
 
     /**
-     * Duplicatas impediriam a criação dos índices únicos de avaliação/curso.
+     * Tenta reconstruir o vínculo quando existe um único pai determinístico.
+     * Quando não é possível decidir, o chamador quarentena e remove.
      */
-    private function assertNoDuplicates(): void
+    private function reconcileOrphan(string $table, string $column, object $row): bool
     {
-        $duplicates = [
-            'self_evaluations.selection_id' => DB::table('self_evaluations')
-                ->select('selection_id')
-                ->groupBy('selection_id')
-                ->havingRaw('COUNT(*) > 1')
-                ->count(),
-            'instructor_evaluations.selection_id' => DB::table('instructor_evaluations')
-                ->select('selection_id')
-                ->groupBy('selection_id')
-                ->havingRaw('COUNT(*) > 1')
-                ->count(),
-            'courses.(student_id, schoolterm_id)' => DB::table('courses')
-                ->select('student_id', 'schoolterm_id')
-                ->groupBy('student_id', 'schoolterm_id')
-                ->havingRaw('COUNT(*) > 1')
-                ->count(),
-        ];
+        if ($table === 'selections' && $column === 'enrollment_id') {
+            $candidates = DB::table('enrollments')
+                ->where('student_id', $row->student_id)
+                ->where('school_class_id', $row->school_class_id)
+                ->pluck('id');
 
-        $problems = [];
-        foreach ($duplicates as $label => $count) {
-            if ($count > 0) {
-                $problems[] = "{$label}: {$count} grupo(s) duplicado(s)";
+            if ($candidates->count() === 1) {
+                DB::table('selections')->where('id', $row->id)->update(['enrollment_id' => $candidates->first()]);
+
+                return true;
             }
         }
 
-        if ($problems !== []) {
-            throw new RuntimeException(
-                "Duplicatas impedem os índices únicos de avaliações/cursos:\n - "
-                . implode("\n - ", $problems)
-                . "\nConsulte database/diagnostics/orphans.sql."
-            );
+        if ($table === 'selections' && $column === 'requisition_id') {
+            $candidates = DB::table('requisitions')
+                ->where('school_class_id', $row->school_class_id)
+                ->pluck('id');
+
+            if ($candidates->count() === 1) {
+                DB::table('selections')->where('id', $row->id)->update(['requisition_id' => $candidates->first()]);
+
+                return true;
+            }
         }
+
+        return false;
+    }
+
+    /**
+     * Copia o descendente inteiro para schema_rejects antes de remover o pai.
+     *
+     * @param  array<string, bool>  $visited
+     */
+    private function deleteWithRejects(string $table, object $row, string $reason, array $visited = []): void
+    {
+        $key = $table.':'.$row->id;
+
+        if (isset($visited[$key])) {
+            return;
+        }
+
+        $visited[$key] = true;
+
+        foreach (self::CASCADE_CHILDREN[$table] ?? [] as $childTable => $childColumn) {
+            if (! Schema::hasTable($childTable)) {
+                continue;
+            }
+
+            $children = DB::table($childTable)->where($childColumn, $row->id)->get();
+
+            foreach ($children as $child) {
+                $this->deleteWithRejects($childTable, $child, 'cascade_of_'.$table.'_'.$row->id, $visited);
+            }
+        }
+
+        SchemaQuarantine::reject(self::class, $table, (int) $row->id, $reason, (array) $row);
+
+        DB::table($table)->where('id', $row->id)->delete();
+    }
+
+    /**
+     * @param  array<int, string>  $columns
+     */
+    private function quarantineDuplicateRows(string $table, array $columns, string $reason): void
+    {
+        if (! Schema::hasTable($table)) {
+            return;
+        }
+
+        $groups = DB::table($table)
+            ->select($columns)
+            ->selectRaw('MIN(id) as keep_id')
+            ->selectRaw('COUNT(*) as total')
+            ->whereNotNull($columns[0])
+            ->groupBy($columns)
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+
+        foreach ($groups as $group) {
+            $query = DB::table($table);
+            foreach ($columns as $column) {
+                $query->where($column, $group->{$column});
+            }
+
+            $rows = $query->orderBy('id')->get();
+            $keep = (int) $group->keep_id;
+
+            SchemaQuarantine::record(self::class, $table, null, $reason, [
+                'columns' => $columns,
+                'values' => $this->valuesFor($group, $columns),
+                'keep_id' => $keep,
+                'duplicate_ids' => $rows->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            ]);
+
+            foreach ($rows as $row) {
+                if ((int) $row->id === $keep) {
+                    continue;
+                }
+
+                SchemaQuarantine::reject(self::class, $table, (int) $row->id, $reason, (array) $row);
+                DB::table($table)->where('id', $row->id)->delete();
+            }
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $columns
+     * @return array<string, mixed>
+     */
+    private function valuesFor(object $group, array $columns): array
+    {
+        $values = [];
+        foreach ($columns as $column) {
+            $values[$column] = $group->{$column};
+        }
+
+        return $values;
     }
 }

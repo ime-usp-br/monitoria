@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\SchemaQuarantine;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\QueryException;
@@ -11,8 +12,9 @@ use Illuminate\Support\Facades\Schema;
  * Torna codpes único em users/students/instructors (DEC-12/TEC-10).
  *
  * Antes de excluir qualquer duplicata, reatribui TODAS as FKs para o registro
- * mantido (o de maior id) e remove apenas linhas-filhas que colidiriam com
- * índices únicos existentes. Tudo em transação por tabela.
+ * mantido (o de maior id) e copia para schema_rejects cada linha-filha que
+ * colidiria com índices únicos existentes. Nenhuma linha é removida sem um
+ * rejeitado correspondente.
  */
 class UniqueCodpesAndDedupe extends Migration
 {
@@ -51,8 +53,15 @@ class UniqueCodpesAndDedupe extends Migration
     {
         foreach ($this->duplicateGroups('users') as $codpes) {
             $keep = $this->keepId('users', $codpes);
+            $duplicates = $this->otherIds('users', $codpes, $keep);
 
-            foreach ($this->otherIds('users', $codpes, $keep) as $duplicate) {
+            SchemaQuarantine::record(self::class, 'users', $keep, 'duplicate_codpes', [
+                'codpes' => $codpes,
+                'keep_id' => $keep,
+                'duplicate_ids' => $duplicates,
+            ]);
+
+            foreach ($duplicates as $duplicate) {
                 DB::transaction(function () use ($keep, $duplicate) {
                     DB::table('audit_logs')->where('actor_id', $duplicate)->update(['actor_id' => $keep]);
                     DB::table('certificate_requests')->where('requested_by_user_id', $duplicate)->update(['requested_by_user_id' => $keep]);
@@ -61,10 +70,26 @@ class UniqueCodpesAndDedupe extends Migration
                         $rows = DB::table($pivot)->where('model_type', 'App\\Models\\User')->where('model_id', $duplicate)->get();
                         foreach ($rows as $row) {
                             $values = (array) $row;
-                            $values['model_id'] = $keep;
-                            DB::table($pivot)->insertOrIgnore($values);
+                            if (! $this->pivotExists($pivot, $values, $keep)) {
+                                unset($values['id']);
+                                $values['model_id'] = $keep;
+                                DB::table($pivot)->insert($values);
+                                continue;
+                            }
+
+                            SchemaQuarantine::record(self::class, $pivot, (int) $row->id, 'duplicate_codpes_pivot', [
+                                'codpes' => $codpes,
+                                'keep_id' => $keep,
+                                'duplicate_id' => $duplicate,
+                            ]);
+                            SchemaQuarantine::reject(self::class, $pivot, (int) $row->id, 'duplicate_codpes_pivot', (array) $row);
                         }
                         DB::table($pivot)->where('model_type', 'App\\Models\\User')->where('model_id', $duplicate)->delete();
+                    }
+
+                    $user = DB::table('users')->where('id', $duplicate)->first();
+                    if ($user !== null) {
+                        SchemaQuarantine::reject(self::class, 'users', (int) $duplicate, 'duplicate_codpes', (array) $user);
                     }
 
                     DB::table('users')->where('id', $duplicate)->delete();
@@ -86,11 +111,23 @@ class UniqueCodpesAndDedupe extends Migration
 
         foreach ($this->duplicateGroups('students') as $codpes) {
             $keep = $this->keepId('students', $codpes);
+            $duplicates = $this->otherIds('students', $codpes, $keep);
 
-            foreach ($this->otherIds('students', $codpes, $keep) as $duplicate) {
-                DB::transaction(function () use ($children, $keep, $duplicate) {
+            SchemaQuarantine::record(self::class, 'students', $keep, 'duplicate_codpes', [
+                'codpes' => $codpes,
+                'keep_id' => $keep,
+                'duplicate_ids' => $duplicates,
+            ]);
+
+            foreach ($duplicates as $duplicate) {
+                DB::transaction(function () use ($children, $keep, $duplicate, $codpes) {
                     foreach ($children as $table => $uniqueWith) {
-                        $this->reassignChild($table, 'student_id', $duplicate, $keep, $uniqueWith);
+                        $this->reassignChild($table, 'student_id', $duplicate, $keep, $uniqueWith, $codpes);
+                    }
+
+                    $student = DB::table('students')->where('id', $duplicate)->first();
+                    if ($student !== null) {
+                        SchemaQuarantine::reject(self::class, 'students', (int) $duplicate, 'duplicate_codpes', (array) $student);
                     }
 
                     DB::table('students')->where('id', $duplicate)->delete();
@@ -103,11 +140,23 @@ class UniqueCodpesAndDedupe extends Migration
     {
         foreach ($this->duplicateGroups('instructors') as $codpes) {
             $keep = $this->keepId('instructors', $codpes);
+            $duplicates = $this->otherIds('instructors', $codpes, $keep);
 
-            foreach ($this->otherIds('instructors', $codpes, $keep) as $duplicate) {
-                DB::transaction(function () use ($keep, $duplicate) {
-                    $this->reassignChild('requisitions', 'instructor_id', $duplicate, $keep, ['school_class_id']);
-                    $this->reassignChild('instructor_school_class', 'instructor_id', $duplicate, $keep, ['school_class_id']);
+            SchemaQuarantine::record(self::class, 'instructors', $keep, 'duplicate_codpes', [
+                'codpes' => $codpes,
+                'keep_id' => $keep,
+                'duplicate_ids' => $duplicates,
+            ]);
+
+            foreach ($duplicates as $duplicate) {
+                DB::transaction(function () use ($keep, $duplicate, $codpes) {
+                    $this->reassignChild('requisitions', 'instructor_id', $duplicate, $keep, ['school_class_id'], $codpes);
+                    $this->reassignChild('instructor_school_class', 'instructor_id', $duplicate, $keep, ['school_class_id'], $codpes);
+
+                    $instructor = DB::table('instructors')->where('id', $duplicate)->first();
+                    if ($instructor !== null) {
+                        SchemaQuarantine::reject(self::class, 'instructors', (int) $duplicate, 'duplicate_codpes', (array) $instructor);
+                    }
 
                     DB::table('instructors')->where('id', $duplicate)->delete();
                 });
@@ -117,11 +166,12 @@ class UniqueCodpesAndDedupe extends Migration
 
     /**
      * Reatribui uma coluna FK. Quando há índice único composto, remove antes
-     * as linhas da duplicata que colidiriam com linhas já existentes no mantido.
+     * as linhas da duplicata que colidiriam com linhas já existentes no mantido,
+     * copiando-as para schema_rejects.
      *
      * @param  array<int, string>  $uniqueWith
      */
-    private function reassignChild(string $table, string $column, int $fromId, int $toId, array $uniqueWith): void
+    public function reassignChild(string $table, string $column, int $fromId, int $toId, array $uniqueWith, string $codpes): void
     {
         $rows = DB::table($table)->where($column, $fromId)->get();
 
@@ -132,7 +182,7 @@ class UniqueCodpesAndDedupe extends Migration
                     $query->where($other, $row->{$other});
                 }
                 if ($query->exists()) {
-                    DB::table($table)->where('id', $row->id)->delete();
+                    $this->rejectChild($table, $row, 'duplicate_codpes_child', $codpes, $toId);
                     continue;
                 }
             }
@@ -145,9 +195,41 @@ class UniqueCodpesAndDedupe extends Migration
                     'row' => $row->id,
                     'error' => $exception->getMessage(),
                 ]);
-                DB::table($table)->where('id', $row->id)->delete();
+                $this->rejectChild($table, $row, 'duplicate_codpes_child_conflict', $codpes, $toId);
             }
         }
+    }
+
+    private function rejectChild(string $table, object $row, string $reason, string $codpes, int $keepId): void
+    {
+        SchemaQuarantine::record(self::class, $table, (int) $row->id, $reason, [
+            'codpes' => $codpes,
+            'keep_id' => $keepId,
+        ]);
+
+        SchemaQuarantine::reject(self::class, $table, (int) $row->id, $reason, (array) $row);
+
+        DB::table($table)->where('id', $row->id)->delete();
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function pivotExists(string $pivot, array $values, int $keepId): bool
+    {
+        $query = DB::table($pivot)
+            ->where('model_type', 'App\\Models\\User')
+            ->where('model_id', $keepId);
+
+        if (array_key_exists('role_id', $values)) {
+            $query->where('role_id', $values['role_id']);
+        }
+
+        if (array_key_exists('permission_id', $values)) {
+            $query->where('permission_id', $values['permission_id']);
+        }
+
+        return $query->exists();
     }
 
     /**
