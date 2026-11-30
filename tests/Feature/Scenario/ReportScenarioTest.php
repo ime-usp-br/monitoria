@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Enums\SelectionStatus;
 use App\Models\SchoolTerm;
 use App\Services\Reports\ReportData;
 use App\Services\Reports\ReportGraphService;
@@ -138,5 +139,68 @@ class ReportScenarioTest extends ScenarioTestCase
             ->assertHeader('content-type', 'application/pdf');
 
         $this->assertSame(2, $graphService->calls);
+    }
+
+    public function test_ctn_012_relatorio_externo_declara_serie_oficial_de_eleitos(): void
+    {
+        $this->setEnv('EXTERNAL_REPORT_TOKEN', 'segredo-token');
+        $env = $this->seedEnvironment();
+
+        $statuses = [
+            SelectionStatus::Ativo->value,
+            SelectionStatus::Concluido->value,
+            SelectionStatus::AguardandoConfirmacao->value,
+            SelectionStatus::Recusado->value,
+            SelectionStatus::Desligado->value,
+        ];
+
+        foreach ($statuses as $index => $status) {
+            $enrollment = $index === 0
+                ? $env['enrollment']
+                : $this->createEnrollment(['school_class_id' => $env['class']->id]);
+
+            $this->createSelection([
+                'enrollment_id' => $enrollment->id,
+                'sitatl' => $status,
+            ]);
+        }
+
+        $this->app->instance(ReportGraphService::class, new class extends ReportGraphService {
+            public function generate(SchoolTerm $term): void
+            {
+            }
+        });
+
+        $holder = new \stdClass();
+        $holder->view = null;
+        $holder->data = null;
+
+        $this->app->instance(ReportPdfRenderer::class, new class($holder) extends ReportPdfRenderer {
+            public function __construct(private \stdClass $holder)
+            {
+            }
+
+            public function render(string $view, ReportData $data): string
+            {
+                $this->holder->view = $view;
+                $this->holder->data = $data;
+
+                return '%PDF-1.4 fake';
+            }
+        });
+
+        $this->get('/reports/external?token=segredo-token&ano='.$env['term']->year.'&periodo=1')
+            ->assertOk()
+            ->assertJson(['status' => true]);
+
+        $this->assertSame('reports.latex-external', $holder->view);
+        $this->assertSame(2, $holder->data->totals['elected']);
+        $this->assertSame(1, $holder->data->totals['pending']);
+        $this->assertSame(1, $holder->data->totals['refused']);
+
+        $latex = view('reports.latex-external', ['data' => $holder->data])->render();
+        $this->assertStringContainsString('Série oficial', $latex);
+        $this->assertStringContainsString('Ativo', $latex);
+        $this->assertStringContainsString('Concluído', $latex);
     }
 }

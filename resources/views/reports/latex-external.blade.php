@@ -67,11 +67,14 @@ Foram feitas {!! $data->totals['enrollments'] !!} inscrições nas vagas de moni
 {!! $data->department('MAE', 'enrollments') !!} do Departamento de Estatística e
 {!! $data->department('MAT', 'enrollments') !!} do Departamento de Matemática.
 
-Foram selecionados {!! $data->totals['selections'] !!} monitores no total, sendo
-{!! $data->department('MAC', 'selections') !!} do Departamento de Ciência da Computação,
-{!! $data->department('MAP', 'selections') !!} do Departamento de Matemática Aplicada,
-{!! $data->department('MAE', 'selections') !!} do Departamento de Estatística e
-{!! $data->department('MAT', 'selections') !!} do Departamento de Matemática.
+Foram eleitos {!! $data->totals['elected'] !!} monitores no total, sendo
+{!! $data->department('MAC', 'elected') !!} do Departamento de Ciência da Computação,
+{!! $data->department('MAP', 'elected') !!} do Departamento de Matemática Aplicada,
+{!! $data->department('MAE', 'elected') !!} do Departamento de Estatística e
+{!! $data->department('MAT', 'elected') !!} do Departamento de Matemática.
+Há ainda {!! $data->totals['pending'] !!} seleções aguardando confirmação e {!! $data->totals['refused'] !!} recusadas, apresentadas em séries separadas.
+
+\textbf{Série oficial:} consideram-se ``monitores eleitos'' exclusivamente as seleções com situação \textit{Ativo} ou \textit{Concluído}. Seleções \textit{Aguardando Confirmação} e \textit{Recusado} não integram o total de eleitos e são apresentadas em colunas separadas.
 
 \begin{table}[h]
     \caption{Resumo dos dados gerais.}
@@ -83,7 +86,9 @@ Foram selecionados {!! $data->totals['selections'] !!} monitores no total, sendo
             Turmas & {!! $data->totals['classes'] !!} & {!! $data->department('MAC', 'classes') !!} & {!! $data->department('MAP', 'classes') !!} & {!! $data->department('MAE', 'classes') !!} & {!! $data->department('MAT', 'classes') !!} \\
             Vagas solicitadas & {!! $data->totals['requested'] !!} & {!! $data->department('MAC', 'requested') !!} & {!! $data->department('MAP', 'requested') !!} & {!! $data->department('MAE', 'requested') !!} & {!! $data->department('MAT', 'requested') !!} \\
             Inscrições & {!! $data->totals['enrollments'] !!} & {!! $data->department('MAC', 'enrollments') !!} & {!! $data->department('MAP', 'enrollments') !!} & {!! $data->department('MAE', 'enrollments') !!} & {!! $data->department('MAT', 'enrollments') !!} \\
-            Monitores eleitos & {!! $data->totals['selections'] !!} & {!! $data->department('MAC', 'selections') !!} & {!! $data->department('MAP', 'selections') !!} & {!! $data->department('MAE', 'selections') !!} & {!! $data->department('MAT', 'selections') !!} \\
+            Monitores eleitos & {!! $data->totals['elected'] !!} & {!! $data->department('MAC', 'elected') !!} & {!! $data->department('MAP', 'elected') !!} & {!! $data->department('MAE', 'elected') !!} & {!! $data->department('MAT', 'elected') !!} \\
+            Aguardando confirmação & {!! $data->totals['pending'] !!} & {!! $data->department('MAC', 'pending') !!} & {!! $data->department('MAP', 'pending') !!} & {!! $data->department('MAE', 'pending') !!} & {!! $data->department('MAT', 'pending') !!} \\
+            Recusados & {!! $data->totals['refused'] !!} & {!! $data->department('MAC', 'refused') !!} & {!! $data->department('MAP', 'refused') !!} & {!! $data->department('MAE', 'refused') !!} & {!! $data->department('MAT', 'refused') !!} \\
             \hline
         \end{tabular}
     \end{center}
@@ -116,18 +121,18 @@ A figura abaixo mostra a relação de monitorias dos departamentos ao longo do t
 \subsection*{Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}}
 
 \begin{footnotesize}
-\begin{longtable}{c  c  p{6cm}  p{6cm} c c}
-    \caption{Relação de monitores eleitos do Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}.}\\
+\begin{longtable}{c  c  p{5cm}  p{5cm} c c c c}
+    \caption{Relação de seleções de monitores do Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!}.}\\
     \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código \\da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Atividades Atribuídas} & \makecell[b]{Monitores Solicitados} & \makecell[b]{Monitores Eleitos}\\
+    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código \\da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Atividades Atribuídas} & \makecell[b]{Monitores Solicitados} & \makecell[b]{Monitores Eleitos} & \makecell[b]{Aguardando Confirmação} & \makecell[b]{Recusados}\\
     \midrule
 \endfirsthead
-    \caption[]{Relação de monitores eleitos do Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!} (cont.).} \\
+    \caption[]{Relação de seleções de monitores do Departamento de {!! \App\Services\LatexEscaper::escape($data->department($abbr, 'name')) !!} (cont.).} \\
     \toprule
-    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código\\ da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Atividades Atribuídas} & \makecell[b]{Monitores Solicitados} & \makecell[b]{Monitores Eleitos}\\
+    \makecell[b]{Sigla\\ da \\Disciplina} & \makecell[b]{Código\\ da \\Turma} & \makecell[b]{Nome da Disciplina} & \makecell[b]{Atividades Atribuídas} & \makecell[b]{Monitores Solicitados} & \makecell[b]{Monitores Eleitos} & \makecell[b]{Aguardando Confirmação} & \makecell[b]{Recusados}\\
     \midrule
 \endhead
-    \multicolumn{5}{r}{\footnotesize\itshape Continua na próxima página}
+    \multicolumn{8}{r}{\footnotesize\itshape Continua na próxima página}
 \endfoot
 \endlastfoot
 @foreach($rows as $row)
@@ -136,7 +141,9 @@ A figura abaixo mostra a relação de monitorias dos departamentos ao longo do t
     {!! \App\Services\LatexEscaper::escape($row['nomdis']) !!} &
     \makecell[l]{@foreach($row['activities'] as $activity) {!! \App\Services\LatexEscaper::escape($activity) !!}\\ @endforeach} &
     {!! $row['requested'] !!} &
-    {!! $row['elected'] !!}
+    {!! $row['elected'] !!} &
+    {!! $row['pending'] !!} &
+    {!! $row['refused'] !!}
     \\
     \midrule
 @endforeach

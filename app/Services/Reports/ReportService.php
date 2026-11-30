@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Enums\SelectionStatus;
 use App\Models\Course;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
@@ -49,8 +50,8 @@ class ReportService
                 fn (SchoolClass $class) => strtoupper((string) $class->department?->nomabvset) === $abbreviation
             );
 
-            $departmentSelections = $departmentClasses->flatMap(
-                fn (SchoolClass $class) => $class->selections->where('sitatl', '!=', 'Desligado')
+            $departmentSelections = $this->classifySelections(
+                $departmentClasses->flatMap(fn (SchoolClass $class) => $class->selections)
             );
 
             $departments[$abbreviation] = [
@@ -58,14 +59,18 @@ class ReportService
                 'classes' => $departmentClasses->count(),
                 'requested' => (int) $departmentClasses->sum(fn (SchoolClass $class) => (int) ($class->requisition?->requested_number ?? 0)),
                 'enrollments' => (int) $departmentClasses->sum(fn (SchoolClass $class) => $class->enrollments->count()),
-                'selections' => $departmentSelections->count(),
+                'elected' => $departmentSelections['elected']->count(),
+                'pending' => $departmentSelections['pending']->count(),
+                'refused' => $departmentSelections['refused']->count(),
             ];
 
             $internalTables[$abbreviation] = $this->internalRows($departmentClasses, $coursesByStudent);
             $externalTables[$abbreviation] = $this->externalRows($departmentClasses);
         }
 
-        $totalSelections = $classes->sum(fn (SchoolClass $class) => $class->selections->where('sitatl', '!=', 'Desligado')->count());
+        $totalsSelections = $this->classifySelections(
+            $classes->flatMap(fn (SchoolClass $class) => $class->selections)
+        );
         $totalEnrollments = $classes->sum(fn (SchoolClass $class) => $class->enrollments->count());
         $totalStudents = $classes->flatMap(
             fn (SchoolClass $class) => $class->enrollments->pluck('student_id')
@@ -76,7 +81,9 @@ class ReportService
             'requested' => (int) $classes->sum(fn (SchoolClass $class) => (int) ($class->requisition?->requested_number ?? 0)),
             'enrollments' => $totalEnrollments,
             'students' => $totalStudents,
-            'selections' => $totalSelections,
+            'elected' => $totalsSelections['elected']->count(),
+            'pending' => $totalsSelections['pending']->count(),
+            'refused' => $totalsSelections['refused']->count(),
         ];
 
         return new ReportData(
@@ -95,51 +102,98 @@ class ReportService
 
     private function internalRows($classes, $coursesByStudent): array
     {
-        return $classes
-            ->filter(fn (SchoolClass $class) => $class->selections->where('sitatl', '!=', 'Desligado')->isNotEmpty())
-            ->map(function (SchoolClass $class) use ($coursesByStudent) {
-                $selections = $class->selections
-                    ->where('sitatl', '!=', 'Desligado')
-                    ->map(fn (Selection $selection) => [
-                        'name' => (string) ($selection->student?->nome_exibicao ?? ''),
-                        'voluntary' => (bool) ($selection->enrollment?->voluntario ?? false),
-                        'course' => (string) ($coursesByStudent->get($selection->student_id)?->first()?->nomcur ?? 'Não Encontrado'),
-                    ])
-                    ->values()
-                    ->all();
+        $rows = [];
 
-                return [
-                    'coddis' => (string) $class->coddis,
-                    'codtur' => (string) $class->codtur,
-                    'nomdis' => (string) $class->nomdis,
-                    'instructor' => (string) ($class->requisition?->instructor?->getNomAbrev() ?? ''),
-                    'selections' => $selections,
-                ];
-            })
-            ->values()
-            ->all();
+        foreach ($classes as $class) {
+            $classified = $this->classifySelections($class->selections);
+
+            if ($classified['elected']->isEmpty()
+                && $classified['pending']->isEmpty()
+                && $classified['refused']->isEmpty()) {
+                continue;
+            }
+
+            $map = fn (Selection $selection) => [
+                'name' => (string) ($selection->student?->nome_exibicao ?? ''),
+                'voluntary' => (bool) ($selection->enrollment?->voluntario ?? false),
+                'course' => (string) ($coursesByStudent->get($selection->student_id)?->first()?->nomcur ?? 'Não Encontrado'),
+            ];
+
+            $rows[] = [
+                'coddis' => (string) $class->coddis,
+                'codtur' => (string) $class->codtur,
+                'nomdis' => (string) $class->nomdis,
+                'instructor' => (string) ($class->requisition?->instructor?->getNomAbrev() ?? ''),
+                'elected' => $classified['elected']->map($map)->values()->all(),
+                'pending' => $classified['pending']->map($map)->values()->all(),
+                'refused' => $classified['refused']->map($map)->values()->all(),
+            ];
+        }
+
+        return $rows;
     }
 
     private function externalRows($classes): array
     {
-        return $classes
-            ->filter(fn (SchoolClass $class) => $class->selections->where('sitatl', '!=', 'Desligado')->isNotEmpty())
-            ->map(fn (SchoolClass $class) => [
+        $rows = [];
+
+        foreach ($classes as $class) {
+            $classified = $this->classifySelections($class->selections);
+
+            if ($classified['elected']->isEmpty()
+                && $classified['pending']->isEmpty()
+                && $classified['refused']->isEmpty()) {
+                continue;
+            }
+
+            $rows[] = [
                 'coddis' => (string) $class->coddis,
                 'codtur' => (string) $class->codtur,
                 'nomdis' => (string) $class->nomdis,
                 'activities' => $class->requisition?->activities?->pluck('description')->map(fn ($value) => (string) $value)->values()->all() ?? [],
                 'requested' => (int) ($class->requisition?->requested_number ?? 0),
-                'elected' => $class->selections->where('sitatl', '!=', 'Desligado')->count(),
-            ])
-            ->values()
-            ->all();
+                'elected' => $classified['elected']->count(),
+                'pending' => $classified['pending']->count(),
+                'refused' => $classified['refused']->count(),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Separa as seleções pela semântica oficial de "monitor eleito" (RGN-010):
+     * eleitos são exclusivamente `Ativo` e `Concluído`; pendentes e recusados
+     * ficam em séries próprias e nunca entram no total de eleitos.
+     *
+     * @param  iterable<int, Selection>  $selections
+     * @return array{elected: \Illuminate\Support\Collection<int, Selection>, pending: \Illuminate\Support\Collection<int, Selection>, refused: \Illuminate\Support\Collection<int, Selection>}
+     */
+    private function classifySelections(iterable $selections): array
+    {
+        $elected = collect();
+        $pending = collect();
+        $refused = collect();
+
+        foreach ($selections as $selection) {
+            $status = $selection->status_enum;
+
+            if ($status === SelectionStatus::Ativo || $status === SelectionStatus::Concluido) {
+                $elected->push($selection);
+            } elseif ($status === SelectionStatus::AguardandoConfirmacao) {
+                $pending->push($selection);
+            } elseif ($status === SelectionStatus::Recusado) {
+                $refused->push($selection);
+            }
+        }
+
+        return ['elected' => $elected, 'pending' => $pending, 'refused' => $refused];
     }
 
     private function tutorSummary(SchoolTerm $term, $classes, $coursesByStudent): array
     {
         $tutors = $classes->flatMap(
-            fn (SchoolClass $class) => $class->selections->where('sitatl', '!=', 'Desligado')
+            fn (SchoolClass $class) => $this->classifySelections($class->selections)['elected']
         )->unique('student_id');
 
         $courses = $tutors

@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import sys
 from urllib.parse import quote_plus
@@ -20,6 +21,53 @@ try:
 
     load_dotenv()
     sns.set()
+
+    # Semântica oficial de "monitor eleito" (RGN-010): apenas Ativo e Concluído.
+    # As grafias legadas são aceitas durante a transição do schema.
+    ELECTED_STATUSES = ["Ativo", "Concluído", "Concluido"]
+    PENDING_STATUSES = ["Aguardando Confirmação", "Selecionado"]
+    REFUSED_STATUSES = ["Recusado"]
+
+    def write_summary(output_path, term_id, frame=None):
+        """Grava a série oficial usada nos gráficos para verificação e auditoria."""
+        if frame is None:
+            frame = pd.DataFrame(columns=["sitatl", "Departamento", "school_term_id"])
+
+        scoped = frame
+        if "school_term_id" in frame.columns and not frame.empty:
+            scoped = frame[frame["school_term_id"] == term_id]
+
+        def count(statuses):
+            if "sitatl" not in scoped.columns or scoped.empty:
+                return 0
+            return int(scoped["sitatl"].isin(statuses).sum())
+
+        by_department = {}
+        if "Departamento" in scoped.columns and not scoped.empty:
+            for department, group in scoped.groupby("Departamento"):
+                by_department[str(department)] = {
+                    "elected": int(group["sitatl"].isin(ELECTED_STATUSES).sum()),
+                    "pending": int(group["sitatl"].isin(PENDING_STATUSES).sum()),
+                    "refused": int(group["sitatl"].isin(REFUSED_STATUSES).sum()),
+                }
+
+        summary = {
+            "school_term_id": int(term_id),
+            "series": {
+                "elected": ELECTED_STATUSES,
+                "pending": PENDING_STATUSES,
+                "refused": REFUSED_STATUSES,
+            },
+            "totals": {
+                "elected": count(ELECTED_STATUSES),
+                "pending": count(PENDING_STATUSES),
+                "refused": count(REFUSED_STATUSES),
+            },
+            "by_department": by_department,
+        }
+
+        with open(os.path.join(output_path, "monitorias_summary.json"), "w", encoding="utf-8") as handle:
+            json.dump(summary, handle, ensure_ascii=False, indent=2)
 
     parser = argparse.ArgumentParser(description="Gera os gráficos do relatório semestral.")
     parser.add_argument("school_term_id", type=int, help="Identificador numérico do período letivo.")
@@ -69,6 +117,7 @@ try:
         ax.axis("off")
         plt.savefig(path + "monitorias_pie_" + str(st_id) + ".jpg")
         plt.close(fig)
+        write_summary(path, st_id)
         sys.exit(0)
 
     selections = pd.merge(selections, scs.loc[:, ["id", "department_id"]], left_on="school_class_id", right_on="id")
@@ -76,7 +125,9 @@ try:
     selections["school_term_id"] = selections["school_term_id"].astype("category")
     selections["Departamento"] = selections["Departamento"].astype("category")
 
-    monitorias_por_departamento = selections[selections["sitatl"] != "Desligado"].groupby(["school_term_id", "Departamento"], observed=True).count().rename(columns={"id_x": "Monitorias"}).loc[:, ["Monitorias"]]
+    write_summary(path, st_id, selections)
+
+    monitorias_por_departamento = selections[selections["sitatl"].isin(ELECTED_STATUSES)].groupby(["school_term_id", "Departamento"], observed=True).count().rename(columns={"id_x": "Monitorias"}).loc[:, ["Monitorias"]]
     monitorias_por_departamento = monitorias_por_departamento.reset_index()
     monitorias_por_departamento = pd.merge(sts.loc[:, ["id", "year", "period"]], monitorias_por_departamento, left_on="id", right_on="school_term_id").loc[:, ["year", "period", "Monitorias", "Departamento"]]
     monitorias_por_departamento["Semestre"] = monitorias_por_departamento[["year", "period"]].apply(lambda x: str(x["year"]) + " " + x["period"].split(" ")[0] + " Sem", axis=1)
