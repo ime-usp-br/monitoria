@@ -7,7 +7,7 @@
 - `docs/SCENARIO_TESTS_DOCUMENTATION.md` (243 cenários `CEN-*`)
 
 **Data:** 2026-11-23 (última revisão de conformidade: 2026-11-28)
-**Status:** cobertura concluída. Os 243 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 180 via Playwright (UI/híbrido) e 63 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **218 testes**, cobrindo os **180 cenários `CEN-*`** mapeados para Playwright, os **10 `CEN-UI-LEGACY-*`** e testes auxiliares de regressão/permissão, executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **265 testes** (243 `CEN-*` + auxiliares, 0 skips). Não há `skip` em fluxos P0: as fixtures de frequência usam o relógio congelado (`E2E_FROZEN_NOW`) e asserções explícitas.
+**Status:** cobertura concluída. Os 243 cenários `CEN-*` têm destino executável na matriz `e2e/coverage.yaml`: 177 via Playwright (UI/híbrido) e 66 via PHPUnit de cenário (non-ui/híbrido). A suíte Playwright tem **219 testes**, cobrindo os **177 cenários `CEN-*`** mapeados para Playwright, os **10 `CEN-UI-LEGACY-*`** e testes auxiliares de regressão/permissão, executados **somente em Chromium** (`DEC-25`). A suíte PHPUnit de cenário tem **575 testes distintos** (243 `CEN-*` + auxiliares, 0 skips); o total de 611 execuções inclui 36 casos reexecutados pelo testsuite `P0` (`EnrollmentEligibilityTest`, `EnrollmentScenarioTest` e `MailOutboxTransactionTest`). Não há `skip` em fluxos P0: as fixtures de frequência usam o relógio congelado (`E2E_FROZEN_NOW`) e asserções explícitas.
 
 ### O que já está implementado
 
@@ -16,9 +16,9 @@
 - `docker/e2e/Dockerfile.app`, entrypoints, nginx e imagem `e2e/Dockerfile` com Chromium.
 - `php artisan e2e:seed`, manifesto `seed.json` e fixtures do Replicado em `replicado.json`.
 - Fallback de Replicado por `E2E_REPLICADO_FAKE=true` (ver seção 7.5), necessário porque o ASE do `asedocker` sofre SIGSEGV no kernel deste ambiente.
-- Suíte `e2e/tests` com **218 testes** Playwright P0/P1/P2, incluindo os 180 cenários `CEN-*` mapeados para Playwright, os 10 de regressão da UI legada e testes auxiliares de regressão/permissão.
+- Suíte `e2e/tests` com **219 testes** Playwright P0/P1/P2, incluindo os 177 cenários `CEN-*` mapeados para Playwright, os 10 de regressão da UI legada e testes auxiliares de regressão/permissão.
 - `e2e/coverage.yaml` com os 243 `CEN-*` mapeados, `status: implemented` e `nodeid` verificável, além dos 10 `CEN-UI-LEGACY-*`.
-- Suíte PHPUnit `tests/Feature/Scenario` com **265 testes** (243 `CEN-*` + auxiliares), incluindo os cenários de KERNEL e CMD.
+- Suíte PHPUnit `tests/Feature/Scenario` com **575 testes distintos** (243 `CEN-*` + auxiliares), incluindo os cenários de KERNEL e CMD; o testsuite `P0` reexecuta 36 desses casos.
 - `scripts/run_e2e.sh` e documentação de execução.
 - **Situação atual do compose:** o `docker-compose.e2e.yml` **não declara** os serviços `worker` nem `scheduler`. A fila padrão é `sync` e o agendador é exercitado por `php artisan schedule:run` no container `app`. A inclusão de fila/agendador reais nos testes P0 é alvo da Fase 2 (`DEC-21`).
 
@@ -270,7 +270,6 @@ O serviço `seed` é o único responsável pelo schema: ele valida `APP_ENV=test
 | `REPLICADO_CODUNDCLG` | `45` | Unidade IME nas fixtures. |
 | `REPLICADO_PATHLOG` | `storage/logs/replicado.log` | Gravável no volume. |
 | `UNIDADE` | `IME` | Usado na importação de turmas. |
-| `IS_SUPERVISOR_CONFIG` | `false` | Comportamento atual: jobs síncronos quando `false`. Alvo Fase 2 (`DEC-18`): importação de turmas **sempre em fila**, sem depender da flag. |
 | `LOG_AS_ADMINISTRATOR` | codpes do admin ou vazio | Evitar comportamento inesperado em outros usuários. |
 | `E2E_MODE` | `true` | Habilita `e2e:seed`/`e2e:reset`; nunca em produção. |
 | `TZ` | `America/Sao_Paulo` | Datas e prazos. |
@@ -891,7 +890,7 @@ Esses 63 cenários aparecem na matriz como `non-ui`/`hibrido` e são executados 
          cp /src/phpunit.xml /var/www/phpunit.xml && \
          php -d memory_limit=512M vendor/bin/phpunit tests/Feature/Scenario --colors=never"
   ```
-  Resultado do último ciclo documentado: **265 testes de cenário** (PHPUnit 12, **0 skips**). Não há `skip` de data na suíte Playwright; a fixture é determinística por `E2E_FROZEN_NOW`. A alternativa definitiva é uma imagem de CI com `composer install` (incluindo dev) e `tests/` copiados.
+  Resultado do último ciclo documentado: **575 testes distintos de cenário** (`vendor/bin/phpunit tests/Feature/Scenario`; 611 execuções no total com as 36 reexecuções do testsuite `P0`; PHPUnit 12, **0 skips**). Não há `skip` de data na suíte Playwright; a fixture é determinística por `E2E_FROZEN_NOW`. A alternativa definitiva é uma imagem de CI com `composer install` (incluindo dev) e `tests/` copiados.
 
 
 ---
@@ -1032,8 +1031,8 @@ Pipeline previsto (GitHub Actions ou equivalente):
 3. build das imagens com cache de camadas;
 4. `down -v` preventivo;
 5. `up -d --build --wait`;
-6. executar a suíte PHPUnit de cenário (265 testes; 0 skips);
-7. executar `pytest` completo (218 testes, Chromium, sem skips);
+6. executar a suíte PHPUnit de cenário (575 testes distintos; 611 execuções com as 36 do testsuite `P0`; 0 skips);
+7. executar `pytest` completo (219 testes, Chromium, sem skips);
 8. publicar `e2e/artifacts` como artifact em sucesso/falha;
 9. `down -v` sempre;
 10. timeout do job (ex.: 60 min) e timeout por teste.
@@ -1052,7 +1051,7 @@ A implementação futura será considerada concluída quando:
 - [x] O login via `senhaunica-faker` funciona para todos os papéis da seção 6.3.
 - [x] O seed grava o manifesto e nenhum teste hardcodeia IDs.
 - [x] Todos os 243 `CEN-*` estão em `e2e/coverage.yaml` com tipo, prioridade, `status: implemented` e `nodeid` verificável; os 10 `CEN-UI-LEGACY-*` também estão mapeados.
-- [x] A suíte completa tem 218 testes Playwright (180 cenários `CEN-*` mapeados para Playwright, 10 da UI legada e testes auxiliares de regressão/permissão), em Chromium; a suíte PHPUnit de cenário tem 265 testes (0 skips) e a suíte Playwright também não tem skips.
+- [x] A suíte completa tem 219 testes Playwright (177 cenários `CEN-*` mapeados para Playwright, 10 da UI legada e testes auxiliares de regressão/permissão), em Chromium; a suíte PHPUnit de cenário tem 575 testes distintos (0 skips; 611 execuções com as 36 reexecuções do testsuite `P0`) e a suíte Playwright também não tem skips.
 - [ ] Nenhum teste faz chamada a `replicado.ime.usp.br` ou `dev.uspdigital.usp.br` (o Replicado é substituído). As telas de autoavaliação/avaliação ainda carregam o TinyMCE por CDN, mas nenhum teste depende dele; a validação usa HTTP autenticado.
 - [x] E-mails são validados pelo Mailpit, incluindo links assinados.
 - [x] PDFs de atestado, relatório e histórico são baixados/validados.

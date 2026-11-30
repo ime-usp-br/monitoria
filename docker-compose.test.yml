@@ -49,7 +49,6 @@ x-test-environment: &test-environment
   SENHAUNICA_SECRET: "test-secret"
   SENHAUNICA_CALLBACK_ID: "1"
   SENHAUNICA_DEV: "http://senhaunica:3141/wsusuario/oauth"
-  IS_SUPERVISOR_CONFIG: "false"
   REPLICADO_PATHLOG: storage/logs/replicado.log
   SENTRY_LARAVEL_DSN: ""
 

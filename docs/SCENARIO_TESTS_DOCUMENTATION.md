@@ -306,7 +306,7 @@ Para todos os cenários, assumir disponíveis:
 ### CEN-SCHOOLCLASS-008 — Importação de turmas sempre em fila (`DEC-18`)
 - **Dado** um usuário com `importar turmas do replicado`
 - **Quando** ele acessa `schoolclasses.import`
-- **Então** o job `ProcessGetSchoolClassesFromReplicado` é despachado para a fila, independentemente de `IS_SUPERVISOR_CONFIG`
+- **Então** o job `ProcessGetSchoolClassesFromReplicado` é despachado para a fila, sempre, sem depender de flag de ambiente
 - **E** a página responde imediatamente sem aguardar a importação
 - **E** falhas de enfileiramento/processamento exibem erro explícito, sem travamento silencioso
 
@@ -1584,7 +1584,7 @@ mais `CEN-OLDDB-*` na suíte ativa; `/olddb`, `/olddb/import` e
 - **Dado** o job `ProcessGetSchoolClassesFromReplicado`
 - **Então** `timeout=3600`, `$tries=1` e está monitorado pelo `romanzipp`
 - **E** `implements ShouldBeUnique` com `uniqueId` por `school_term_id`
-- **E** ele é sempre despachado pela fila, independentemente de `IS_SUPERVISOR_CONFIG`
+- **E** ele é sempre despachado pela fila, sem depender de flag de ambiente
 
 ### CEN-JOB-003 — Importação vazia não divide por zero
 - **Dado** que o Replicado não retorna turmas

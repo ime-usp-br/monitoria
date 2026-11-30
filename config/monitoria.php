@@ -21,8 +21,6 @@ return [
 
     'unidade' => env('UNIDADE'),
 
-    'is_supervisor' => filter_var(env('IS_SUPERVISOR_CONFIG', false), FILTER_VALIDATE_BOOLEAN),
-
     'force_https' => filter_var(env('FORCE_HTTPS', false), FILTER_VALIDATE_BOOLEAN),
 
     'trusted_proxies' => array_values(array_filter(array_map(

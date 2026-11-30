@@ -226,7 +226,8 @@ allowlist `x-app-environment` do `docker-compose.yml`.
 | `APP_DEBUG` | sim | `true` | `false` | `false` | não | Nunca `true` em homolog/prod. |
 | `APP_KEY` | sim | própria do dev | própria de homolog | própria de prod | **sim** | `php artisan key:generate --show`. |
 | `APP_URL` | sim | `https://dev.<dominio>` | `https://homolog.<dominio>` | `https://monitoria.ime.usp.br` | não | URL pública com HTTPS. |
-| `TZ` | sim | `America/Sao_Paulo` | `America/Sao_Paulo` | `America/Sao_Paulo` | não | |
+| `TZ` | sim | `America/Sao_Paulo` | `America/Sao_Paulo` | `America/Sao_Paulo` | não | Fuso do sistema operacional do container. |
+| `APP_TIMEZONE` | não | `America/Sao_Paulo` | `America/Sao_Paulo` | `America/Sao_Paulo` | não | Lido por `config/app.php`; mantenha igual a `TZ`. |
 | `WEB_PORT` | não | `8080` | `8080` | `8080` | não | Porta interna do nginx; o NPM usa a mesma. |
 | `TRUSTED_PROXIES` | sim | CIDRs do NPM/dev | CIDRs do NPM | CIDRs do NPM | não | Restrinja ao NPM quando possível. |
 | `FORCE_HTTPS` | não | `false` | `true` | `true` | não | NPM termina TLS. |
@@ -280,12 +281,11 @@ responsabilidade da infraestrutura de cada ambiente.
 | `CERTIFICATE_SECRETARIA_EMAIL` | sim para atestados | Destino do pedido de atestado; se vazio, a solicitação falha explicitamente, sem falso sucesso (`DEC-02`, `TEC-10`). Não é segredo. |
 | `CERTIFICATE_COORDINATION_NAME` / `CERTIFICATE_COORDINATION_ROLE` | não | Nome e cargo exibidos no PDF do Atestado de Monitoria (substituem o nome fixo da coordenação). |
 | `CERTIFICATE_MIN_FREQUENCIES` | não | Mínimo de frequências `registered=true` para o Atestado de Conclusão; padrão `1`. |
-| `LATEX_PATH` | não | Padrão `scripts/pdflatex-safe.sh`; o wrapper executa `pdflatex -no-shell-escape` com `openin_any=p` e `openout_any=p`. |
+| `LARATEX_PATH` | não | Sobrescreve o binário padrão `scripts/pdflatex-safe.sh`; o wrapper executa `pdflatex -no-shell-escape` com `openin_any=p` e `openout_any=p`. O default já é seguro; se definir a variável, inclua-a explicitamente na stack. |
 | `EXTERNAL_REPORT_TOKEN` | sim para relatório externo | **Segredo**. |
 | `REPORT_EXTERNAL_BEARER_ONLY` | não | `true` desativa o token por query string e exige `Authorization: Bearer` em `/reports/external` (transição `DEC-15`). O `periodoId` do relatório interno é validado por `exists:school_terms,id`. |
 | `SENTRY_LARAVEL_DSN` / `SENTRY_ENVIRONMENT` | não | Observabilidade; DSN é segredo. |
-| `SENTRY_SEND_DEFAULT_PII` | não | Fixo em `false`: nenhum dado pessoal é enviado (`DEC-17`, `DEC-20`). |
-| `SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED` / `..._SQL_BINDINGS_ENABLED` | não | Fixos em `false`: nenhum SQL/binding é enviado. |
+| `SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED` / `..._SQL_BINDINGS_ENABLED` | não | Default `false`: nenhum SQL/binding é enviado. `send_default_pii` é fixo em `false` no código, sem variável (dados pessoais nunca são enviados; `DEC-17`, `DEC-20`). |
 | `TECH_ALERT_EMAIL` | não | Destino dos alertas automáticos (500, `failed_jobs`, scheduler inativo). Vazio = apenas log `alerts`. Não é segredo. |
 | `TECH_ALERT_DEDUPE_MINUTES` / `TECH_ALERT_FAILED_JOBS_WINDOW` | não | Deduplicação (15 min) e janela de falhas (1440 min). |
 | `HEALTH_SCHEDULER_MAX_AGE` | não | Heartbeat tolerado pelo `monitoria:health` (padrão `300`s). |
@@ -410,7 +410,7 @@ Migrations (`DEC-08`):
 - **Rito de 3 passos:** (1) backup verificado do banco; (2) ensaio em
   homologação/cópia; (3) execução explícita com trava de execução única antes de
   liberar a versão.
-- **Reconciliação inicial:** conferir no banco real quais das 42 migrations já
+- **Reconciliação inicial:** conferir no banco real quais das 78 migrations já
   estão aplicadas; testar as pendentes (incluindo a atualização da tabela
   `queue_monitor`) em homologação; aplicar em janela rápida combinada.
 - O worker, o `scheduler` e o `watchdog` nunca rodam migrations nem seeders.
@@ -624,9 +624,10 @@ chave antiga; fazer em janela de manutenção. Consulte
 
 **Sentry/GlitchTip e alertas:** ao trocar o DSN, reinicie `app`, `worker`,
 `scheduler` e `watchdog` e valide um evento de teste. `TECH_ALERT_EMAIL` não é segredo, mas
-deve apontar para caixa institucional monitorada; confirme
-`SENTRY_SEND_DEFAULT_PII=false` e os breadcrumbs SQL desativados após qualquer
-mudança. Nunca registre o DSN ou tokens no repositório.
+deve apontar para caixa institucional monitorada; confirme que os dados
+pessoais continuam desativados (`send_default_pii=false`, fixo no código) e
+os breadcrumbs SQL desativados após qualquer mudança. Nunca registre o DSN ou
+tokens no repositório.
 
 ## 10. Branches
 
@@ -739,7 +740,8 @@ Não trate a produção temporária como produção canônica.
    (sem payload, cookies, SQL ou `codpes`).
 2. Localizar a requisição pelo `X-Request-Id` nos logs (`storage/logs` ou
    stdout) e no Sentry/GlitchTip.
-3. Confirmar que `SENTRY_SEND_DEFAULT_PII=false` e os breadcrumbs SQL estão
+3. Confirmar que os dados pessoais continuam desativados
+   (`send_default_pii=false`, fixo no código) e os breadcrumbs SQL estão
    desativados; o `SentryScrubber` remove request/user/extra mesmo se o DSN
    estiver configurado.
 4. Alertas repetidos são deduplicados por 15 min; ajuste

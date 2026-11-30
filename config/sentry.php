@@ -40,11 +40,8 @@ return [
         // Capture Laravel logs as breadcrumbs
         'logs' => env('SENTRY_BREADCRUMBS_LOGS_ENABLED', true),
 
-        // Capture Laravel cache events (hits, writes etc.) as breadcrumbs
+        // Capture cache events (hits, writes etc.) as breadcrumbs
         'cache' => env('SENTRY_BREADCRUMBS_CACHE_ENABLED', true),
-
-        // Capture Livewire components like routes as breadcrumbs
-        'livewire' => env('SENTRY_BREADCRUMBS_LIVEWIRE_ENABLED', true),
 
         // Capture SQL queries as breadcrumbs (desativado: pode conter PII).
         'sql_queries' => env('SENTRY_BREADCRUMBS_SQL_QUERIES_ENABLED', false),
@@ -79,9 +76,6 @@ return [
 
         // Capture views rendered as spans
         'views' => env('SENTRY_TRACE_VIEWS_ENABLED', true),
-
-        // Capture Livewire components as spans
-        'livewire' => env('SENTRY_TRACE_LIVEWIRE_ENABLED', true),
 
         // Capture HTTP client requests as spans
         'http_client_requests' => env('SENTRY_TRACE_HTTP_CLIENT_REQUESTS_ENABLED', true),

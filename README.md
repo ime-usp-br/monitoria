@@ -187,7 +187,7 @@ Além de configurar o banco de dados e o serviço de e-mail, você precisara con
 Configure as variaveis do <a href="https://github.com/uspdev/replicado">replicado</a>
 
     REPLICADO_HOST=
-    REPLICADO_PORT=
+    REPLICADO_PORT=5000
     REPLICADO_DATABASE=
     REPLICADO_USERNAME=
     REPLICADO_PASSWORD=
@@ -221,10 +221,9 @@ Indique ao supervisor que há um novo arquivo de configuração
 
     supervisorctl reread
     supervisorctl update
-    
-Informe no arquivo .env que o supervisor foi configurado
 
-    IS_SUPERVISOR_CONFIG=true
+A importação de turmas é sempre enfileirada e processada pelos workers do
+supervisor; não há variável de ambiente a habilitar para isso.
 
 Instale os pacotes LaTeX para gerar os relatórios
 
@@ -371,9 +370,9 @@ job `ProcessGetSchoolClassesFromReplicado`:
   preservando vínculos manuais feitos pela Secretaria;
 - falhas são registradas de forma explícita no monitor de filas/`failed()`.
 
-`IS_SUPERVISOR_CONFIG` permanece apenas como telemetria/configuração histórica
-e **não** alterna mais entre execução síncrona e fila. Nenhum código de runtime
-chama `env()` diretamente; o valor vem de `config/monitoria.php`.
+A importação de turmas é **sempre enfileirada** e não depende de flag de
+ambiente. Nenhum código de runtime chama `env()` diretamente: todos os valores
+vêm de `config/*.php`.
 
 ### Importação do banco antigo (CSV)
 
@@ -413,7 +412,7 @@ docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpstan analy
   ícones e limites/feedback de formulário).
 - **CI:** Larastan antes do PHPUnit e imagem Node fixada por digest (`TEC-06`).
 
-**Resultado do `P1-C11`:** 515 testes PHPUnit passando (2.530 asserções), PHPStan nível 5 sem erros fora da baseline e 218 testes Playwright passando; sem `skip` em fluxos P0.
+**Resultado da suíte PHPUnit:** 865 testes passando (5.936 asserções), PHPStan nível 5 sem erros fora da baseline e 219 testes Playwright; sem `skip` em fluxos P0.
 
 ## Testes E2E (Playwright)
 

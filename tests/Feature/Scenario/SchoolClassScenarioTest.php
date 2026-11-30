@@ -187,9 +187,8 @@ class SchoolClassScenarioTest extends ScenarioTestCase
         $this->assertDatabaseMissing('school_classes', ['school_term_id' => $term->id]);
     }
 
-    public function test_cen_schoolclass_009_import_em_fila_quando_is_supervisor_config_true()
+    public function test_cen_schoolclass_009_import_sempre_enfileirado_sem_configuracao_de_supervisor()
     {
-        $this->setEnv('IS_SUPERVISOR_CONFIG', 'true');
         Queue::fake();
 
         $secretaria = $this->secretaria();

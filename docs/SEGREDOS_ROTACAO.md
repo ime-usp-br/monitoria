@@ -12,7 +12,7 @@
 | `REDIS_PASSWORD` | Portainer (variável da stack) | Exige atualizar Redis e reiniciar app/worker |
 | `SENHAUNICA_KEY` / `SENHAUNICA_SECRET` | Portainer (variável da stack) | Exige atualizar o cadastro da aplicação no SenhaÚnica |
 | `EXTERNAL_REPORT_TOKEN` | Portainer (variável da stack) | Consumidores do relatório externo precisam do novo token |
-| `SENTRY_DSN` | Portainer (variável da stack) | Troca simples; não afeta dados da aplicação. Após trocar, reinicie `app`/`worker`/`scheduler` e confirme `SENTRY_SEND_DEFAULT_PII=false` e breadcrumbs SQL desativados (`DEC-20`). |
+| `SENTRY_DSN` | Portainer (variável da stack) | Troca simples; não afeta dados da aplicação. Após trocar, reinicie `app`/`worker`/`scheduler` e confirme que os dados pessoais continuam desativados (`send_default_pii=false`, fixo no código) e os breadcrumbs SQL desativados (`DEC-20`). |
 | `MAIL_PASSWORD` | Portainer (variável da stack) | Troca simples; validar envio real após a mudança |
 | `TECH_ALERT_EMAIL` | Portainer | Não é segredo; caixa institucional que recebe alertas de 500, `failed_jobs` e scheduler inativo. Vazio = alertas apenas no canal `alerts`. |
 | `CERTIFICATE_SECRETARIA_EMAIL` | Portainer | Não é segredo, mas deve ser conferido no deploy; se estiver vazio, a solicitação de Atestado de Monitoria falha explicitamente, sem falso sucesso (`DEC-02`, `TEC-10`) |

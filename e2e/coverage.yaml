@@ -229,7 +229,7 @@ scenarios:
     type: hibrido
     priority: p1
     test: tests/Feature/Scenario/SchoolClassScenarioTest.php
-    nodeid: "tests/Feature/Scenario/SchoolClassScenarioTest.php::test_cen_schoolclass_009_import_em_fila_quando_is_supervisor_config_true"
+    nodeid: "tests/Feature/Scenario/SchoolClassScenarioTest.php::test_cen_schoolclass_009_import_sempre_enfileirado_sem_configuracao_de_supervisor"
     status: implemented
     justification: "Regra de controller/HTTP sem tela própria para o micro-fluxo; verificado por teste de cenário PHPUnit através da pilha HTTP. A superfície de UI do módulo é coberta pelos testes Playwright correspondentes."
   - cen: CEN-SCHOOLCLASS-010

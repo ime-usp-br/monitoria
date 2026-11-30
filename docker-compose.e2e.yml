@@ -49,7 +49,6 @@ x-app-env: &app-env
   REPLICADO_CODUNDCLG: "45"
   REPLICADO_PATHLOG: storage/logs/replicado.log
   UNIDADE: IME
-  IS_SUPERVISOR_CONFIG: "false"
   LOG_AS_ADMINISTRATOR: "10001"
   E2E_MODE: "true"
   E2E_FROZEN_NOW: "2026-11-24 12:00:00"

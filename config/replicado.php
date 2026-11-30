@@ -11,7 +11,9 @@
 */
 return [
     'host' => env('REPLICADO_HOST'),
-    'port' => env('REPLICADO_PORT', '5000'),
+    // Normaliza porta vazia (Compose repassa a variável vazia) para o default
+    // 5000, evitando DSN `host:` sem porta.
+    'port' => env('REPLICADO_PORT') ?: '5000',
     'database' => env('REPLICADO_DATABASE'),
     'username' => env('REPLICADO_USERNAME'),
     'password' => env('REPLICADO_PASSWORD'),

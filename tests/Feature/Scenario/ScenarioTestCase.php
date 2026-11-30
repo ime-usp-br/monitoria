@@ -535,7 +535,6 @@ abstract class ScenarioTestCase extends TestCase
         $_SERVER[$key] = $value;
 
         $configKey = [
-            'IS_SUPERVISOR_CONFIG' => 'monitoria.is_supervisor',
             'FORCE_HTTPS' => 'monitoria.force_https',
             'UNIDADE' => 'monitoria.unidade',
             'LOG_AS_ADMINISTRATOR' => 'monitoria.log_as_administrator',
@@ -547,7 +546,7 @@ abstract class ScenarioTestCase extends TestCase
         ][$key] ?? $key;
 
         $configValue = match ($key) {
-            'IS_SUPERVISOR_CONFIG', 'FORCE_HTTPS', 'E2E_MODE', 'E2E_REPLICADO_FAKE' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            'FORCE_HTTPS', 'E2E_MODE', 'E2E_REPLICADO_FAKE' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             'LOG_AS_ADMINISTRATOR' => array_values(array_filter(array_map('trim', explode(',', (string) $value)))),
             default => $value,
         };

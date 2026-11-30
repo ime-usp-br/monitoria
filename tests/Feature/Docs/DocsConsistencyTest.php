@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Docs;
 
+use Illuminate\Support\Facades\Route;
 use Symfony\Component\Finder\Finder;
 use Tests\TestCase;
 
@@ -198,6 +199,110 @@ class DocsConsistencyTest extends TestCase
         $this->assertNotNull($locked, 'O tema VCS deve constar do composer.lock.');
         $this->assertSame($revision, $locked['source']['reference'] ?? null);
         $this->assertSame($revision, $locked['dist']['reference'] ?? null);
+    }
+
+    public function test_rotas_documentadas_tem_wiring_real(): void
+    {
+        $doc = (string) file_get_contents(base_path('docs/TECHNICAL_DOCUMENTATION.md'));
+        $lines = preg_split('/\R/', $doc) ?: [];
+
+        $registered = collect(Route::getRoutes()->getRoutes())
+            ->map(fn ($route): string => (string) $route->getActionName())
+            ->all();
+
+        $documented = 0;
+
+        foreach ($lines as $index => $line) {
+            if (! preg_match(
+                '/^\|\s*(?:GET|POST|PUT|PATCH|DELETE|RES|OPTIONS|HEAD)\s*\|\s*`[^`]+`\s*\|\s*(?<controller>[\w\\\\]+)(?:@(?<action>\w+))?(?:\s*\([^)]*\))?\s*\|/u',
+                $line,
+                $match
+            )) {
+                continue;
+            }
+
+            $documented++;
+            $controller = $match['controller'];
+            $action = $match['action'] ?? null;
+
+            $found = false;
+            foreach ($registered as $uses) {
+                if ($action !== null && $action !== '') {
+                    if (str_ends_with($uses, '\\'.$controller.'@'.$action)) {
+                        $found = true;
+                        break;
+                    }
+                } elseif (str_contains($uses, '\\'.$controller.'@')
+                    || str_ends_with($uses, '\\'.$controller)) {
+                    $found = true;
+                    break;
+                }
+            }
+
+            $this->assertTrue(
+                $found,
+                sprintf(
+                    'Rota documentada sem wiring real (%s%s) em docs/TECHNICAL_DOCUMENTATION.md:%d.',
+                    $controller,
+                    $action !== null && $action !== '' ? '@'.$action : '',
+                    $index + 1
+                )
+            );
+        }
+
+        $this->assertGreaterThanOrEqual(
+            50,
+            $documented,
+            'A tabela de rotas da documentação técnica deve permanecer verificável.'
+        );
+    }
+
+    public function test_chaves_de_config_monitoria_citadas_existem(): void
+    {
+        $doc = (string) file_get_contents(base_path('docs/TECHNICAL_DOCUMENTATION.md'));
+        $lines = preg_split('/\R/', $doc) ?: [];
+        $monitoria = (array) config('monitoria', []);
+
+        $checked = 0;
+
+        foreach ($lines as $index => $line) {
+            if (! str_contains($line, 'config/monitoria.php') || ! str_contains($line, 'fonte única')) {
+                continue;
+            }
+
+            if (! preg_match('/fonte única de (.+?);/u', $line, $clause)) {
+                $this->fail('Não foi possível isolar a enumeração de chaves de config/monitoria.php na linha '.($index + 1).'.');
+            }
+
+            $clauseText = preg_replace('/\([^)]*\)/', '', $clause[1]) ?? $clause[1];
+
+            foreach (preg_split('/,|\s+e\s+/u', $clauseText) ?: [] as $token) {
+                $token = trim($token, " \t`");
+
+                if (! preg_match('/^[a-z0-9_]+(?:\.[a-z_*]+)*$/', $token)) {
+                    continue;
+                }
+
+                $root = explode('.', $token)[0];
+                $checked++;
+
+                $this->assertArrayHasKey(
+                    $root,
+                    $monitoria,
+                    sprintf(
+                        'config/monitoria.php não possui a chave "%s" citada em docs/TECHNICAL_DOCUMENTATION.md:%d.',
+                        $token,
+                        $index + 1
+                    )
+                );
+            }
+        }
+
+        $this->assertGreaterThanOrEqual(
+            13,
+            $checked,
+            'A documentação deve continuar enumerando as chaves reais de config/monitoria.php.'
+        );
     }
 
     /**
