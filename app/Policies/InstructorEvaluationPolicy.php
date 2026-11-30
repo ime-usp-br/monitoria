@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\InstructorEvaluation;
 use App\Models\User;
+use App\Services\DepartmentScope;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class InstructorEvaluationPolicy
@@ -12,8 +13,15 @@ class InstructorEvaluationPolicy
 
     public function view(User $user, InstructorEvaluation $instructorEvaluation): bool
     {
-        return $this->owns($user, $instructorEvaluation)
-            || $user->hasPermissionTo('Visualizar avaliações dos docentes');
+        if ($this->owns($user, $instructorEvaluation)) {
+            return true;
+        }
+
+        if (! $user->hasPermissionTo('Visualizar avaliações dos docentes')) {
+            return false;
+        }
+
+        return DepartmentScope::allowsRead($user, $instructorEvaluation->schoolclass?->department_id);
     }
 
     public function update(User $user, InstructorEvaluation $instructorEvaluation): bool

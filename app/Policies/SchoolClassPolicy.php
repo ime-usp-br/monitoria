@@ -28,7 +28,20 @@ class SchoolClassPolicy
 
     public function viewEnrollments(User $user, SchoolClass $schoolClass): bool
     {
-        return $user->hasPermissionTo('visualizar todos inscritos')
-            || $schoolClass->isInstructor($user->codpes);
+        if ($schoolClass->isInstructor($user->codpes)) {
+            return true;
+        }
+
+        if (! $user->hasPermissionTo('visualizar todos inscritos')) {
+            return false;
+        }
+
+        if (DepartmentScope::isGlobalReader($user)) {
+            return true;
+        }
+
+        // Membro de Comissão lê apenas inscrições do próprio departamento
+        // (INV-003/RGN-012). Sem Instructor vinculado, nega sem erro.
+        return DepartmentScope::allowsRead($user, $schoolClass->department_id);
     }
 }

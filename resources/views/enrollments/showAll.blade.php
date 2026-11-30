@@ -106,9 +106,20 @@
                                     @endif
                                 </td>
                                 <td class="text-left" style="white-space: nowrap;">
-                                    @foreach($aluno->enrollments->flatMap->others_scholarships->pluck('name')->unique() as $scholarship)
+                                    @php
+                                        $visibleEnrollments = $aluno->enrollments->filter(
+                                            fn ($enrollment) => \App\Services\DepartmentScope::canViewSensitive(Auth::user(), $enrollment->schoolclass)
+                                        );
+                                        $hiddenScholarships = $aluno->enrollments->diff($visibleEnrollments)
+                                            ->flatMap->others_scholarships
+                                            ->isNotEmpty();
+                                    @endphp
+                                    @foreach($visibleEnrollments->flatMap->others_scholarships->pluck('name')->unique() as $scholarship)
                                         {{ $scholarship }} <br/>
                                     @endforeach
+                                    @if($hiddenScholarships)
+                                        ***
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

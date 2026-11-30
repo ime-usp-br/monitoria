@@ -6,8 +6,10 @@ use App\Http\Requests\IndexInstructorRequest;
 use App\Http\Requests\SearchInstructorRequest;
 use App\Models\Instructor;
 use App\Services\AuditLogger;
+use App\Services\DepartmentScope;
 use App\Services\DeletionGuard;
 use App\Services\Replicado\ReplicadoService;
+use Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Session;
@@ -87,6 +89,26 @@ class InstructorController extends Controller
     public function requisitions(Instructor $instructor)
     {
         if(!Gate::allows('visualizar docente')){
+            abort(403);
+        }
+
+        $user = Auth::user();
+
+        // INV-003/RGN-012: Membro de Comissão só lê solicitações docentes do
+        // próprio departamento. Sem Instructor, a leitura é negada sem erro.
+        if (! DepartmentScope::isGlobalReader($user)
+            && ! DepartmentScope::allowsRead($user, $instructor->department_id)) {
+            app(AuditLogger::class)->accessDenied(
+                Instructor::class,
+                $instructor->getKey(),
+                [
+                    'route' => 'instructors.requisitions',
+                    'department_id' => $instructor->department_id,
+                    'viewer_department_id' => DepartmentScope::departmentIdFor($user),
+                ],
+                $user
+            );
+
             abort(403);
         }
 

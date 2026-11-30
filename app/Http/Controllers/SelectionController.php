@@ -54,12 +54,15 @@ class SelectionController extends Controller
             $solicitacoes = Requisition::whereHas('schoolclass', function($q) use($schoolterm){
                 return $q->whereBelongsTo($schoolterm);})->get()->sortBy('schoolclass.department.nomabvset');
         }elseif(Auth::user()->hasRole('Membro Comissão')){
-            $docente = Instructor::where(['codpes'=>Auth::user()->codpes])->first();
+            $departmentId = DepartmentScope::departmentIdFor(Auth::user());
 
-            $departamento = $docente->department;
-
-            $solicitacoes = Requisition::whereHas('schoolclass', function($q) use($departamento, $schoolterm){
-                return $q->whereBelongsTo($departamento)->whereBelongsTo($schoolterm);})->get();
+            if ($departmentId === null) {
+                // Membro sem vínculo de Instructor enxerga lista vazia, sem erro.
+                $solicitacoes = Requisition::whereRaw('1 = 0')->get();
+            } else {
+                $solicitacoes = Requisition::whereHas('schoolclass', function($q) use($departmentId, $schoolterm){
+                    return $q->where('department_id', $departmentId)->whereBelongsTo($schoolterm);})->get();
+            }
         }
 
         return view('selections.index', compact(['solicitacoes','schoolterm']));
@@ -418,6 +421,29 @@ class SelectionController extends Controller
             'instructors',
         ])->findOrFail($schoolclass->id);
 
+        $user = Auth::user();
+
+        // INV-003/RGN-012: Membro de Comissão lê inscrições apenas do próprio
+        // departamento. Docente vinculado à turma continua autorizado.
+        if (! DepartmentScope::isGlobalReader($user)
+            && ! $turma->isInstructor($user->codpes)
+            && ! DepartmentScope::allowsRead($user, $turma->department_id)) {
+            app(AuditLogger::class)->accessDenied(
+                SchoolClass::class,
+                $turma->getKey(),
+                [
+                    'route' => 'selections.enrollments',
+                    'department_id' => $turma->department_id,
+                    'viewer_department_id' => DepartmentScope::departmentIdFor($user),
+                ],
+                $user
+            );
+
+            abort(403);
+        }
+
+        $canViewSensitive = DepartmentScope::canViewSensitive($user, $turma);
+
         // Leitura explícita da relação 1:N: a referência é a de maior
         // prioridade e, no empate, a mais recente (RGN-011). A relação
         // singular é mantida apenas como compatibilidade da view.
@@ -477,6 +503,7 @@ class SelectionController extends Controller
             'requestedNumber',
             'occupiedCount',
             'cotaExcedida',
+            'canViewSensitive',
         ]));
     }
 

@@ -37,6 +37,7 @@ class AuditLogger
     public const SCHOOL_RECORD_WAIVED = 'enrollment.history_waived';
     public const SELF_EVALUATION_SUBMITTED = 'self_evaluation.submitted';
     public const INSTRUCTOR_EVALUATION_SUBMITTED = 'instructor_evaluation.submitted';
+    public const ACCESS_DENIED = 'access.denied';
 
     /**
      * @param  array<string, mixed>|null  $before
@@ -73,6 +74,29 @@ class AuditLogger
             'ip' => $context['ip'],
             'user_agent' => $context['user_agent'],
         ]);
+    }
+
+    /**
+     * Registra tentativa de leitura fora do escopo departamental (CTN-015).
+     * O evento é gravado antes da resposta 403 para que a negativa seja
+     * auditável sem depender do handler de exceções.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function accessDenied(
+        string $entityType,
+        int|string|null $entityId = null,
+        array $context = [],
+        ?User $actor = null
+    ): AuditLog {
+        return $this->record(
+            self::ACCESS_DENIED,
+            $entityType,
+            $entityId,
+            null,
+            array_merge(['denied' => true], $context),
+            $actor
+        );
     }
 
     public function selectionCreated(Selection $selection, ?User $actor = null): AuditLog

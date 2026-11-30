@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\SelfEvaluation;
 use App\Models\User;
+use App\Services\DepartmentScope;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class SelfEvaluationPolicy
@@ -12,8 +13,15 @@ class SelfEvaluationPolicy
 
     public function view(User $user, SelfEvaluation $selfEvaluation): bool
     {
-        return $this->owns($user, $selfEvaluation)
-            || $user->hasPermissionTo('Visualizar auto avaliações');
+        if ($this->owns($user, $selfEvaluation)) {
+            return true;
+        }
+
+        if (! $user->hasPermissionTo('Visualizar auto avaliações')) {
+            return false;
+        }
+
+        return DepartmentScope::allowsRead($user, $selfEvaluation->schoolclass?->department_id);
     }
 
     public function update(User $user, SelfEvaluation $selfEvaluation): bool

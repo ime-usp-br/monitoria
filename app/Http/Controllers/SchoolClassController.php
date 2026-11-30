@@ -366,11 +366,27 @@ class SchoolClassController extends Controller
 
     public function enrollments(SchoolClass $schoolclass)
     {
-        $this->authorize('viewEnrollments', $schoolclass);
+        $user = Auth::user();
+
+        if (! Gate::allows('viewEnrollments', $schoolclass)) {
+            app(AuditLogger::class)->accessDenied(
+                SchoolClass::class,
+                $schoolclass->getKey(),
+                [
+                    'route' => 'schoolclasses.enrollments',
+                    'department_id' => $schoolclass->department_id,
+                    'viewer_department_id' => $user ? DepartmentScope::departmentIdFor($user) : null,
+                ],
+                $user
+            );
+
+            abort(403);
+        }
 
         $turma = $schoolclass;
+        $canViewSensitive = DepartmentScope::canViewSensitive($user, $schoolclass);
 
-        return view('schoolclasses.enrollments', compact('turma'));
+        return view('schoolclasses.enrollments', compact('turma', 'canViewSensitive'));
     }
 
     public function electedTutors($schoolclass)

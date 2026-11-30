@@ -382,7 +382,7 @@ class EnrollmentController extends Controller
                             $query->where('department_id', $departmentId);
                         }
                     })
-                    ->with(['schoolclass', 'others_scholarships']),
+                    ->with(['schoolclass.instructors', 'others_scholarships']),
             ])
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($query) use ($search) {

@@ -3,7 +3,9 @@
 namespace Tests\Feature\Security;
 
 use App\Models\InstructorEvaluation;
+use App\Models\SchoolClass;
 use App\Models\SelfEvaluation;
+use App\Services\AuditLogger;
 use Illuminate\Http\UploadedFile;
 use Tests\Feature\Scenario\ScenarioTestCase;
 
@@ -215,6 +217,62 @@ class AuthorizationMatrixTest extends ScenarioTestCase
         $this->actingAs($env["aluno"])
             ->post("/schoolrecords/download", ["schoolrecord_id" => $env["school_record"]->id])
             ->assertForbidden();
+    }
+
+    public function test_ctn_015_membro_nao_le_inscritos_requisicoes_nem_avaliacoes_de_outro_departamento(): void
+    {
+        $env = $this->seedEnvironment();
+        $instructorMat = $env['class_mat']->instructors()->first();
+
+        $this->actingAs($env['membro'])
+            ->get('/selections/'.$env['class_mat']->id.'/enrollments')
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => AuditLogger::ACCESS_DENIED,
+            'entity_type' => SchoolClass::class,
+            'entity_id' => $env['class_mat']->id,
+        ]);
+
+        $this->actingAs($env['membro'])
+            ->get('/schoolclasses/'.$env['class_mat']->id.'/enrollments')
+            ->assertForbidden();
+
+        $this->actingAs($env['membro'])
+            ->get('/instructors/'.$instructorMat->id.'/requisitions')
+            ->assertForbidden();
+
+        // A mesma leitura é permitida no próprio departamento.
+        $this->actingAs($env['membro'])
+            ->get('/selections/'.$env['class']->id.'/enrollments')
+            ->assertOk();
+
+        $this->actingAs($env['membro'])
+            ->get('/instructors/'.$env['instructor']->id.'/requisitions')
+            ->assertOk();
+    }
+
+    public function test_ctn_015_membro_sem_instructor_e_negado_sem_erro_interno(): void
+    {
+        $env = $this->seedEnvironment();
+        $membroSemVinculo = $this->createUser('Membro Comissão');
+
+        $this->actingAs($membroSemVinculo)
+            ->get('/selections/'.$env['class']->id.'/enrollments')
+            ->assertForbidden();
+
+        $this->actingAs($membroSemVinculo)
+            ->get('/schoolclasses/'.$env['class']->id.'/enrollments')
+            ->assertForbidden();
+
+        $this->actingAs($membroSemVinculo)
+            ->get('/instructors/'.$env['instructor']->id.'/requisitions')
+            ->assertForbidden();
+
+        $this->actingAs($membroSemVinculo)
+            ->get('/enrollments/showAll')
+            ->assertOk()
+            ->assertViewHas('alunos', fn ($alunos) => $alunos->total() === 0);
     }
 
     private function requisitionPayload(int $requestedNumber = 1): array

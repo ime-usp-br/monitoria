@@ -39,6 +39,9 @@
 
                         </thead>
                     @foreach($docente->getRequests() as $solicitacao)
+                        @php
+                            $canViewSensitive = \App\Services\DepartmentScope::canViewSensitive(Auth::user(), $solicitacao->schoolclass);
+                        @endphp
                         <tr>
                             <td class="text-center">{{ $solicitacao->schoolclass->coddis }}</td>
                             <td class="text-center">{{ $solicitacao->schoolclass->codtur }}</td>
@@ -51,13 +54,23 @@
                             </td>
                             <td>{{$solicitacao->getPriority()}}</td>
                             <td class="text-left" style="white-space: nowrap;">
-                                @if($solicitacao->recommendations)
-                                    @foreach($solicitacao->recommendations as $indicacao)
-                                        {{ $indicacao->student->getNomAbrev() }} <br/>
-                                    @endforeach
+                                @if($canViewSensitive)
+                                    @if($solicitacao->recommendations)
+                                        @foreach($solicitacao->recommendations as $indicacao)
+                                            {{ $indicacao->student->getNomAbrev() }} <br/>
+                                        @endforeach
+                                    @endif
+                                @else
+                                    ***
                                 @endif
                             </td>
-                            <td class="text-left">{!! nl2br(e($solicitacao->comments)) !!}</td>
+                            <td class="text-left">
+                                @if($canViewSensitive)
+                                    {!! nl2br(e($solicitacao->comments)) !!}
+                                @else
+                                    ***
+                                @endif
+                            </td>
                             <td class="text-center">
                                 @if($solicitacao->schoolclass->enrollments()->exists())
                                     <a href="{{ route('schoolclasses.enrollments', $solicitacao->schoolclass) }}" class="btn btn-outline-dark btn-sm">Inscritos</a>

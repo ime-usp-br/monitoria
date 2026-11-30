@@ -4,6 +4,10 @@
 
 @section('content')
 @parent
+@php
+    $canViewSensitive = $canViewSensitive ?? \App\Services\DepartmentScope::canViewSensitive(Auth::user(), $turma);
+    $maskedValue = '***';
+@endphp
 <div id="layout_conteudo">
     <div class="justify-content-center">
         <div class="col-md-12">
@@ -66,7 +70,7 @@
                             <td class="text-center">{{ $inscricao->disponibilidade_noturno ? 'Sim' : 'Não'}}</td>
                             <td class="text-center">{{ $inscricao->preferencia_horario }}</td>
                             <td class="text-center">{{ $inscricao->voluntario ? 'Sim' : 'Não'}}</td>
-                            <td class="text-center">{{ $inscricao->observacoes }}</td>
+                            <td class="text-center">{{ $canViewSensitive ? $inscricao->observacoes : $maskedValue }}</td>
                             <td class="text-center">
                                 @if($turma->requisition)
                                     {{ $turma->requisition->isStudentRecommended($inscricao->student) ? 'Sim' : 'Não' }} <br/>

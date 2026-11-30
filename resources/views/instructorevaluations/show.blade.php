@@ -4,6 +4,12 @@
 
 @section('content')
 @parent
+@php
+    $viewer = Auth::user();
+    $ownsEvaluation = $viewer && $ie->instructor && (string) $viewer->codpes === (string) $ie->instructor->codpes;
+    $canViewSensitive = $ownsEvaluation || \App\Services\DepartmentScope::canViewSensitive($viewer, $ie->schoolclass);
+    $maskedValue = '***';
+@endphp
 <div id="layout_conteudo">
     <div class="justify-content-center">
         <div class="col-12">
@@ -111,7 +117,11 @@
                                 <label>{{ $ie->comments ? "Comentários" : "Não foram feitos comentários" }}:</label>
                             </div>
                             <div class="col-lg-auto">
-                                {!! nl2br(e($ie->comments)) !!}
+                                @if($canViewSensitive)
+                                    {!! nl2br(e($ie->comments)) !!}
+                                @else
+                                    {{ $maskedValue }}
+                                @endif
                             </div>
                         </div>
                     </div>

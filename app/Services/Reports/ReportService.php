@@ -7,6 +7,8 @@ use App\Models\Course;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
+use App\Models\User;
+use App\Services\DepartmentScope;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -24,18 +26,38 @@ class ReportService
         'MAT' => 'Matemática',
     ];
 
-    public function forTerm(SchoolTerm $term): ReportData
+    public function forTerm(SchoolTerm $term, ?User $viewer = null): ReportData
     {
-        $classes = SchoolClass::where('school_term_id', $term->getKey())
-            ->with([
-                'department',
-                'requisitions.instructor',
-                'requisitions.activities',
-                'selections.student',
-                'selections.enrollment',
-                'enrollments.student',
-            ])
-            ->get();
+        // INV-003/RGN-012: Membro de Comissão só enxerga o próprio
+        // departamento. Sem Instructor vinculado, o relatório é vazio.
+        if ($viewer !== null && DepartmentScope::restrictsToDepartment($viewer)) {
+            $departmentId = DepartmentScope::departmentIdFor($viewer);
+
+            $classes = $departmentId === null
+                ? collect()
+                : SchoolClass::where('school_term_id', $term->getKey())
+                    ->where('department_id', $departmentId)
+                    ->with([
+                        'department',
+                        'requisitions.instructor',
+                        'requisitions.activities',
+                        'selections.student',
+                        'selections.enrollment',
+                        'enrollments.student',
+                    ])
+                    ->get();
+        } else {
+            $classes = SchoolClass::where('school_term_id', $term->getKey())
+                ->with([
+                    'department',
+                    'requisitions.instructor',
+                    'requisitions.activities',
+                    'selections.student',
+                    'selections.enrollment',
+                    'enrollments.student',
+                ])
+                ->get();
+        }
 
         $coursesByStudent = Course::where('schoolterm_id', $term->getKey())
             ->get()

@@ -54,19 +54,19 @@ class ReportPdfCache
         'config/monitoria.php',
     ];
 
-    public function isValid(int $termId, string $type = 'internal'): bool
+    public function isValid(int $termId, string $type = 'internal', ?string $scope = null): bool
     {
-        return Cache::has($this->cacheKey($termId, $type)) && File::exists($this->pdfPath($termId, $type));
+        return Cache::has($this->cacheKey($termId, $type, null, $scope)) && File::exists($this->pdfPath($termId, $type, $scope));
     }
 
-    public function read(int $termId, string $type = 'internal'): ?string
+    public function read(int $termId, string $type = 'internal', ?string $scope = null): ?string
     {
-        if (! $this->isValid($termId, $type)) {
+        if (! $this->isValid($termId, $type, $scope)) {
             return null;
         }
 
-        $content = File::get($this->pdfPath($termId, $type));
-        $expected = Cache::get($this->cacheKey($termId, $type));
+        $content = File::get($this->pdfPath($termId, $type, $scope));
+        $expected = Cache::get($this->cacheKey($termId, $type, null, $scope));
 
         if (is_string($expected) && ! hash_equals($expected, hash('sha256', $content))) {
             return null;
@@ -87,21 +87,22 @@ class ReportPdfCache
      *
      * @param  callable(): string  $callback
      */
-    public function remember(int $termId, string $type, callable $callback): string
+    public function remember(int $termId, string $type, callable $callback, ?string $scope = null): string
     {
-        $cached = $this->read($termId, $type);
+        $cached = $this->read($termId, $type, $scope);
         if ($cached !== null) {
             return $cached;
         }
 
-        $lock = Cache::lock('report:pdf:'.$termId.':'.$type, self::LOCK_TTL_SECONDS);
+        $lockKey = 'report:pdf:'.$termId.':'.$type.($scope !== null ? ':'.$scope : '');
+        $lock = Cache::lock($lockKey, self::LOCK_TTL_SECONDS);
 
         // O lock é adquirido e liberado explicitamente no finally para que
         // uma exceção no callback não deixe a trava presa até o TTL.
         $lock->block(self::LOCK_WAIT_SECONDS);
 
         try {
-            $cached = $this->read($termId, $type);
+            $cached = $this->read($termId, $type, $scope);
             if ($cached !== null) {
                 return $cached;
             }
@@ -114,7 +115,7 @@ class ReportPdfCache
                 $content = $callback();
 
                 if (hash_equals($fingerprint, $this->hashFor($termId))) {
-                    $this->store($termId, $type, $content, $fingerprint);
+                    $this->store($termId, $type, $content, $fingerprint, $scope);
 
                     return $content;
                 }
@@ -132,15 +133,17 @@ class ReportPdfCache
      * uma mudança concorrente entre a geração e o store produz uma chave que
      * falha o `isValid()` vigente e força nova geração.
      */
-    public function store(int $termId, string $type, string $content, ?string $fingerprint = null): void
+    public function store(int $termId, string $type, string $content, ?string $fingerprint = null, ?string $scope = null): void
     {
         $hash = $fingerprint ?? $this->hashFor($termId);
 
-        File::ensureDirectoryExists(dirname($this->pdfPath($termId, $type)));
-        File::put($this->pdfPath($termId, $type), $content);
-        File::put($this->pdfPath($termId, $type).'.sha256', hash('sha256', $content));
+        $path = $this->pdfPath($termId, $type, $scope);
 
-        Cache::forever($this->cacheKey($termId, $type, $hash), hash('sha256', $content));
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, $content);
+        File::put($path.'.sha256', hash('sha256', $content));
+
+        Cache::forever($this->cacheKey($termId, $type, $hash, $scope), hash('sha256', $content));
     }
 
     public function invalidate(int $termId): void
@@ -154,9 +157,10 @@ class ReportPdfCache
         }
     }
 
-    public function cacheKey(int $termId, string $type = 'internal', ?string $hash = null): string
+    public function cacheKey(int $termId, string $type = 'internal', ?string $hash = null, ?string $scope = null): string
     {
-        return 'report:'.$type.':'.$termId.':'.($hash ?? $this->hashFor($termId));
+        return 'report:'.$type.':'.$termId.':'.($hash ?? $this->hashFor($termId))
+            .($scope !== null ? ':'.$scope : '');
     }
 
     /**
@@ -167,9 +171,10 @@ class ReportPdfCache
      * enquanto o estado não mudar; um estado novo produz outro caminho, de
      * modo que o arquivo antigo nunca é servido como atual (DTC-002/INV-008).
      */
-    public function generationPath(int $termId, string $type = 'internal'): string
+    public function generationPath(int $termId, string $type = 'internal', ?string $scope = null): string
     {
-        return 'reports/generations/'.$type.'-'.$termId.'-'.$this->hashFor($termId).'.pdf';
+        return 'reports/generations/'.$type.'-'.$termId.'-'.$this->hashFor($termId)
+            .($scope !== null ? '-'.$scope : '').'.pdf';
     }
 
     public function hashFor(int $termId): string
@@ -232,10 +237,10 @@ class ReportPdfCache
         ]);
     }
 
-    private function pdfPath(int $termId, string $type): string
+    private function pdfPath(int $termId, string $type, ?string $scope = null): string
     {
         $suffix = $type === 'internal' ? '' : '-'.$type;
 
-        return storage_path('app/reports/'.$termId.$suffix.'.pdf');
+        return storage_path('app/reports/'.$termId.$suffix.($scope !== null ? '-'.$scope : '').'.pdf');
     }
 }

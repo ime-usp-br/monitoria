@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\InstructorEvaluation;
 use App\Models\SchoolTerm;
 use App\Services\AuditLogger;
+use App\Services\DepartmentScope;
 use App\Services\SchoolTermLocator;
 use App\Support\PublicLink;
 use App\Models\Selection;
@@ -48,9 +49,25 @@ class InstructorEvaluationController extends Controller
             return back();
         }
 
-        $ies = InstructorEvaluation::whereHas("schoolterm", function($query)use($schoolterm){
+        $query = InstructorEvaluation::whereHas("schoolterm", function($query)use($schoolterm){
             $query->where(["year"=>$schoolterm->year,"period"=>$schoolterm->period]);
-        })->get()->sortBy("instructor.nompes");
+        });
+
+        $user = Auth::user();
+
+        if (DepartmentScope::restrictsToDepartment($user)) {
+            $departmentId = DepartmentScope::departmentIdFor($user);
+
+            if ($departmentId === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereHas('schoolclass', function ($query) use ($departmentId) {
+                    $query->where('department_id', $departmentId);
+                });
+            }
+        }
+
+        $ies = $query->get()->sortBy("instructor.nompes");
 
         return view("instructorevaluations.index", compact(["ies", "schoolterm"]));
     }
@@ -213,16 +230,25 @@ class InstructorEvaluationController extends Controller
      */
     public function show(InstructorEvaluation $instructorevaluation)
     {
-        if(Auth::check()){
-            if(Auth::user()->hasRole("Docente")){
-                if($instructorevaluation->instructor->codpes != Auth::user()->codpes){
-                    abort(403);
-                }
-            }elseif(!Gate::allows('Visualizar avaliações dos docentes')){
-                abort(403);
-            }
-        }else{
+        if(!Auth::check()){
             return redirect("login");
+        }
+
+        $user = Auth::user();
+
+        if(!Gate::allows('view', $instructorevaluation)){
+            app(AuditLogger::class)->accessDenied(
+                InstructorEvaluation::class,
+                $instructorevaluation->getKey(),
+                [
+                    'route' => 'instructorevaluations.show',
+                    'department_id' => $instructorevaluation->schoolclass?->department_id,
+                    'viewer_department_id' => DepartmentScope::departmentIdFor($user),
+                ],
+                $user
+            );
+
+            abort(403);
         }
 
         return view("instructorevaluations.show", ["ie"=>$instructorevaluation]);

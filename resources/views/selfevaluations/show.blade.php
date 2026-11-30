@@ -4,6 +4,12 @@
 
 @section('content')
 @parent
+@php
+    $viewer = Auth::user();
+    $ownsEvaluation = $viewer && (string) $viewer->codpes === (string) $se->student->codpes;
+    $canViewSensitive = $ownsEvaluation || \App\Services\DepartmentScope::canViewSensitive($viewer, $se->schoolclass);
+    $maskedValue = '***';
+@endphp
 <div id="layout_conteudo">
     <div class="justify-content-center">
         <div class="col-12">
@@ -95,7 +101,11 @@
                                 <label>Atividades além do atendimento aos alunos e correção de listas de exercícios:</label>
                             </div>
                             <div class="col-lg-auto">
-                                {!! nl2br(e($se->secondary_activity)) !!}
+                                @if($canViewSensitive)
+                                    {!! nl2br(e($se->secondary_activity)) !!}
+                                @else
+                                    {{ $maskedValue }}
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -108,7 +118,11 @@
                             </div>
                             @if($se->workload_reason)
                                 <div class="col-lg-auto">
-                                    {!! nl2br(e($se->workload_reason)) !!}
+                                    @if($canViewSensitive)
+                                        {!! nl2br(e($se->workload_reason)) !!}
+                                    @else
+                                        {{ $maskedValue }}
+                                    @endif
                                 </div>
                             @endif
                         </div>
@@ -123,7 +137,11 @@
                             </div>
                             @if($se->comments)
                                 <div class="col-lg-auto">
-                                    {!! nl2br(e($se->comments)) !!}
+                                    @if($canViewSensitive)
+                                        {!! nl2br(e($se->comments)) !!}
+                                    @else
+                                        {{ $maskedValue }}
+                                    @endif
                                 </div>
                             @endif
                         </div>

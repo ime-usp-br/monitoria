@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Security;
 
+use App\Services\DepartmentScope;
 use App\Support\PermissionMatrix;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Role;
 use Tests\Feature\Scenario\ScenarioTestCase;
 
@@ -83,6 +85,36 @@ class PermissionMatrixTest extends ScenarioTestCase
         $secretaria = Role::findByName('Secretaria');
         $this->assertTrue($secretaria->hasPermissionTo('registrar frequencia'));
         $this->assertTrue($secretaria->hasPermissionTo('visualizar monitor de fila'));
+    }
+
+    public function test_ctn_015_o_escopo_departamental_do_membro_incide_na_policy_de_inscritos(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $this->assertSame($env['department_mac']->id, DepartmentScope::departmentIdFor($env['membro']));
+        $this->assertTrue(DepartmentScope::allowsRead($env['membro'], $env['class']->department_id));
+        $this->assertFalse(DepartmentScope::allowsRead($env['membro'], $env['class_mat']->department_id));
+
+        $this->assertTrue(Gate::forUser($env['membro'])->allows('viewEnrollments', $env['class']));
+        $this->assertFalse(Gate::forUser($env['membro'])->allows('viewEnrollments', $env['class_mat']));
+
+        $this->assertTrue(Gate::forUser($env['secretaria'])->allows('viewEnrollments', $env['class_mat']));
+        $this->assertTrue(Gate::forUser($env['presidente'])->allows('viewEnrollments', $env['class_mat']));
+
+        $semVinculo = $this->createUser('Membro Comissão');
+        $this->assertNull(DepartmentScope::departmentIdFor($semVinculo));
+        $this->assertFalse(Gate::forUser($semVinculo)->allows('viewEnrollments', $env['class']));
+    }
+
+    public function test_ctn_016_mascaramento_so_para_quem_nao_e_responsavel_pela_turma(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $this->assertFalse(DepartmentScope::canViewSensitive($env['membro'], $env['class']));
+        $this->assertTrue(DepartmentScope::canViewSensitive($env['docente'], $env['class']));
+        $this->assertTrue(DepartmentScope::canViewSensitive($env['secretaria'], $env['class']));
+        $this->assertTrue(DepartmentScope::canViewSensitive($env['presidente'], $env['class']));
+        $this->assertFalse(DepartmentScope::canViewSensitive($env['membro_mat'], $env['class']));
     }
 
     public function test_only_administrator_has_the_administrator_role_permission_set(): void

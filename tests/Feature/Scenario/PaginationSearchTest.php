@@ -39,6 +39,22 @@ class PaginationSearchTest extends ScenarioTestCase
         $this->assertSame(0, $missing->viewData('inscricoes')->total());
     }
 
+    public function test_ctn_015_busca_de_inscritos_da_selecao_respeita_departamento_do_membro(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $own = $this->actingAs($env['membro'])
+            ->get('/selections/'.$env['class']->id.'/enrollments?search=Aluno');
+
+        $own->assertOk();
+        $this->assertInstanceOf(LengthAwarePaginator::class, $own->viewData('inscricoes'));
+        $this->assertSame(1, $own->viewData('inscricoes')->total());
+
+        $this->actingAs($env['membro'])
+            ->get('/selections/'.$env['class_mat']->id.'/enrollments?search=Aluno')
+            ->assertForbidden();
+    }
+
     public function test_atestados_pagina_e_busca_no_servidor(): void
     {
         $env = $this->seedEnvironment();

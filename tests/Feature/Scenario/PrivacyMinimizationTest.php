@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Enums\SelectionStatus;
 use App\Models\Instructor;
+use App\Models\InstructorEvaluation;
+use App\Models\Scholarship;
+use App\Models\SelfEvaluation;
 use App\Models\Student;
 use App\Services\Reports\ReportService;
 use Illuminate\Support\Facades\File;
@@ -69,6 +73,145 @@ class PrivacyMinimizationTest extends ScenarioTestCase
         $this->actingAs($env['secretaria'])
             ->post('/schoolrecords/download', ['schoolrecord_id' => $otherRecord->id])
             ->assertOk();
+    }
+
+    public function test_ctn_016_campos_sensiveis_sao_mascarados_para_membro_nao_envolvido(): void
+    {
+        $env = $this->seedEnvironment();
+        $scholarship = Scholarship::first();
+
+        $env['enrollment']->update(['observacoes' => 'Texto livre sensivel do aluno']);
+        $env['enrollment']->others_scholarships()->attach($scholarship);
+
+        $env['requisition']->update(['comments' => 'Comentario sensivel do docente']);
+        $env['requisition']->others_scholarships()->attach($scholarship);
+
+        $this->createSelection([
+            'enrollment_id' => $env['enrollment']->id,
+            'sitatl' => SelectionStatus::Desligado->value,
+            'motdes' => 'Motivo sensivel de desligamento',
+        ]);
+
+        // Membro do mesmo departamento, mas sem vínculo com a turma: need-to-know.
+        $masked = $this->actingAs($env['membro'])->get('/selections/'.$env['class']->id.'/enrollments');
+        $masked->assertOk();
+        $masked->assertDontSee('Texto livre sensivel do aluno');
+        $masked->assertDontSee('Comentario sensivel do docente');
+        $masked->assertDontSee('Motivo sensivel de desligamento');
+        $masked->assertDontSee($scholarship->name);
+        $masked->assertSee('***');
+
+        // Membro que é docente responsável pela turma vê o conteúdo.
+        $instructorEnvolvido = $this->createInstructor(['department_id' => $env['department_mac']->id]);
+        $env['class']->instructors()->attach($instructorEnvolvido);
+        $membroEnvolvido = $this->createUser('Membro Comissão', ['codpes' => $instructorEnvolvido->codpes]);
+
+        $visible = $this->actingAs($membroEnvolvido)->get('/selections/'.$env['class']->id.'/enrollments');
+        $visible->assertOk();
+        $visible->assertSee('Texto livre sensivel do aluno');
+        $visible->assertSee('Comentario sensivel do docente');
+        $visible->assertSee('Motivo sensivel de desligamento');
+        $visible->assertSee($scholarship->name);
+    }
+
+    public function test_ctn_016_mascaramento_em_inscritos_da_turma_para_membro_nao_envolvido(): void
+    {
+        $env = $this->seedEnvironment();
+        $env['enrollment']->update(['observacoes' => 'Texto livre da inscricao da turma']);
+
+        // Membro do mesmo departamento, mas sem vínculo com a turma: need-to-know.
+        $masked = $this->actingAs($env['membro'])
+            ->get('/schoolclasses/'.$env['class']->id.'/enrollments');
+        $masked->assertOk();
+        $masked->assertDontSee('Texto livre da inscricao da turma');
+        $masked->assertSee('***');
+
+        // Docente responsável pela turma vê o conteúdo livre.
+        $visible = $this->actingAs($env['docente'])
+            ->get('/schoolclasses/'.$env['class']->id.'/enrollments');
+        $visible->assertOk();
+        $visible->assertSee('Texto livre da inscricao da turma');
+
+        // `electedTutors` exige `registrar frequencia`, ausente em Membro:
+        // a rota não é superfície de vazamento para não envolvidos.
+        $this->actingAs($env['membro'])
+            ->get('/schoolclasses/'.$env['class']->id.'/electedTutors')
+            ->assertForbidden();
+    }
+
+    public function test_ctn_016_bolsas_da_listagem_geral_sao_mascaradas_para_membro_nao_envolvido(): void
+    {
+        $env = $this->seedEnvironment();
+        $scholarship = Scholarship::first();
+
+        $env['enrollment']->others_scholarships()->attach($scholarship);
+
+        $masked = $this->actingAs($env['membro'])->get('/enrollments/showAll?periodoId='.$env['term']->id);
+        $masked->assertOk();
+        $masked->assertDontSee($scholarship->name);
+        $masked->assertSee('***');
+
+        $visible = $this->actingAs($env['secretaria'])->get('/enrollments/showAll?periodoId='.$env['term']->id);
+        $visible->assertOk();
+        $visible->assertSee($scholarship->name);
+    }
+
+    public function test_ctn_015_listagens_de_avaliacoes_respeitam_departamento_do_membro(): void
+    {
+        $env = $this->seedEnvironment();
+
+        $selectionMac = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+
+        $studentMat = $this->createStudent(['nompes' => 'Aluno MAT']);
+        $enrollmentMat = $this->createEnrollment([
+            'student_id' => $studentMat->id,
+            'school_class_id' => $env['class_mat']->id,
+        ]);
+        $selectionMat = $this->createSelection(['enrollment_id' => $enrollmentMat->id]);
+
+        $selfMac = SelfEvaluation::create([
+            'selection_id' => $selectionMac->id,
+            'student_amount' => 1,
+            'homework_amount' => 1,
+            'workload' => 1,
+        ]);
+        $selfMat = SelfEvaluation::create([
+            'selection_id' => $selectionMat->id,
+            'student_amount' => 2,
+            'homework_amount' => 2,
+            'workload' => 2,
+        ]);
+
+        $ieMac = InstructorEvaluation::create([
+            'selection_id' => $selectionMac->id,
+            'ease_of_contact' => 0,
+            'efficiency' => 0,
+            'reliability' => 0,
+            'overall' => 0,
+        ]);
+        $ieMat = InstructorEvaluation::create([
+            'selection_id' => $selectionMat->id,
+            'ease_of_contact' => 1,
+            'efficiency' => 1,
+            'reliability' => 1,
+            'overall' => 1,
+        ]);
+
+        $macSelf = $this->actingAs($env['membro'])->get('/selfevaluations');
+        $macSelf->assertOk();
+        $this->assertSame([$selfMac->id], $macSelf->viewData('ses')->pluck('id')->all());
+
+        $matSelf = $this->actingAs($env['membro_mat'])->get('/selfevaluations');
+        $matSelf->assertOk();
+        $this->assertSame([$selfMat->id], $matSelf->viewData('ses')->pluck('id')->all());
+
+        $macIe = $this->actingAs($env['membro'])->get('/instructorevaluations');
+        $macIe->assertOk();
+        $this->assertSame([$ieMac->id], $macIe->viewData('ies')->pluck('id')->all());
+
+        $matIe = $this->actingAs($env['membro_mat'])->get('/instructorevaluations');
+        $matIe->assertOk();
+        $this->assertSame([$ieMat->id], $matIe->viewData('ies')->pluck('id')->all());
     }
 
     public function test_dados_sensiveis_foram_removidos_dos_modelos(): void

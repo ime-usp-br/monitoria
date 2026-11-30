@@ -8,6 +8,8 @@
     $termoDaTurma = $turma->schoolterm;
     $periodoEncerrado = $termoDaTurma?->status_enum === \App\Enums\SchoolTermStatus::Encerrado;
     $podeUsarExcecao = $periodoEncerrado && Auth::user()->hasRole(['Secretaria', 'Administrador']);
+    $canViewSensitive = $canViewSensitive ?? \App\Services\DepartmentScope::canViewSensitive(Auth::user(), $turma);
+    $maskedValue = '***';
 @endphp
 <div id="layout_conteudo">
     <div class="justify-content-center">
@@ -50,11 +52,21 @@
                             @endif
                         </td>
                         <td class="text-left" style="white-space: nowrap;">
-                            @foreach($turma->requisition->others_scholarships as $scholarship)
-                                {{ $scholarship->name }} <br/>
-                            @endforeach
+                            @if($canViewSensitive)
+                                @foreach($turma->requisition->others_scholarships as $scholarship)
+                                    {{ $scholarship->name }} <br/>
+                                @endforeach
+                            @else
+                                {{ $maskedValue }}
+                            @endif
                         </td>
-                        <td class="text-left">{!! nl2br(e($turma->requisition->comments)) !!}</td>
+                        <td class="text-left">
+                            @if($canViewSensitive)
+                                {!! nl2br(e($turma->requisition->comments)) !!}
+                            @else
+                                {{ $maskedValue }}
+                            @endif
+                        </td>
                     </tr>
                 </table> <br/>
 
@@ -148,18 +160,22 @@
                             <td>{{ $inscricao->preferencia_horario }}</td>
                             <td>{{ $inscricao->voluntario ? 'Sim' : 'Não'}}</td>
                             <td class="text-left" style="white-space: nowrap;">
-                                @foreach($inscricao->others_scholarships as $scholarship)
-                                    {{ $scholarship->name }} <br/>
-                                @endforeach
+                                @if($canViewSensitive)
+                                    @foreach($inscricao->others_scholarships as $scholarship)
+                                        {{ $scholarship->name }} <br/>
+                                    @endforeach
+                                @else
+                                    {{ $maskedValue }}
+                                @endif
                             </td>
                             <td class="text-left">
                                 @if($inscricao->selection)
                                     @if($inscricao->selection->sitatl == "Desligado")
                                         Esta pessoa foi eleita monitora desta disciplina, mas foi desligada
-                                        {{ " em ".$inscricao->selection->dtafimvin." por ".$inscricao->selection->motdes."."}}<br>
+                                        {{ " em ".$inscricao->selection->dtafimvin." por ".($canViewSensitive ? $inscricao->selection->motdes : $maskedValue)."."}}<br>
                                     @endif
                                 @endif
-                                {{ $inscricao->observacoes }}
+                                {{ $canViewSensitive ? $inscricao->observacoes : $maskedValue }}
                             </td>
                             <td>
                                 @if($turma->requisition)

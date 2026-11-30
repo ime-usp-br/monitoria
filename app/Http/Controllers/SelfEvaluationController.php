@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\SelfEvaluation;
 use App\Models\SchoolTerm;
 use App\Services\AuditLogger;
+use App\Services\DepartmentScope;
 use App\Services\SchoolTermLocator;
 use App\Support\PublicLink;
 use App\Models\Selection;
@@ -49,9 +50,25 @@ class SelfEvaluationController extends Controller
             return back();
         }
 
-        $ses = SelfEvaluation::whereHas("schoolterm", function($query)use($schoolterm){
+        $query = SelfEvaluation::whereHas("schoolterm", function($query)use($schoolterm){
             $query->where(["year"=>$schoolterm->year,"period"=>$schoolterm->period]);
-        })->get();
+        });
+
+        $user = Auth::user();
+
+        if (DepartmentScope::restrictsToDepartment($user)) {
+            $departmentId = DepartmentScope::departmentIdFor($user);
+
+            if ($departmentId === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereHas('schoolclass', function ($query) use ($departmentId) {
+                    $query->where('department_id', $departmentId);
+                });
+            }
+        }
+
+        $ses = $query->get();
 
         return view("selfevaluations.index", compact(["ses", "schoolterm"]));
     }
@@ -200,16 +217,25 @@ class SelfEvaluationController extends Controller
      */
     public function show(SelfEvaluation $selfevaluation)
     {
-        if(Auth::check()){
-            if(Auth::user()->hasRole("Aluno")){
-                if((string) $selfevaluation->student->codpes !== (string) Auth::user()->codpes){
-                    abort(403);
-                }
-            }elseif(!Gate::allows('Visualizar auto avaliações')){
-                abort(403);
-            }
-        }else{
+        if(!Auth::check()){
             return redirect("login");
+        }
+
+        $user = Auth::user();
+
+        if(!Gate::allows('view', $selfevaluation)){
+            app(AuditLogger::class)->accessDenied(
+                SelfEvaluation::class,
+                $selfevaluation->getKey(),
+                [
+                    'route' => 'selfevaluations.show',
+                    'department_id' => $selfevaluation->schoolclass?->department_id,
+                    'viewer_department_id' => DepartmentScope::departmentIdFor($user),
+                ],
+                $user
+            );
+
+            abort(403);
         }
 
         return view("selfevaluations.show", ["se"=>$selfevaluation]);

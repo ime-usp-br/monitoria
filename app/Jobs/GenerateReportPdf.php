@@ -4,6 +4,8 @@ namespace App\Jobs;
 
 use App\Models\ReportGeneration;
 use App\Models\SchoolTerm;
+use App\Models\User;
+use App\Services\DepartmentScope;
 use App\Services\Reports\ReportGraphService;
 use App\Services\Reports\ReportPdfCache;
 use App\Services\Reports\ReportPdfRenderer;
@@ -66,16 +68,26 @@ class GenerateReportPdf implements ShouldQueue
         try {
             $cache = app(ReportPdfCache::class);
 
-            $content = $cache->remember((int) $term->getKey(), 'internal', function () use ($term) {
+            // O relatório respeita o escopo departamental de quem o solicitou
+            // (INV-003/RGN-012). O escopo também entra na chave de cache para
+            // um PDF recortado nunca ser servido a um leitor global.
+            $viewer = User::find($generation->requested_by_user_id);
+            $scope = null;
+
+            if ($viewer !== null && DepartmentScope::restrictsToDepartment($viewer)) {
+                $scope = 'dept-'.(DepartmentScope::departmentIdFor($viewer) ?? 'none');
+            }
+
+            $content = $cache->remember((int) $term->getKey(), 'internal', function () use ($term, $viewer) {
                 app(ReportGraphService::class)->generate($term);
 
                 return app(ReportPdfRenderer::class)->render(
                     'reports.latex',
-                    app(ReportService::class)->forTerm($term)
+                    app(ReportService::class)->forTerm($term, $viewer)
                 );
-            });
+            }, $scope);
 
-            $relativePath = $cache->generationPath((int) $term->getKey(), 'internal');
+            $relativePath = $cache->generationPath((int) $term->getKey(), 'internal', $scope);
             $absolutePath = storage_path('app/'.ltrim($relativePath, '/'));
 
             File::ensureDirectoryExists(dirname($absolutePath));
