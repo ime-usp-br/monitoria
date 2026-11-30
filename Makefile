@@ -20,7 +20,7 @@ WEB_NETWORK ?= web
 DEPLOY_COMPOSE = $(COMPOSE) -p $(COMPOSE_PROJECT_NAME) -f $(COMPOSE_FILE)
 TEST_COMPOSE = $(COMPOSE) -f $(TEST_COMPOSE_FILE)
 
-.PHONY: help build up down ps logs migrate seed test health config config-test \
+.PHONY: help build up down ps logs migrate seed test test-p0 health config config-test \
         prod-check shell db-check backup-db restore-db backup-full restore-full backup-rto scheduler-logs scheduler-status \
         release deploy rollback deploy-network iac-check
 
@@ -31,6 +31,7 @@ help:
 	@echo "  make migrate      Roda migrations no serviço app"
 	@echo "  make seed         Roda seeders (bloqueado em prod)"
 	@echo "  make test         Executa a suíte isolada (docker-compose.test.yml)"
+	@echo "  make test-p0      Subconjunto P0 com fila database e worker (DOS-024)"
 	@echo "  make logs         Acompanha logs dos serviços"
 	@echo "  make ps           Status dos serviços"
 	@echo "  make health       Valida liveness (/up) e readiness (/ready) via nginx"
@@ -77,6 +78,12 @@ seed:
 
 test:
 	@$(TEST_COMPOSE) run --rm --build test; \
+	rc=$$?; \
+	$(TEST_COMPOSE) down -v --remove-orphans; \
+	exit $$rc
+
+test-p0:
+	@$(TEST_COMPOSE) run --rm --build p0; \
 	rc=$$?; \
 	$(TEST_COMPOSE) down -v --remove-orphans; \
 	exit $$rc

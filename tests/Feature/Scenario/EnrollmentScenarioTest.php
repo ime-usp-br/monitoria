@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Enums\SelectionStatus;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SchoolRecord;
@@ -338,6 +339,67 @@ class EnrollmentScenarioTest extends ScenarioTestCase
 
         $this->assertDatabaseMissing('enrollments', ['id' => $e1->id]);
         $this->assertDatabaseMissing('enrollments', ['id' => $e2->id]);
+    }
+
+    /**
+     * CTN-024 — depois de uma seleção `Recusado`, o aluno pode solicitar nova
+     * inscrição em outra disciplina sem erro 500 e mantendo o histórico.
+     */
+    public function test_ctn_024_reinscricao_apos_recusa_libera_limite_sem_erro_500()
+    {
+        $env = $this->seedEnvironment(['max_enrollments' => 1, 'enrollment' => false]);
+        $term = $env['term'];
+
+        $recusada = $this->createEnrollment([
+            'student_id' => $env['student']->id,
+            'school_class_id' => $env['class']->id,
+        ]);
+        $selection = $this->createSelection([
+            'enrollment_id' => $recusada->id,
+            'sitatl' => SelectionStatus::Recusado->value,
+        ]);
+
+        $target = $this->createSchoolClass(['school_term_id' => $term->id, 'coddis' => 'MAC0202']);
+
+        $this->actingAs($env['aluno'])->from('/enrollments')
+            ->post('/enrollments', [
+                'school_class_id' => $target->id,
+                'preferencia_horario' => 'Manhã',
+            ])
+            ->assertRedirect('/enrollments');
+
+        $this->assertDatabaseHas('enrollments', [
+            'student_id' => $env['student']->id,
+            'school_class_id' => $target->id,
+        ]);
+        $this->assertDatabaseHas('selections', [
+            'id' => $selection->id,
+            'sitatl' => SelectionStatus::Recusado->value,
+        ]);
+    }
+
+    /**
+     * CTN-024 — a exclusão da inscrição recusada é respondida sem erro 500 e
+     * não apaga o histórico da seleção.
+     */
+    public function test_ctn_024_exclusao_apos_recusa_nao_retorna_500_e_preserva_historico()
+    {
+        $env = $this->seedEnvironment();
+        $enrollment = $env['enrollment'];
+
+        $selection = $this->createSelection([
+            'enrollment_id' => $enrollment->id,
+            'sitatl' => SelectionStatus::Recusado->value,
+        ]);
+
+        $this->from('/enrollments')->actingAs($env['aluno'])
+            ->delete('/enrollments/'.$enrollment->id)
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('selections', [
+            'id' => $selection->id,
+            'sitatl' => SelectionStatus::Recusado->value,
+        ]);
     }
 
     public function test_cen_enrollment_015_showall_lista_alunos_inscritos_no_periodo()

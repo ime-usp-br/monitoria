@@ -188,6 +188,9 @@ services:
       E2E_DB_USER: e2e
       E2E_DB_PASSWORD: e2e
       E2E_FROZEN_NOW: "2026-11-24 12:00:00"
+      # DOS-024 / DTC-013: restaura a fotografia semeada antes de cada teste,
+      # sem banco mutável compartilhado entre cenários.
+      E2E_DB_RESET_PER_TEST: "1"
     volumes:
       - ./e2e:/e2e
       - ./e2e/artifacts:/e2e-artifacts

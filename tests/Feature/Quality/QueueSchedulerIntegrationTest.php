@@ -41,6 +41,30 @@ class QueueSchedulerIntegrationTest extends ScenarioTestCase
         $this->assertDatabaseCount('failed_jobs', 0);
     }
 
+    /**
+     * DTC-013 / P0 — a fila `database` não é `sync`: um job real de importação
+     * disparado pela aplicação só é executado quando um worker dedicado
+     * consome a fila `import` (mesma invocação do entrypoint de produção).
+     */
+    public function test_p0_fila_database_executa_importacao_real_com_worker_dedicado(): void
+    {
+        config(['queue.default' => 'database']);
+        $term = $this->createOpenTerm();
+
+        $this->assertSame(0, \App\Models\SchoolClass::where('school_term_id', $term->id)->count());
+
+        ProcessGetSchoolClassesFromReplicado::dispatch($term);
+
+        $this->assertDatabaseHas('jobs', ['queue' => 'import']);
+
+        $this->artisan('queue:work', ['--once' => true, '--tries' => 1, '--queue' => 'import'])
+            ->assertExitCode(0);
+
+        $this->assertGreaterThan(0, \App\Models\SchoolClass::where('school_term_id', $term->id)->count());
+        $this->assertDatabaseCount('jobs', 0);
+        $this->assertDatabaseCount('failed_jobs', 0);
+    }
+
     public function test_fila_database_executa_geracao_assincrona_de_relatorio(): void
     {
         config(['queue.default' => 'database']);

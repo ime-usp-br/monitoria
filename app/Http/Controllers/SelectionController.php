@@ -27,6 +27,7 @@ use App\Services\SelectionConfirmationService;
 use App\Services\SelectionManagementService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Session;
 
@@ -433,47 +434,57 @@ class SelectionController extends Controller
 
         $historyTerm = app(SchoolTermLocator::class)->forStage('inscricao') ?? $schoolclass->schoolterm;
 
-        try {
-            app(EnrollmentEligibility::class)->assertHasSchoolRecord(
-                $estudante,
-                $historyTerm,
-                (bool) ($validated['dispensar_historico'] ?? false),
-                $validated['motivo_dispensa'] ?? null,
-                Auth::user()
-            );
-        } catch (ValidationException $e) {
-            Session::flash('alert-warning', collect($e->errors())->flatten()->first());
-            return back();
-        }
-
-        $resolver = app(RequisitionResolver::class);
-
-        $requisition = $resolver->forSelection(
-            $schoolclass,
-            Auth::user(),
-            $validated['requisition_id'] ?? null
-        );
-
-        $reference = $resolver->referenceFor($schoolclass) ?? $requisition;
-        $hasMultipleRequisitions = Requisition::whereBelongsTo($schoolclass)->count() > 1;
-        $justificativaCota = trim((string) ($validated['justificativa_cota'] ?? ''));
-
-        // I/O externo (Replicado) resolvido antes da transação de escrita.
+        // I/O externo (Replicado) resolvido antes da transação de escrita
+        // (DTC-003): a transação fica restrita às escritas.
         $studentData = Student::getFromReplicadoByCodpes($validated['codpes']);
 
         try {
-            // A escrita de `selections`/`enrollments` fica nos respectivos
-            // serviços donos de cada tabela (DTC-012 / DOS-023).
-            app(SelectionManagementService::class)->electWithoutEnrollment(
-                $schoolclass,
+            // Dispensa e escrita da seleção na mesma transação (CTN-005 /
+            // DTC-013): se a eleição falhar, a auditoria da dispensa também é
+            // revertida e não resta efeito parcial.
+            DB::transaction(function () use (
+                $estudante,
+                $historyTerm,
                 $validated,
-                $requisition,
-                $reference,
-                $hasMultipleRequisitions,
-                $justificativaCota,
-                $studentData,
-                Auth::user()
-            );
+                $schoolclass,
+                $studentData
+            ) {
+                app(EnrollmentEligibility::class)->assertHasSchoolRecord(
+                    $estudante,
+                    $historyTerm,
+                    (bool) ($validated['dispensar_historico'] ?? false),
+                    $validated['motivo_dispensa'] ?? null,
+                    Auth::user()
+                );
+
+                $resolver = app(RequisitionResolver::class);
+
+                $requisition = $resolver->forSelection(
+                    $schoolclass,
+                    Auth::user(),
+                    $validated['requisition_id'] ?? null
+                );
+
+                $reference = $resolver->referenceFor($schoolclass) ?? $requisition;
+                $hasMultipleRequisitions = Requisition::whereBelongsTo($schoolclass)->count() > 1;
+                $justificativaCota = trim((string) ($validated['justificativa_cota'] ?? ''));
+
+                // A escrita de `selections`/`enrollments` fica nos respectivos
+                // serviços donos de cada tabela (DTC-012 / DOS-023).
+                app(SelectionManagementService::class)->electWithoutEnrollment(
+                    $schoolclass,
+                    $validated,
+                    $requisition,
+                    $reference,
+                    $hasMultipleRequisitions,
+                    $justificativaCota,
+                    $studentData,
+                    Auth::user()
+                );
+            });
+        } catch (ValidationException $e) {
+            Session::flash('alert-warning', collect($e->errors())->flatten()->first());
+            return back();
         } catch (QueryException $e) {
             if (! $this->isDuplicateKey($e)) {
                 throw $e;

@@ -102,7 +102,7 @@ def test_ui_legacy_busca_aluno_no_modal_de_selecao(page_as, manifest):
 
     page = page_as("secretaria")
     page.goto(f"{BASE_URL}/selections/{class_id}/enrollments", wait_until="domcontentloaded")
-    _open_modal(page, 'a[data-target="#selectUnenrolledStudentModal"]', "#selectUnenrolledStudentModal")
+    _open_modal(page, '[data-target="#selectUnenrolledStudentModal"]', "#selectUnenrolledStudentModal")
 
     page.fill("#codpes-select", str(aluno["codpes"]))
     page.locator("#btn-searchSelectModal").click()

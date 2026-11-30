@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\SelectionStatus;
+use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -24,11 +27,7 @@ class EnrollmentEligibility
      */
     public function assertWithinMaxDisciplines(Student $student, SchoolTerm $term, int $max, ?string $targetCoddis = null): void
     {
-        $coddis = SchoolClass::whereBelongsTo($term)
-            ->whereHas('enrollments', fn ($query) => $query->whereBelongsTo($student))
-            ->pluck('coddis')
-            ->unique()
-            ->values();
+        $coddis = $this->activeDisciplines($student, $term);
 
         if ($targetCoddis !== null && $coddis->contains($targetCoddis)) {
             return;
@@ -39,6 +38,29 @@ class EnrollmentEligibility
                 'school_class_id' => 'Você excedeu o número máximo de inscrições por disciplina.',
             ]);
         }
+    }
+
+    /**
+     * Disciplinas que ainda ocupam o limite do aluno no período.
+     *
+     * Uma seleção `Recusado` libera a vaga (RGN-017 / CTN-024): a inscrição e o
+     * histórico da seleção permanecem gravados, mas a disciplina deixa de
+     * consumir o limite e pode ser reinscrita sem erro de servidor.
+     *
+     * @return Collection<int, string>
+     */
+    public function activeDisciplines(Student $student, SchoolTerm $term): Collection
+    {
+        return Enrollment::query()
+            ->whereBelongsTo($student)
+            ->whereHas('schoolclass', fn ($query) => $query->whereBelongsTo($term))
+            ->with(['schoolclass:id,coddis', 'selection:id,enrollment_id,sitatl'])
+            ->get()
+            ->reject(fn (Enrollment $enrollment) => $enrollment->selection?->sitatl === SelectionStatus::Recusado->value)
+            ->map(fn (Enrollment $enrollment) => $enrollment->schoolclass?->coddis)
+            ->filter()
+            ->unique()
+            ->values();
     }
 
     /**

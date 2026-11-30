@@ -11,6 +11,16 @@
         <testsuite name="Feature">
             <directory suffix="Test.php">./tests/Feature</directory>
         </testsuite>
+        <!--
+            Subconjunto P0 (DOS-024 / DTC-013): exercitado com fila
+            `database` e worker dedicado no PR. Não executa a suíte inteira.
+        -->
+        <testsuite name="P0">
+            <file>./tests/Feature/Scenario/EnrollmentEligibilityTest.php</file>
+            <file>./tests/Feature/Scenario/EnrollmentScenarioTest.php</file>
+            <file>./tests/Feature/Scenario/MailOutboxTransactionTest.php</file>
+            <file>./tests/Feature/Quality/QueueSchedulerIntegrationTest.php</file>
+        </testsuite>
     </testsuites>
     <source>
         <include>
@@ -23,7 +33,12 @@
         <server name="CACHE_DRIVER" value="array"/>
         <server name="DB_DATABASE" value="laravel_test"/>
         <server name="MAIL_MAILER" value="array"/>
-        <server name="QUEUE_CONNECTION" value="sync"/>
+        <!--
+            Sem `force`: o serviço `p0` do docker-compose.test.yml define
+            QUEUE_CONNECTION=database e o subconjunto P0 exercita o worker real.
+            A suíte completa continua em `sync` pelo ambiente do serviço `test`.
+        -->
+        <env name="QUEUE_CONNECTION" value="sync"/>
         <server name="SESSION_DRIVER" value="array"/>
         <server name="TELESCOPE_ENABLED" value="false"/>
     </php>

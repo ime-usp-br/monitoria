@@ -31,8 +31,14 @@ def test_cen_report_003_make_gera_pdf(page_as, manifest):
         page, "POST", "/reports/make", {"periodoId": str(manifest["terms"]["open"]["id"])}
     )
     assert response.status == 200
-    assert "pdf" in (response.headers.get("content-type") or "")
-    assert response.body().startswith(b"%PDF")
+
+    payload = response.json()
+    assert payload["state"] == "gerando"
+
+    download = page.request.get(f"{BASE_URL}/reports/download/{payload['id']}")
+    assert download.status == 200
+    assert "pdf" in (download.headers.get("content-type") or "")
+    assert download.body().startswith(b"%PDF")
 
 
 @pytest.mark.p1
@@ -76,7 +82,7 @@ def test_cen_report_006_external_sem_sessao_gera_relatorio(anonymous_page, manif
     )
     payload = response.json()
     assert payload["message"] == "Relatório gerado com sucesso."
-    assert base64.b64decode(payload["report"]).startswith(b"%PDF")
+    assert base64.b64decode(payload["data"]["report"]).startswith(b"%PDF")
 
 
 @pytest.mark.p1

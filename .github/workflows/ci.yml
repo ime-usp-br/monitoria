@@ -41,6 +41,9 @@ jobs:
       - name: PHPUnit (stack isolada)
         run: docker compose -f docker-compose.test.yml run --rm test
 
+      - name: PHPUnit P0 (fila database + worker real)
+        run: make test-p0
+
       - name: Composer audit
         run: |
           docker run --rm -v "$PWD":/app -w /app \

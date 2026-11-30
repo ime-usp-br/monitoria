@@ -188,8 +188,16 @@ def test_cen_selection_008_membro_so_seleciona_no_departamento(page_as, manifest
         (manifest["students"]["160001"], manifest["classes"]["mac_a"]["id"]),
     )
     page = page_as("membro_comissao_mae")
-    page.goto(f"{BASE_URL}/selections/{manifest['classes']['mac_a']['id']}/enrollments")
-    response = http.submit(page, "POST", "/selections", {"enrollment_id": str(enrollment_id)})
+    page.goto(BASE_URL)
+    token = page.locator('meta[name="csrf-token"]').first.get_attribute("content")
+
+    denied = page.goto(f"{BASE_URL}/selections/{manifest['classes']['mac_a']['id']}/enrollments")
+    assert denied.status == 403
+
+    response = page.request.post(
+        f"{BASE_URL}/selections",
+        form={"_token": token, "enrollment_id": str(enrollment_id)},
+    )
     assert response.status == 403
 
 

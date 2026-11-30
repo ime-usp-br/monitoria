@@ -85,6 +85,13 @@ def test_cen_certificate_005_request_exige_propriedade(page_as, manifest):
     assert response.status == 403
 
 
+def _download_certificate(page, response):
+    payload = response.json()
+    assert payload["state"] == "gerando"
+
+    return page.request.get(f"{BASE_URL}/certificates/download/{payload['id']}")
+
+
 @pytest.mark.p0
 def test_cen_certificate_006_generate_concluido_gera_pdf(page_as, manifest):
     page = page_as("admin")
@@ -94,9 +101,11 @@ def test_cen_certificate_006_generate_concluido_gera_pdf(page_as, manifest):
         form={"_token": token},
     )
     assert response.status == 200
-    assert "pdf" in (response.headers.get("content-type") or "")
-    assert response.body().startswith(b"%PDF")
-    assert "atestado_160004.pdf" in (response.headers.get("content-disposition") or "")
+
+    download = _download_certificate(page, response)
+    assert "pdf" in (download.headers.get("content-type") or "")
+    assert download.body().startswith(b"%PDF")
+    assert "atestado_160004.pdf" in (download.headers.get("content-disposition") or "")
 
 
 @pytest.mark.p0
@@ -108,9 +117,11 @@ def test_cen_certificate_007_generate_ativo_gera_pdf(page_as, manifest):
         form={"_token": token},
     )
     assert response.status == 200
-    assert "pdf" in (response.headers.get("content-type") or "")
-    assert response.body().startswith(b"%PDF")
-    assert "atestado_160002.pdf" in (response.headers.get("content-disposition") or "")
+
+    download = _download_certificate(page, response)
+    assert "pdf" in (download.headers.get("content-type") or "")
+    assert download.body().startswith(b"%PDF")
+    assert "atestado_160002.pdf" in (download.headers.get("content-disposition") or "")
 
 
 @pytest.mark.p0

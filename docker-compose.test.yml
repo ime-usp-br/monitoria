@@ -124,6 +124,46 @@ services:
         php artisan migrate --force
         vendor/bin/phpunit --colors=never --do-not-cache-result
 
+  # Subconjunto P0 com paridade de produção (DOS-024 / DTC-013): a fila é
+  # `database`, um worker real sobe as filas segregadas e os testes exercitam
+  # `queue:work --once` exatamente como o entrypoint de deploy. `skip`/`xfail`
+  # são proibidos neste alvo (`--fail-on-skipped`/`--fail-on-incomplete`).
+  p0:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: test
+    environment:
+      <<: *test-environment
+      QUEUE_CONNECTION: database
+    depends_on:
+      db:
+        condition: service_healthy
+      senhaunica:
+        condition: service_started
+    networks:
+      - internal
+    volumes:
+      - test-storage:/var/www/storage
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        echo "[p0] aguardando MariaDB..."
+        until php -r 'new PDO("mysql:host=" . getenv("DB_HOST") . ";port=" . getenv("DB_PORT") . ";dbname=" . getenv("DB_DATABASE"), getenv("DB_USERNAME"), getenv("DB_PASSWORD"));' 2>/dev/null; do
+          sleep 2
+        done
+        php artisan migrate --force
+        echo "[p0] exercitando worker real das filas segregadas..."
+        php artisan queue:work --stop-when-empty --tries=1 --queue=mail,import,reports,default
+        echo "[p0] executando subconjunto P0 com fila database..."
+        vendor/bin/phpunit --testsuite P0 --colors=never --do-not-cache-result \
+          --fail-on-skipped --fail-on-incomplete
+
 networks:
   internal:
     internal: true

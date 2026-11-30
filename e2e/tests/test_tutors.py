@@ -112,10 +112,31 @@ def test_cen_tutor_007_revoke_preserva_mes_corrente_e_exclui_futuro(page_as, man
     past = current - 1 if current > 1 else None
     future = current + 1 if current < 12 else None
     if past is not None:
-        state.add_frequency(temp, student_id=student_id, class_id=class_id, month=past, registered=True)
-    state.add_frequency(temp, student_id=student_id, class_id=class_id, month=current, registered=False)
+        state.add_frequency(
+            temp,
+            student_id=student_id,
+            class_id=class_id,
+            month=past,
+            registered=True,
+            selection_id=selection_id,
+        )
+    state.add_frequency(
+        temp,
+        student_id=student_id,
+        class_id=class_id,
+        month=current,
+        registered=False,
+        selection_id=selection_id,
+    )
     if future is not None:
-        state.add_frequency(temp, student_id=student_id, class_id=class_id, month=future, registered=False)
+        state.add_frequency(
+            temp,
+            student_id=student_id,
+            class_id=class_id,
+            month=future,
+            registered=False,
+            selection_id=selection_id,
+        )
 
     page = page_as("admin")
     page.goto(f"{BASE_URL}/tutors")

@@ -11,10 +11,12 @@ use App\Models\Student;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
+use App\Enums\SelectionStatus;
 use App\Services\EnrollmentEligibility;
 use App\Services\EnrollmentManagementService;
 use App\Services\DepartmentScope;
 use App\Services\SchoolTermLocator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Auth;
@@ -83,14 +85,19 @@ class EnrollmentController extends Controller
         
         $estudante = Student::where(['codpes'=>Auth::user()->codpes])->first();
 
-        if(SchoolClass::whereBelongsTo($schoolterm)->whereHas("enrollments", 
-                    function($query)use($estudante){$query->whereBelongsTo($estudante);})
-                ->pluck("coddis")->unique()->count()>=$schoolterm->max_enrollments){
+        $turma = SchoolClass::find($validated['school_class_id']);
+
+        try {
+            app(EnrollmentEligibility::class)->assertWithinMaxDisciplines(
+                $estudante,
+                $schoolterm,
+                (int) $schoolterm->max_enrollments,
+                $turma?->coddis
+            );
+        } catch (ValidationException $e) {
             Session::flash('alert-warning', 'Você excedeu o número máximo de inscrições');
             return redirect('/enrollments');
         }
-
-        $turma = SchoolClass::find($validated['school_class_id']);
 
         return view('enrollments.create', compact(['turma', 'estudante', 'schoolterm']));
     }
@@ -129,13 +136,25 @@ class EnrollmentController extends Controller
             ]);
         }
 
-        $eligibility = app(EnrollmentEligibility::class);
-        $eligibility->assertHasSchoolRecord($estudante, $schoolterm);
-        $eligibility->assertWithinMaxDisciplines($estudante, $schoolterm, (int) $schoolterm->max_enrollments, $turma->coddis);
-
         $validated['student_id'] = $estudante->id;
 
-        app(EnrollmentManagementService::class)->createForDiscipline($validated, $schoolterm, $scholarships);
+        // Limite atômico (DTC-013 / CTN-024): a linha do aluno é a âncora da
+        // checagem e da escrita. Duas submissões concorrentes do mesmo aluno
+        // serializam o cálculo do limite e nenhuma perde atualização.
+        DB::transaction(function () use ($estudante, $schoolterm, $turma, $validated, $scholarships) {
+            Student::whereKey($estudante->getKey())->lockForUpdate()->firstOrFail();
+
+            $eligibility = app(EnrollmentEligibility::class);
+            $eligibility->assertHasSchoolRecord($estudante, $schoolterm);
+            $eligibility->assertWithinMaxDisciplines(
+                $estudante,
+                $schoolterm,
+                (int) $schoolterm->max_enrollments,
+                $turma->coddis
+            );
+
+            app(EnrollmentManagementService::class)->createForDiscipline($validated, $schoolterm, $scholarships);
+        });
 
         Session::flash('alert-success', 'Inscrição salva com sucesso.');
         
@@ -285,14 +304,27 @@ class EnrollmentController extends Controller
         })->whereHas("student", function($query)use($enrollment){
             $query->where("id", $enrollment->student->id);})->get();
         
-        $hasSelection = Selection::whereHas("enrollment", function($query)use($enrollments){
+        $selections = Selection::whereHas("enrollment", function($query)use($enrollments){
             $query->whereIn("id", $enrollments->pluck("id")->toArray());
-        })->exists();
+        })->get(['id', 'sitatl']);
 
-        if($hasSelection){
+        // Recusado libera o limite (RGN-017 / CTN-024), mas o histórico da
+        // seleção é protegido por FK; a exclusão física é reconciliada pela
+        // etapa de inscrição por disciplina. Aqui não há erro 500.
+        $blocking = $selections->reject(
+            fn (Selection $selection) => SelectionStatus::fromLegacy($selection->sitatl) === SelectionStatus::Recusado
+        );
+
+        if($blocking->isNotEmpty()){
             Session::flash('alert-warning', 'Você foi selecionado como monitor de uma turma dessa disciplina. 
                 Caso queira desistir comunique a comissão de monitoria.');
             return back();
+        }
+
+        if($selections->isNotEmpty()){
+            Session::flash('alert-warning', 'Sua inscrição foi recusada e já não consome o limite. '
+                .'Você pode se inscrever novamente em outra disciplina.');
+            return redirect('/enrollments');
         }
 
         app(EnrollmentManagementService::class)->deleteForDiscipline($enrollment);

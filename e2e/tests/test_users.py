@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 import pytest
 from playwright.sync_api import expect
 
@@ -127,7 +129,16 @@ def test_cen_user_006_loginas_renderiza(page_as):
 def test_cen_user_010_login_cria_vinculo(page_as, manifest):
     page = page_as("admin")
     page.goto(f"{BASE_URL}/users/loginas")
-    response = http.submit(page, "POST", "/loginas", {"codpes": "160002"})
+    response = http.submit(
+        page,
+        "POST",
+        "/loginas",
+        {
+            "codpes": "160002",
+            "reason": "Conferência E2E de vínculo",
+            "expires_at": (datetime.now() + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S"),
+        },
+    )
     assert response.status in (302, 303)
     restore_identity("160002")
     page.goto(BASE_URL)
