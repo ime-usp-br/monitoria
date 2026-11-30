@@ -141,6 +141,48 @@ class ReportScenarioTest extends ScenarioTestCase
         $this->assertSame(2, $graphService->calls);
     }
 
+    public function test_ctn_report_payload_python_deriva_exclusivamente_do_dto_php(): void
+    {
+        $data = new ReportData(
+            termId: 7,
+            year: 2026,
+            period: '1° Semestre',
+            status: 'Em Andamento',
+            departments: [
+                'MAC' => ['elected' => 3, 'pending' => 1, 'refused' => 2],
+            ],
+            totals: ['elected' => 3, 'pending' => 1, 'refused' => 2],
+            tutorSummary: [],
+            internalTables: [],
+            externalTables: [],
+            graphs: [],
+            graphData: [
+                'history' => [
+                    ['year' => 2025, 'period' => '1° Semestre', 'department' => 'MAC', 'elected' => 1],
+                ],
+                'courses' => [
+                    ['tipo' => 'Graduação', 'local' => 'IME', 'count' => 2],
+                ],
+            ],
+        );
+
+        $payload = app(ReportGraphService::class)->payloadFor($data);
+
+        $this->assertSame(7, $payload['school_term']['id']);
+        $this->assertSame(3, $payload['current']['totals']['elected']);
+        $this->assertSame(3, $payload['current']['by_department']['MAC']['elected']);
+        $this->assertSame(1, $payload['current']['by_department']['MAC']['pending']);
+        $this->assertSame(2, $payload['current']['by_department']['MAC']['refused']);
+        $this->assertSame(
+            [['year' => 2025, 'period' => '1° Semestre', 'department' => 'MAC', 'elected' => 1]],
+            $payload['history']
+        );
+        $this->assertSame(
+            [['tipo' => 'Graduação', 'local' => 'IME', 'count' => 2]],
+            $payload['courses']
+        );
+    }
+
     public function test_ctn_012_relatorio_externo_declara_serie_oficial_de_eleitos(): void
     {
         $this->setEnv('EXTERNAL_REPORT_TOKEN', 'segredo-token');

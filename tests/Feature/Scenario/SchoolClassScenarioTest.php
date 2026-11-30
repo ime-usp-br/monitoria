@@ -11,6 +11,8 @@ use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Student;
 use App\Jobs\ProcessGetSchoolClassesFromReplicado;
+use App\Services\SchoolClassImportService;
+use App\Services\SchoolClassManagementService;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Session;
 
@@ -276,6 +278,32 @@ class SchoolClassScenarioTest extends ScenarioTestCase
         $this->actingAs($env['secretaria'])->get('/schoolclasses/'.$env['class']->id.'/enrollments')->assertOk();
 
         $this->actingAs($env['docente'])->get('/schoolclasses/'.$env['class']->id.'/electedTutors')->assertOk();
+    }
+
+    public function test_cen_schoolclass_017_store_usa_o_servico_unico_de_importacao()
+    {
+        $secretaria = $this->secretaria();
+        $term = $this->createOpenTerm();
+
+        $spy = new class(app(SchoolClassManagementService::class)) extends SchoolClassImportService {
+            public int $storeCalls = 0;
+
+            public function store(SchoolTerm $term, array $attributes, array $instructors): array
+            {
+                $this->storeCalls++;
+
+                return parent::store($term, $attributes, $instructors);
+            }
+        };
+
+        $this->app->instance(SchoolClassImportService::class, $spy);
+
+        $this->actingAs($secretaria)->from('/schoolclasses')
+            ->post('/schoolclasses', $this->storePayload($term))
+            ->assertRedirect('/schoolclasses');
+
+        $this->assertSame(1, $spy->storeCalls);
+        $this->assertDatabaseHas('school_classes', ['school_term_id' => $term->id, 'coddis' => 'MAC0110']);
     }
 
     public function test_cen_schoolclass_016_formulario_de_criacao_popula_departamentos()

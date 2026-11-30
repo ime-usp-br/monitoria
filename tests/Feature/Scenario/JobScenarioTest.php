@@ -5,7 +5,10 @@ namespace Tests\Feature\Scenario;
 use App\Jobs\ProcessGetSchoolClassesFromReplicado;
 use App\Jobs\SendMailOutboxMessage;
 use App\Models\SchoolClass;
+use App\Models\SchoolTerm;
 use App\Services\Replicado\ReplicadoUnavailableException;
+use App\Services\SchoolClassImportService;
+use App\Services\SchoolClassManagementService;
 use App\Support\CorrelationId;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +86,53 @@ class JobScenarioTest extends ScenarioTestCase
         (new ProcessGetSchoolClassesFromReplicado($term))->handle();
 
         $this->assertTrue($class->fresh()->instructors->contains('id', $manual->id));
+    }
+
+    public function test_cen_job_006_importacao_e_idempotente_e_nao_remove_vinculos(): void
+    {
+        $term = $this->createOpenTerm();
+
+        (new ProcessGetSchoolClassesFromReplicado($term))->handle();
+
+        $class = SchoolClass::where('school_term_id', $term->id)->where('coddis', 'MAC0110')->firstOrFail();
+        $manual = $this->createInstructor(['codpes' => 987655]);
+        $class->instructors()->attach($manual->id);
+
+        $classCount = SchoolClass::where('school_term_id', $term->id)->count();
+        $instructorIds = $class->instructors()->get()->pluck('id')->sort()->values()->all();
+        $scheduleIds = $class->classschedules()->get()->pluck('id')->sort()->values()->all();
+
+        (new ProcessGetSchoolClassesFromReplicado($term))->handle();
+
+        $class->refresh();
+
+        $this->assertSame($classCount, SchoolClass::where('school_term_id', $term->id)->count());
+        $this->assertSame($instructorIds, $class->instructors()->get()->pluck('id')->sort()->values()->all());
+        $this->assertSame($scheduleIds, $class->classschedules()->get()->pluck('id')->sort()->values()->all());
+        $this->assertTrue($class->instructors->contains('id', $manual->id));
+    }
+
+    public function test_cen_job_007_importacao_usa_o_servico_unico(): void
+    {
+        $term = $this->createOpenTerm();
+
+        $spy = new class(app(SchoolClassManagementService::class)) extends SchoolClassImportService {
+            public int $calls = 0;
+
+            public function importTerm(SchoolTerm $term, array $turmas, ?callable $onProgress = null): int
+            {
+                $this->calls++;
+
+                return parent::importTerm($term, $turmas, $onProgress);
+            }
+        };
+
+        $this->app->instance(SchoolClassImportService::class, $spy);
+
+        (new ProcessGetSchoolClassesFromReplicado($term))->handle();
+
+        $this->assertSame(1, $spy->calls);
+        $this->assertGreaterThan(0, SchoolClass::where('school_term_id', $term->id)->count());
     }
 
     public function test_ctn_039_payload_da_fila_carrega_o_correlation_id_da_requisicao(): void

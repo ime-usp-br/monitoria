@@ -17,6 +17,7 @@ class ReportData
      * @param  array<string, array<int, array<string, mixed>>>  $internalTables
      * @param  array<string, array<int, array<string, mixed>>>  $externalTables
      * @param  array<string, string|null>  $graphs
+     * @param  array{history?: array<int, array<string, mixed>>, courses?: array<int, array<string, mixed>>}  $graphData
      */
     public function __construct(
         public readonly int $termId,
@@ -29,6 +30,7 @@ class ReportData
         public readonly array $internalTables,
         public readonly array $externalTables,
         public readonly array $graphs,
+        public readonly array $graphData = [],
     ) {
     }
 

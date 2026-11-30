@@ -5,10 +5,8 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
+use App\Services\SchoolClassImportService;
 use App\Services\SchoolTermLocator;
-use App\Models\Instructor;
-use App\Models\Department;
-use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Exception;
 use DB;
@@ -61,8 +59,11 @@ class SyncClassInstructorsCommand extends Command
                 $this->outputJson($this->generateDryRunResponse($syncPlan, $schoolTerm));
                 return 0;
             } else {
-                // Apply changes and return execution summary
-                $results = $this->syncInstructors($syncPlan, $schoolTerm);
+                // A escrita passa pelo mesmo serviço de importação usado pelo
+                // job e pelo cadastro manual (DOS-023/DTC-012).
+                $results = app(SchoolClassImportService::class)
+                    ->addMissingInstructors($syncPlan, $schoolTerm);
+
                 $this->outputJson($this->generateProductionResponse($results, $schoolTerm));
                 return 0;
             }
@@ -210,107 +211,6 @@ class SyncClassInstructorsCommand extends Command
         }
 
         return $syncPlan;
-    }
-
-    /**
-     * Apply instructor synchronization changes
-     */
-    private function syncInstructors(array $syncPlan, SchoolTerm $schoolTerm): array
-    {
-        $results = [
-            'classes_processed' => 0,
-            'instructors_created' => 0,
-            'relationships_created' => 0,
-            'errors' => [],
-            'execution_start' => now(),
-            'class_results' => []
-        ];
-
-        DB::beginTransaction();
-
-        try {
-            foreach ($syncPlan['classes_to_sync'] as $classSync) {
-                $localClass = SchoolClass::find($classSync['local_class']['id']);
-                $instructorsAdded = 0;
-                $classErrors = [];
-
-                foreach ($classSync['instructors_to_add'] as $instructorData) {
-                    try {
-                        // Get or create instructor from Replicado data
-                        $instructor = $this->getOrCreateInstructor($instructorData);
-                        
-                        if ($instructor) {
-                            // Add relationship if it doesn't exist
-                            if (!$localClass->instructors()->where('instructor_id', $instructor->id)->exists()) {
-                                $localClass->instructors()->attach($instructor->id);
-                                $instructorsAdded++;
-                                $results['relationships_created']++;
-                            }
-                        }
-                    } catch (Exception $e) {
-                        $classErrors[] = [
-                            'instructor_codpes' => $instructorData['codpes'],
-                            'error' => $e->getMessage()
-                        ];
-                    }
-                }
-
-                $results['class_results'][] = [
-                    'class_id' => $localClass->id,
-                    'codtur' => $localClass->codtur,
-                    'coddis' => $localClass->coddis,
-                    'instructors_added' => $instructorsAdded,
-                    'errors' => $classErrors,
-                    'success' => empty($classErrors)
-                ];
-
-                $results['classes_processed']++;
-            }
-
-            DB::commit();
-            $results['execution_time'] = now()->diffInSeconds($results['execution_start']) . 's';
-
-        } catch (Exception $e) {
-            DB::rollback();
-            $results['errors'][] = 'Transaction failed: ' . $e->getMessage();
-        }
-
-        return $results;
-    }
-
-    /**
-     * Get or create instructor from Replicado data
-     */
-    private function getOrCreateInstructor(array $instructorData): ?Instructor
-    {
-        // Try to find existing instructor by codpes
-        $instructor = Instructor::where('codpes', $instructorData['codpes'])->first();
-        
-        if ($instructor) {
-            return $instructor;
-        }
-
-        // Get fresh data from Replicado and create instructor
-        try {
-            $replicadoInstructorData = Instructor::getFromReplicadoByCodpes($instructorData['codpes']);
-            
-            if (empty($replicadoInstructorData)) {
-                return null;
-            }
-
-            // Create instructor with validated Replicado data
-            $instructor = Instructor::create([
-                'codpes' => $replicadoInstructorData['codpes'],
-                'nompes' => $replicadoInstructorData['nompes'],
-                'codema' => $replicadoInstructorData['codema'] ?? null,
-                'department_id' => $replicadoInstructorData['department_id'] ?? null
-            ]);
-
-            return $instructor;
-
-        } catch (Exception $e) {
-            throw new Exception("Failed to create instructor {$instructorData['codpes']}: " . $e->getMessage());
-        }
     }
 
     /**

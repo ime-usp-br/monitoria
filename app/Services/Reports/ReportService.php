@@ -9,6 +9,7 @@ use App\Models\SchoolTerm;
 use App\Models\Selection;
 use App\Models\User;
 use App\Services\DepartmentScope;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -119,7 +120,64 @@ class ReportService
             internalTables: $internalTables,
             externalTables: $externalTables,
             graphs: $this->graphs((int) $term->getKey()),
+            graphData: $this->graphData($term),
         );
+    }
+
+    /**
+     * Agregados usados pelos gráficos do relatório.
+     *
+     * Os gráficos são gerados por um processo Python que recebe este payload
+     * em arquivo e não consulta o banco: a única via de dados do relatório é
+     * este DTO PHP (DOS-023/DTC-012). A série histórica é composta apenas de
+     * contagens agregadas, sem PII.
+     *
+     * @return array{history: array<int, array<string, mixed>>, courses: array<int, array<string, mixed>>}
+     */
+    private function graphData(SchoolTerm $term): array
+    {
+        $electedStatuses = array_values(array_unique([
+            SelectionStatus::Ativo->value,
+            SelectionStatus::Concluido->value,
+            'Concluido',
+        ]));
+
+        $history = DB::table('selections')
+            ->join('school_classes', 'school_classes.id', '=', 'selections.school_class_id')
+            ->join('departments', 'departments.id', '=', 'school_classes.department_id')
+            ->join('school_terms', 'school_terms.id', '=', 'selections.school_term_id')
+            ->whereIn('selections.sitatl', $electedStatuses)
+            ->selectRaw('school_terms.year as year, school_terms.period as period, departments.nomabvset as department, COUNT(*) as elected')
+            ->groupBy('school_terms.year', 'school_terms.period', 'departments.nomabvset')
+            ->orderBy('school_terms.year')
+            ->orderBy('school_terms.period')
+            ->get()
+            ->map(static fn ($row): array => [
+                'year' => (int) $row->year,
+                'period' => (string) $row->period,
+                'department' => (string) $row->department,
+                'elected' => (int) $row->elected,
+            ])
+            ->all();
+
+        $courses = Course::where('schoolterm_id', $term->getKey())
+            ->get()
+            ->map(function (Course $course): array {
+                return [
+                    'tipo' => $this->isPos($course->nomcur) ? 'Pós Graduação' : 'Graduação',
+                    'local' => (string) $course->sglund === 'IME' ? 'IME' : 'Fora do IME',
+                ];
+            })
+            ->countBy(static fn (array $course): string => $course['tipo'].'|'.$course['local'])
+            ->map(static function (int $count, string $key): array {
+                [$tipo, $local] = explode('|', $key, 2);
+
+                return ['tipo' => $tipo, 'local' => $local, 'count' => $count];
+            })
+            ->values()
+            ->all();
+
+        return ['history' => $history, 'courses' => $courses];
     }
 
     private function internalRows($classes, $coursesByStudent): array

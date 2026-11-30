@@ -66,6 +66,76 @@ class SchoolClassManagementService
     }
 
     /**
+     * Upsert aditivo usado pela importação do Replicado.
+     *
+     * A turma é criada ou atualizada e os docentes/horários vindos do
+     * Replicado são reanexados de modo idempotente. Vínculos locais que não
+     * aparecem na origem são preservados; a importação nunca remove dados.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  array<int, array<string, mixed>>  $instructors
+     * @param  array<int, array<string, mixed>>  $schedules
+     */
+    public function importFromReplicado(
+        SchoolTerm $schoolTerm,
+        array $attributes,
+        array $instructors,
+        array $schedules
+    ): SchoolClass {
+        $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
+            ->where(array_intersect_key($attributes, array_flip(['codtur', 'coddis'])))
+            ->first();
+
+        if (! $schoolclass) {
+            $schoolclass = new SchoolClass;
+            $schoolclass->fill($attributes);
+            $schoolclass->schoolterm()->associate($schoolTerm);
+            $schoolclass->save();
+        } else {
+            $schoolclass->fill($attributes);
+            $schoolclass->save();
+        }
+
+        foreach ($instructors as $instructor) {
+            $model = Instructor::updateOrCreate(
+                ['codpes' => (string) $instructor['codpes']],
+                $this->instructorAttributes($instructor)
+            );
+
+            if (! $schoolclass->instructors()->where('instructor_id', $model->getKey())->exists()) {
+                $schoolclass->instructors()->attach($model->getKey());
+            }
+        }
+
+        foreach ($schedules as $schedule) {
+            $model = ClassSchedule::firstOrCreate($schedule);
+
+            if (! $schoolclass->classschedules()->where('class_schedule_id', $model->getKey())->exists()) {
+                $schoolclass->classschedules()->attach($model->getKey());
+            }
+        }
+
+        return $schoolclass;
+    }
+
+    /**
+     * @param  array<string, mixed>  $instructor
+     * @return array<string, mixed>
+     */
+    private function instructorAttributes(array $instructor): array
+    {
+        $values = [];
+
+        foreach (['nompes', 'nome_social', 'codema', 'department_id'] as $field) {
+            if (array_key_exists($field, $instructor) && $instructor[$field] !== null) {
+                $values[$field] = $instructor[$field];
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * Atualiza a turma. Docentes e horários são regravados de forma explícita,
      * sem depender de eventos de modelo.
      *

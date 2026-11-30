@@ -14,6 +14,7 @@ use App\Models\Department;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
 use App\Services\DepartmentScope;
+use App\Services\SchoolClassImportService;
 use App\Services\SchoolClassManagementService;
 use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\Gate;
@@ -145,7 +146,9 @@ class SchoolClassController extends Controller
             $instructors[] = Instructor::getFromReplicadoByCodpes($instructor['codpes']);
         }
 
-        $result = app(SchoolClassManagementService::class)->store($schoolTerm, $validated, $instructors);
+        // O cadastro manual usa o mesmo serviço de importação do job e do
+        // comando, mantendo um único caminho de escrita (DOS-023/DTC-012).
+        $result = app(SchoolClassImportService::class)->store($schoolTerm, $validated, $instructors);
 
         // Turma já completa não é regravada silenciosamente: avisa e orienta a
         // edição, sem exibir falso "cadastrada com sucesso" (ARN-022).
