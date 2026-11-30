@@ -39,6 +39,17 @@ x-app-environment: &app-environment
   LOG_LEVEL: ${LOG_LEVEL:-debug}
   LOG_DAILY_DAYS: ${LOG_DAILY_DAYS:-60}
   QUEUE_RETRY_AFTER: ${QUEUE_RETRY_AFTER:-3900}
+  # Retenção/lifecycle operacional (DOS-022 / DTC-011). O comando
+  # `monitoria:prune-operational-data` poda por idade; para `mail_outbox` o
+  # teto legal de PII (config/privacy.php, ETP-021) continua prevalecendo.
+  QUEUE_MONITOR_RETENTION_DAYS: ${QUEUE_MONITOR_RETENTION_DAYS:-14}
+  MAIL_OUTBOX_RETENTION_DAYS: ${MAIL_OUTBOX_RETENTION_DAYS:-365}
+  FAILED_JOBS_RETENTION_DAYS: ${FAILED_JOBS_RETENTION_DAYS:-30}
+  REPORT_ARTIFACT_RETENTION_DAYS: ${REPORT_ARTIFACT_RETENTION_DAYS:-90}
+  CERTIFICATE_ARTIFACT_RETENTION_DAYS: ${CERTIFICATE_ARTIFACT_RETENTION_DAYS:-1825}
+  GRAPH_ARTIFACT_RETENTION_DAYS: ${GRAPH_ARTIFACT_RETENTION_DAYS:-30}
+  REPLICADO_LOG_RETENTION_DAYS: ${REPLICADO_LOG_RETENTION_DAYS:-14}
+  REPLICADO_LOG_MAX_MB: ${REPLICADO_LOG_MAX_MB:-50}
   # Filas segregadas e workers dedicados (DTC-005). O worker de e-mail nunca
   # é bloqueado por uma importação longa.
   QUEUE_MAIL: ${QUEUE_MAIL:-mail}
@@ -211,6 +222,23 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
+    # Limites e reservas de CPU/RAM (DOS-022 / DTC-011). O `pm.max_children`
+    # em docker/php/www.conf é recalibrado para o limite de 1 GiB deste serviço.
+    deploy:
+      replicas: ${APP_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${APP_CPU_LIMIT:-1.0}"
+          memory: "${APP_MEMORY_LIMIT:-1024M}"
+        reservations:
+          cpus: "${APP_CPU_RESERVATION:-0.25}"
+          memory: "${APP_MEMORY_RESERVATION:-256M}"
+    labels:
+      org.opencontainers.image.title: "monitoria-app"
+      monitoria.cost-center: "${COST_CENTER:-ime-monitoria}"
+      monitoria.environment: "${DEPLOY_ENV:?DEPLOY_ENV é obrigatório (dev|homolog|prod)}"
+      monitoria.service: "app"
+      monitoria.component: "runtime"
     # Readiness real (banco + fila). `/up` é apenas liveness e não é usado aqui.
     healthcheck:
       test: ["CMD-SHELL", "php artisan monitoria:health --readiness"]
@@ -242,6 +270,23 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 90s
+    # Escala horizontal e scale-to-zero em ambiente não produtivo via
+    # WORKER_REPLICAS (DTC-011). Cada réplica usa a mesma imagem e filas.
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${WORKER_CPU_LIMIT:-1.0}"
+          memory: "${WORKER_MEMORY_LIMIT:-1024M}"
+        reservations:
+          cpus: "${WORKER_CPU_RESERVATION:-0.25}"
+          memory: "${WORKER_MEMORY_RESERVATION:-128M}"
+    labels:
+      org.opencontainers.image.title: "monitoria-worker"
+      monitoria.cost-center: "${COST_CENTER:-ime-monitoria}"
+      monitoria.environment: "${DEPLOY_ENV:?DEPLOY_ENV é obrigatório (dev|homolog|prod)}"
+      monitoria.service: "worker"
+      monitoria.component: "queue"
     logging:
       driver: json-file
       options:
@@ -266,6 +311,21 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 90s
+    deploy:
+      replicas: ${SCHEDULER_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${SCHEDULER_CPU_LIMIT:-0.50}"
+          memory: "${SCHEDULER_MEMORY_LIMIT:-512M}"
+        reservations:
+          cpus: "${SCHEDULER_CPU_RESERVATION:-0.10}"
+          memory: "${SCHEDULER_MEMORY_RESERVATION:-64M}"
+    labels:
+      org.opencontainers.image.title: "monitoria-scheduler"
+      monitoria.cost-center: "${COST_CENTER:-ime-monitoria}"
+      monitoria.environment: "${DEPLOY_ENV:?DEPLOY_ENV é obrigatório (dev|homolog|prod)}"
+      monitoria.service: "scheduler"
+      monitoria.component: "scheduler"
     healthcheck:
       test: ["CMD-SHELL", "php artisan monitoria:health --scheduler-only"]
       interval: 30s
@@ -300,6 +360,21 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
+    deploy:
+      replicas: ${WATCHDOG_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${WATCHDOG_CPU_LIMIT:-0.25}"
+          memory: "${WATCHDOG_MEMORY_LIMIT:-256M}"
+        reservations:
+          cpus: "${WATCHDOG_CPU_RESERVATION:-0.05}"
+          memory: "${WATCHDOG_MEMORY_RESERVATION:-32M}"
+    labels:
+      org.opencontainers.image.title: "monitoria-watchdog"
+      monitoria.cost-center: "${COST_CENTER:-ime-monitoria}"
+      monitoria.environment: "${DEPLOY_ENV:?DEPLOY_ENV é obrigatório (dev|homolog|prod)}"
+      monitoria.service: "watchdog"
+      monitoria.component: "observability"
     logging:
       driver: json-file
       options:
@@ -341,6 +416,21 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
+    deploy:
+      replicas: ${WEB_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${WEB_CPU_LIMIT:-0.50}"
+          memory: "${WEB_MEMORY_LIMIT:-256M}"
+        reservations:
+          cpus: "${WEB_CPU_RESERVATION:-0.10}"
+          memory: "${WEB_MEMORY_RESERVATION:-32M}"
+    labels:
+      org.opencontainers.image.title: "monitoria-web"
+      monitoria.cost-center: "${COST_CENTER:-ime-monitoria}"
+      monitoria.environment: "${DEPLOY_ENV:?DEPLOY_ENV é obrigatório (dev|homolog|prod)}"
+      monitoria.service: "web"
+      monitoria.component: "edge"
     logging:
       driver: json-file
       options:

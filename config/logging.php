@@ -68,11 +68,14 @@ return [
 
         // Rotação temporal de 30 a 90 dias (DEC-20). O deploy usa `stderr`
         // (capturado pelo Docker); `daily` é o padrão da aplicação em disco.
+        // O piso de 1 dia impede retenção indefinida por configuração inválida
+        // (DTC-011). O `replicado.log` não usa este canal: é rotacionado pelo
+        // comando `monitoria:prune-operational-data`.
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
-            'days' => (int) env('LOG_DAILY_DAYS', 60),
+            'days' => max(1, (int) env('LOG_DAILY_DAYS', 60)),
             'formatter' => \App\Logging\JsonFormatter::class,
         ],
 
@@ -82,7 +85,7 @@ return [
             'driver' => 'daily',
             'path' => storage_path('logs/alerts.log'),
             'level' => 'warning',
-            'days' => (int) env('LOG_DAILY_DAYS', 60),
+            'days' => max(1, (int) env('LOG_DAILY_DAYS', 60)),
             'formatter' => \App\Logging\JsonFormatter::class,
         ],
 

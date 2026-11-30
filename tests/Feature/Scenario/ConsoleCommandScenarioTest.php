@@ -8,6 +8,10 @@ use App\Models\MailOutbox;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Services\HealthCheckService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+use romanzipp\QueueMonitor\Enums\MonitorStatus;
 use Tests\TestHelpers\ReplicadoStubs;
 
 class ConsoleCommandScenarioTest extends ScenarioTestCase
@@ -193,6 +197,180 @@ class ConsoleCommandScenarioTest extends ScenarioTestCase
 
         $this->artisan('schedule:list')
             ->doesntExpectOutputToContain('monitoria:alerts')
+            ->assertExitCode(0);
+    }
+
+    public function test_prune_operational_data_poda_por_idade_e_aplica_lifecycle(): void
+    {
+        $now = now();
+
+        DB::table('queue_monitor')->insert([
+            [
+                'job_id' => 'old-job',
+                'name' => 'OldJob',
+                'status' => MonitorStatus::SUCCEEDED,
+                'started_at' => $now->copy()->subDays(30),
+                'queued_at' => $now->copy()->subDays(30),
+            ],
+            [
+                'job_id' => 'new-job',
+                'name' => 'NewJob',
+                'status' => MonitorStatus::SUCCEEDED,
+                'started_at' => $now->copy()->subDay(),
+                'queued_at' => $now->copy()->subDay(),
+            ],
+        ]);
+
+        DB::table('mail_outbox')->insert([
+            [
+                'mailable' => 'App\\Mail\\OldMail',
+                'recipient' => 'old@example.com',
+                'idempotency_key' => (string) Str::uuid(),
+                'status' => 'sent',
+                'created_at' => $now->copy()->subDays(120),
+                'updated_at' => $now->copy()->subDays(120),
+            ],
+            [
+                'mailable' => 'App\\Mail\\NewMail',
+                'recipient' => 'new@example.com',
+                'idempotency_key' => (string) Str::uuid(),
+                'status' => 'sent',
+                'created_at' => $now->copy()->subDay(),
+                'updated_at' => $now->copy()->subDay(),
+            ],
+            [
+                'mailable' => 'App\\Mail\\PendingMail',
+                'recipient' => 'queued-old@example.com',
+                'idempotency_key' => (string) Str::uuid(),
+                'status' => 'queued',
+                'created_at' => $now->copy()->subDays(120),
+                'updated_at' => $now->copy()->subDays(120),
+            ],
+        ]);
+
+        $oldFailedJob = (string) Str::uuid();
+        $newFailedJob = (string) Str::uuid();
+
+        DB::table('failed_jobs')->insert([
+            [
+                'uuid' => $oldFailedJob,
+                'connection' => 'database',
+                'queue' => 'mail',
+                'payload' => '{}',
+                'exception' => 'falha antiga',
+                'failed_at' => $now->copy()->subDays(40),
+            ],
+            [
+                'uuid' => $newFailedJob,
+                'connection' => 'database',
+                'queue' => 'mail',
+                'payload' => '{}',
+                'exception' => 'falha recente',
+                'failed_at' => $now->copy()->subDay(),
+            ],
+        ]);
+
+        $base = storage_path('framework/testing/prune-'.Str::uuid());
+        $reports = $base.'/reports';
+        $generations = $reports.'/generations';
+        $certificates = $reports.'/certificates';
+        $graphs = $base.'/graphs/1';
+        $logs = $base.'/logs';
+
+        File::ensureDirectoryExists($generations);
+        File::ensureDirectoryExists($certificates);
+        File::ensureDirectoryExists($graphs);
+        File::ensureDirectoryExists($logs);
+
+        $oldReport = $reports.'/old.pdf';
+        $newReport = $reports.'/new.pdf';
+        $oldGeneration = $generations.'/old.pdf';
+        $oldCertificate = $certificates.'/old.pdf';
+        $oldGraph = $graphs.'/old.png';
+        $log = $logs.'/replicado.log';
+
+        File::put($oldReport, 'old-report');
+        File::put($newReport, 'new-report');
+        File::put($oldGeneration, 'old-generation');
+        File::put($oldCertificate, 'official-certificate');
+        File::put($oldGraph, 'old-graph');
+        File::put($log, 'old-log');
+
+        touch($oldReport, $now->copy()->subDays(120)->timestamp);
+        touch($oldGeneration, $now->copy()->subDays(120)->timestamp);
+        touch($oldCertificate, $now->copy()->subDays(120)->timestamp);
+        touch($oldGraph, $now->copy()->subDays(120)->timestamp);
+        touch($log, $now->copy()->subDays(2)->timestamp);
+
+        config([
+            'queue-monitor.retention_days' => 14,
+            'monitoria.operational_retention.mail_outbox_days' => 30,
+            'monitoria.operational_retention.failed_jobs_days' => 30,
+            'monitoria.operational_retention.report_artifacts_days' => 90,
+            'monitoria.operational_retention.certificate_artifacts_days' => 1825,
+            'monitoria.operational_retention.graphs_days' => 30,
+            'monitoria.operational_retention.replicado_log_days' => 14,
+            'monitoria.operational_retention.replicado_log_max_mb' => 50,
+            'monitoria.operational_retention.report_artifacts_path' => $reports,
+            'monitoria.operational_retention.certificate_artifacts_path' => $certificates,
+            'monitoria.operational_retention.graphs_path' => $base.'/graphs',
+            'monitoria.operational_retention.replicado_log_path' => $log,
+        ]);
+
+        try {
+            $this->artisan('monitoria:prune-operational-data')
+                ->expectsOutputToContain('queue_monitor: 1 item(ns) podados.')
+                ->assertExitCode(0);
+
+            $this->assertDatabaseMissing('queue_monitor', ['job_id' => 'old-job']);
+            $this->assertDatabaseHas('queue_monitor', ['job_id' => 'new-job']);
+
+            // Só outbox terminal é podada; pendente continua para a varredura.
+            $this->assertDatabaseMissing('mail_outbox', ['recipient' => 'old@example.com']);
+            $this->assertDatabaseHas('mail_outbox', ['recipient' => 'new@example.com']);
+            $this->assertDatabaseHas('mail_outbox', ['recipient' => 'queued-old@example.com']);
+
+            $this->assertDatabaseMissing('failed_jobs', ['uuid' => $oldFailedJob]);
+            $this->assertDatabaseHas('failed_jobs', ['uuid' => $newFailedJob]);
+
+            $this->assertFileDoesNotExist($oldReport);
+            $this->assertFileExists($newReport);
+            $this->assertFileDoesNotExist($oldGeneration);
+            $this->assertFileExists($oldCertificate, 'PDF de atestado usa retenção documental própria.');
+            $this->assertFileDoesNotExist($oldGraph);
+
+            $this->assertFileDoesNotExist($log);
+            $rotated = File::glob($logs.'/replicado-*.log');
+            $this->assertNotEmpty($rotated);
+            $this->assertSame('old-log', File::get($rotated[0]));
+        } finally {
+            File::deleteDirectory($base);
+        }
+    }
+
+    public function test_prune_operational_data_dry_run_nao_altera_dados(): void
+    {
+        DB::table('queue_monitor')->insert([
+            'job_id' => 'dry-run-old',
+            'name' => 'DryRunOld',
+            'status' => MonitorStatus::SUCCEEDED,
+            'started_at' => now()->subDays(30),
+            'queued_at' => now()->subDays(30),
+        ]);
+
+        config(['queue-monitor.retention_days' => 14]);
+
+        $this->artisan('monitoria:prune-operational-data', ['--dry-run' => true])
+            ->expectsOutputToContain('nenhuma alteração foi aplicada')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseHas('queue_monitor', ['job_id' => 'dry-run-old']);
+    }
+
+    public function test_prune_operational_data_esta_agendado(): void
+    {
+        $this->artisan('schedule:list')
+            ->expectsOutputToContain('monitoria:prune-operational-data')
             ->assertExitCode(0);
     }
 

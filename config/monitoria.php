@@ -47,6 +47,35 @@ return [
         'pathlog' => env('REPLICADO_PATHLOG'),
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Retenção operacional e lifecycle (DOS-022 / DTC-011)
+    |----------------------------------------------------------------------
+    |
+    | Prazos independentes da retenção legal de PII (config/privacy.php): o
+    | comando `monitoria:prune-operational-data` poda dados operacionais e
+    | artefatos regeneráveis. Para `mail_outbox`, o prazo efetivo nunca excede
+    | o definido em `privacy.retention.mail_outbox.days`, pois o expurgo
+    | legal continua sendo o teto (ETP-021). PDFs de atestado são documentos
+    | oficiais e seguem a retenção documental, não o TTL dos PDFs de relatório.
+    |
+    */
+    'operational_retention' => [
+        'mail_outbox_days' => (int) env('MAIL_OUTBOX_RETENTION_DAYS', 365),
+        'failed_jobs_days' => (int) env('FAILED_JOBS_RETENTION_DAYS', 30),
+        'report_artifacts_days' => (int) env('REPORT_ARTIFACT_RETENTION_DAYS', 90),
+        'certificate_artifacts_days' => (int) env('CERTIFICATE_ARTIFACT_RETENTION_DAYS', 1825),
+        'graphs_days' => (int) env('GRAPH_ARTIFACT_RETENTION_DAYS', 30),
+        'replicado_log_days' => (int) env('REPLICADO_LOG_RETENTION_DAYS', 14),
+        'replicado_log_max_mb' => (int) env('REPLICADO_LOG_MAX_MB', 50),
+        // Caminhos absolutos derivados de `config/`, pois este arquivo é lido
+        // por bootstrap/app.php antes do container da aplicação existir.
+        'report_artifacts_path' => dirname(__DIR__).'/storage/app/reports',
+        'certificate_artifacts_path' => dirname(__DIR__).'/storage/app/reports/certificates',
+        'graphs_path' => dirname(__DIR__).'/storage/app/graphs',
+        'replicado_log_path' => env('REPLICADO_PATHLOG') ?: dirname(__DIR__).'/storage/logs/replicado.log',
+    ],
+
     'report' => [
         'python_cmd' => env('PYTHON_CMD', '/usr/bin/python3'),
         'external_bearer_only' => filter_var(env('REPORT_EXTERNAL_BEARER_ONLY', false), FILTER_VALIDATE_BOOLEAN),

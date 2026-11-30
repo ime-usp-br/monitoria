@@ -50,6 +50,16 @@ class ScheduledTasks
             ->withoutOverlapping(120)
             ->onOneServer();
 
+        // Poda operacional e lifecycle (DOS-022 / DTC-011): filas de
+        // monitoramento, outbox terminal, failed_jobs, PDFs regeneráveis,
+        // gráficos e rotação do replicado.log. Roda depois do expurgo legal
+        // de PII para não competir com ele.
+        $schedule->command('monitoria:prune-operational-data')
+            ->name('monitoria:prune-operational-data')
+            ->dailyAt('04:00')
+            ->withoutOverlapping(120)
+            ->onOneServer();
+
         $schedule->call(fn () => $this->runScheduledEmails())
             ->name('monitoria:scheduled-emails')
             ->everyMinute()

@@ -13,6 +13,11 @@ return [
      */
     'model' => \romanzipp\QueueMonitor\Models\Monitor::class,
 
+    // Retenção operacional (DOS-022 / DTC-011). O comando
+    // `monitoria:prune-operational-data` remove monitores concluídos acima
+    // deste prazo; jobs em execução nunca são removidos.
+    'retention_days' => max(0, (int) env('QUEUE_MONITOR_RETENTION_DAYS', 14)),
+
     // Determined if the queued jobs should be monitored
     'monitor_queued_jobs' => true,
 

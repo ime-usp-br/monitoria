@@ -21,6 +21,8 @@ class PerformanceIndexesTest extends ScenarioTestCase
             ['class_schedule_school_class', ['school_class_id', 'class_schedule_id']],
             ['queue_monitor', ['name']],
             ['queue_monitor', ['progress']],
+            ['queue_monitor', ['started_at']],
+            ['mail_outbox', ['status', 'created_at']],
             ['courses', ['schoolterm_id']],
             ['users', ['name']],
         ];

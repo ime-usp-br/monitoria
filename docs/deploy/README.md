@@ -106,6 +106,61 @@ forward-only: quando o schema também regrediu, restaure o backup verificado
   (`iac/database/`). O restante da infraestrutura permanece documentado e
   aplicado pela infraestrutura, sem migração para Terraform neste ciclo.
 
+### 1.3 Limites de recursos, lifecycle e FinOps (`DOS-022`, `DTC-011`)
+
+Todos os serviços da stack declaram `deploy.resources.limits` e
+`deploy.resources.reservations` de CPU e RAM. Os valores podem ser
+sobrescritos por variável no Portainer (sem alterar a imagem), com os
+seguintes padrões:
+
+| Serviço | CPU limite / reserva | RAM limite / reserva | Réplicas |
+|---|---|---|---|
+| `app` | 1.0 / 0.25 | 1024 MiB / 256 MiB | `APP_REPLICAS` (1) |
+| `worker` | 1.0 / 0.25 | 1024 MiB / 128 MiB | `WORKER_REPLICAS` (1) |
+| `scheduler` | 0.50 / 0.10 | 512 MiB / 64 MiB | `SCHEDULER_REPLICAS` (1) |
+| `watchdog` | 0.25 / 0.05 | 256 MiB / 32 MiB | `WATCHDOG_REPLICAS` (1) |
+| `web` | 0.50 / 0.10 | 256 MiB / 32 MiB | `WEB_REPLICAS` (1) |
+
+O pool PHP-FPM (`docker/php/www.conf`) é calibrado pelo limite do serviço
+`app`: `pm.max_children = floor((RAM_MiB - 128) / 60)`. Com 1 GiB, o cálculo
+dá 14 e o pool usa 12 para manter margem. Ao elevar `APP_MEMORY_LIMIT`,
+recalibre `pm.max_children` pela mesma fórmula e reinicie o serviço.
+
+**Poda operacional.** O comando `php artisan monitoria:prune-operational-data`
+roda diariamente às 04:00 pelo `scheduler` (`onOneServer`, sem sobreposição) e
+remove por idade:
+
+- `queue_monitor` concluído/falho/stale (`QUEUE_MONITOR_RETENTION_DAYS`, 14);
+- `mail_outbox` terminal (`MAIL_OUTBOX_RETENTION_DAYS`, 365, limitado pelo
+  teto legal de `config/privacy.php`, que continua sob `ETP-021`);
+- `failed_jobs` (`FAILED_JOBS_RETENTION_DAYS`, 30);
+- PDFs de relatório e gráficos regeneráveis (90 e 30 dias);
+- PDFs de atestado em `reports/certificates` (1825 dias, retenção documental);
+- rotação do `replicado.log` diária ou ao atingir `REPLICADO_LOG_MAX_MB`
+  (50 MiB), mantendo `REPLICADO_LOG_RETENTION_DAYS` (14) rotações.
+
+Use `--dry-run` para auditar sem remover e `--days=N` para uma execução
+pontual. Para conferir: `docker compose exec -T app php artisan
+monitoria:prune-operational-data --dry-run`.
+
+**Atribuição de custo.** Cada serviço recebe labels `monitoria.cost-center`,
+`monitoria.environment`, `monitoria.service` e `monitoria.component`; use-as no
+Portainer/collector para rateio de custo por ambiente e papel. Amostragem de
+observabilidade: `SENTRY_TRACES_SAMPLE_RATE` deve ficar abaixo de 1.0 em
+produção e `SENTRY_LOG_LEVEL` restrito a `error`.
+
+**Ambientes não produtivos.** Dev e homologação não precisam ficar sempre
+ligados. Duas formas suportadas:
+
+1. **Scale-to-zero de processos assíncronos** fora do horário:
+   `WORKER_REPLICAS=0 SCHEDULER_REPLICAS=0 WATCHDOG_REPLICAS=0 docker compose up
+   -d --no-recreate` mantém apenas `app`/`web`; restaure com os valores padrão.
+2. **Agenda da stack inteira** via cron/systemd do host:
+   `docker compose -p monitoria-homolog stop` fora do expediente e
+   `docker compose -p monitoria-homolog start` no início. Exemplo de timer
+   diário (18h30 → 07h30, dias úteis):
+   `OnCalendar=Mon-Fri 18:30` para parada e `OnCalendar=Mon-Fri 07:30` para
+   partida. O ambiente de produção não deve usar essa agenda.
 
 ## 2. Ambientes
 
@@ -695,7 +750,10 @@ Não trate a produção temporária como produção canônica.
 1. `df -h` e `du -sh storage/logs`.
 2. Garantir `LOG_DAILY_DAYS` entre 30 e 90 (padrão 60) e que o container usa
    `LOG_CHANNEL=stderr` ou `daily`.
-3. Remover logs antigos do volume apenas após backup/rotação; nunca apagar
+3. Executar `php artisan monitoria:prune-operational-data --dry-run` e conferir
+   a rotação de `storage/logs/replicado.log`; o agendamento diário remove
+   artefatos regeneráveis e rotações antigas.
+4. Remover logs antigos do volume apenas após backup/rotação; nunca apagar
    `storage/app` ou PDFs sem conferir a política de retenção (`DEC-05`).
 
 ## 13. O que é manual

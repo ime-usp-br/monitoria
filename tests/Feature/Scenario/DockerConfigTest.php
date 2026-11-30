@@ -204,6 +204,64 @@ class DockerConfigTest extends ScenarioTestCase
         }
     }
 
+    public function test_todos_os_servicos_declaram_limites_e_reservas_de_recursos(): void
+    {
+        $compose = File::get(base_path('docker-compose.yml'));
+
+        foreach (['app', 'worker', 'scheduler', 'watchdog', 'web'] as $service) {
+            $block = $this->serviceBlock($compose, $service);
+
+            $this->assertStringContainsString('deploy:', $block, "{$service}: deploy ausente");
+            $this->assertStringContainsString('limits:', $block, "{$service}: limits ausente");
+            $this->assertStringContainsString('reservations:', $block, "{$service}: reservations ausente");
+            $this->assertMatchesRegularExpression('/limits:\s*\n\s+cpus:/', $block, "{$service}: limite de CPU ausente");
+            $this->assertMatchesRegularExpression('/limits:\s*\n\s+cpus:[^\n]*\n\s+memory:/', $block, "{$service}: limite de RAM ausente");
+            $this->assertMatchesRegularExpression('/reservations:\s*\n\s+cpus:/', $block, "{$service}: reserva de CPU ausente");
+            $this->assertStringContainsString('memory:', $block, "{$service}: memória ausente");
+        }
+    }
+
+    public function test_servicos_tem_labels_de_custo_e_escala_configuravel(): void
+    {
+        $compose = File::get(base_path('docker-compose.yml'));
+
+        foreach (['app', 'worker', 'scheduler', 'watchdog', 'web'] as $service) {
+            $block = $this->serviceBlock($compose, $service);
+
+            $this->assertStringContainsString('monitoria.cost-center', $block, "{$service}: label de custo ausente");
+            $this->assertStringContainsString('monitoria.environment', $block, "{$service}: label de ambiente ausente");
+            $this->assertStringContainsString('monitoria.service:', $block, "{$service}: label de serviço ausente");
+        }
+
+        // Scale-to-zero de processos assíncronos em ambiente não produtivo.
+        foreach (['WORKER_REPLICAS', 'SCHEDULER_REPLICAS', 'WATCHDOG_REPLICAS'] as $variable) {
+            $this->assertStringContainsString($variable, $compose, $variable);
+        }
+
+        $docs = File::get(base_path('docs/deploy/README.md'));
+        $this->assertStringContainsString('Scale-to-zero', $docs);
+        $this->assertStringContainsString('WORKER_REPLICAS=0', $docs);
+        $this->assertStringContainsString('monitoria:prune-operational-data', $docs);
+    }
+
+    public function test_pool_fpm_recalibrado_para_o_limite_do_container(): void
+    {
+        $pool = File::get(base_path('docker/php/www.conf'));
+
+        $this->assertMatchesRegularExpression('/^pm\.max_children = 12$/m', $pool);
+        $this->assertStringNotContainsString('pm.max_children = 20', $pool);
+        $this->assertStringContainsString('(1024-128)/60', $pool);
+    }
+
+    private function serviceBlock(string $compose, string $service): string
+    {
+        $pattern = '/^  '.preg_quote($service, '/').':\s*\n(.*?)(?=^  [a-zA-Z0-9_-]+:\s*$|^networks:\s*$)/ms';
+
+        $this->assertSame(1, preg_match($pattern, $compose, $matches), "Serviço {$service} não encontrado no compose.");
+
+        return $matches[1];
+    }
+
     /**
      * Executa o callback com variáveis de ambiente temporárias visíveis ao
      * helper `env()` e restaura o estado anterior ao final.
