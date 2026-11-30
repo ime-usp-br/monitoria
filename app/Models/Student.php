@@ -125,6 +125,10 @@ class Student extends Model
             ->whereHas('schoolclass', function ($query) use ($term) {
                 return $query->whereBelongsTo($term);
             })
+            ->where(function ($query) {
+                $query->whereHas('disciplineRecords', fn ($query) => $query->where('vigente', 1))
+                    ->orWhereDoesntHave('disciplineRecords');
+            })
             ->get();
     }
     

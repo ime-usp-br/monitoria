@@ -4,9 +4,11 @@ namespace Tests\Feature\Scenario;
 
 use App\Enums\SelectionStatus;
 use App\Models\Enrollment;
+use App\Models\EnrollmentDiscipline;
 use App\Models\Scholarship;
 use App\Models\SchoolRecord;
 use App\Models\SchoolTerm;
+use App\Models\Selection;
 use App\Models\Student;
 
 class EnrollmentScenarioTest extends ScenarioTestCase
@@ -178,36 +180,57 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         $resp->assertOk();
     }
 
-    public function test_cen_enrollment_008_store_inscreve_em_todas_as_turmas_da_mesma_coddis()
+    public function test_cen_enrollment_008_store_mantem_uma_inscricao_logica_por_disciplina()
     {
         $env = $this->seedEnvironment(['enrollment' => false]);
         $term = $env['term'];
 
         $env['class']->update(['coddis' => 'MAC0110']);
         $t2 = $this->createSchoolClass(['school_term_id' => $term->id, 'coddis' => 'MAC0110']);
-        $t3 = $this->createSchoolClass(['school_term_id' => $term->id, 'coddis' => 'MAC0110']);
+        $this->createSchoolClass(['school_term_id' => $term->id, 'coddis' => 'MAC0110']);
 
         $scholarship = Scholarship::first();
 
+        $payload = [
+            'school_class_id' => $env['class']->id,
+            'voluntario' => 1,
+            'disponibilidade_diurno' => 1,
+            'disponibilidade_noturno' => 1,
+            'preferencia_horario' => 'Diurno',
+            'observacoes' => 'quero monitoria',
+            'scholarships' => [$scholarship->id],
+        ];
+
         $this->actingAs($env['aluno'])->from('/enrollments')
-            ->post('/enrollments', [
-                'school_class_id' => $env['class']->id,
-                'voluntario' => 1,
-                'disponibilidade_diurno' => 1,
-                'disponibilidade_noturno' => 1,
-                'preferencia_horario' => 'Diurno',
-                'observacoes' => 'quero monitoria',
-                'scholarships' => [$scholarship->id],
-            ])
+            ->post('/enrollments', $payload)
             ->assertRedirect('/enrollments');
 
         $studentId = Student::where('codpes', $env['aluno']->codpes)->first()->id;
         $enrollments = Enrollment::where('student_id', $studentId)->get();
-        $this->assertCount(3, $enrollments);
-        $this->assertSame(['MAC0110', 'MAC0110', 'MAC0110'], $enrollments->map->schoolclass->map->coddis->all());
-        foreach ($enrollments as $enrollment) {
-            $this->assertSame([$scholarship->id], $enrollment->others_scholarships()->pluck('scholarships.id')->all());
-        }
+        $this->assertCount(1, $enrollments);
+        $this->assertSame('MAC0110', $enrollments->first()->schoolclass->coddis);
+        $this->assertSame([$scholarship->id], $enrollments->first()->others_scholarships()->pluck('scholarships.id')->all());
+
+        $this->assertSame(1, EnrollmentDiscipline::where('student_id', $studentId)
+            ->where('discipline_id', 'MAC0110')
+            ->where('vigente', 1)
+            ->count());
+
+        // Segunda submissão para a mesma disciplina é tratada sem criar
+        // duplicata e sem erro de servidor.
+        $this->actingAs($env['aluno'])->from('/enrollments')
+            ->post('/enrollments', array_merge($payload, [
+                'school_class_id' => $t2->id,
+                'preferencia_horario' => 'Noturno',
+            ]))
+            ->assertRedirect('/enrollments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertCount(1, Enrollment::where('student_id', $studentId)->get());
+        $this->assertSame(1, EnrollmentDiscipline::where('student_id', $studentId)
+            ->where('discipline_id', 'MAC0110')
+            ->where('vigente', 1)
+            ->count());
     }
 
     public function test_cen_enrollment_009_store_persiste_preferencias_e_observacoes()
@@ -257,7 +280,7 @@ class EnrollmentScenarioTest extends ScenarioTestCase
         }
     }
 
-    public function test_cen_enrollment_011_update_propaga_para_todas_as_inscricoes_da_mesma_coddis()
+    public function test_cen_enrollment_011_update_atinge_a_inscricao_logica_vigente_da_disciplina()
     {
         $env = $this->seedEnvironment(['enrollment' => false]);
         $term = $env['term'];
@@ -281,13 +304,19 @@ class EnrollmentScenarioTest extends ScenarioTestCase
 
         $e1->refresh();
         $e2->refresh();
-        $this->assertSame(0, (int) $e1->voluntario);
-        $this->assertSame(1, (int) $e1->disponibilidade_diurno);
-        $this->assertSame(0, (int) $e1->disponibilidade_noturno);
-        $this->assertSame('Indiferente', $e1->preferencia_horario);
-        $this->assertSame($e1->preferencia_horario, $e2->preferencia_horario);
-        $this->assertSame([$s1->id], $e1->others_scholarships()->pluck('scholarships.id')->all());
+
+        // Apenas a linha vigente (e2) é atualizada; e1 permanece histórica.
+        $this->assertSame('Manhã', $e1->preferencia_horario);
+        $this->assertSame(0, (int) $e1->disponibilidade_diurno);
+        $this->assertSame(0, (int) $e2->voluntario);
+        $this->assertSame(1, (int) $e2->disponibilidade_diurno);
+        $this->assertSame(0, (int) $e2->disponibilidade_noturno);
+        $this->assertSame('Indiferente', $e2->preferencia_horario);
         $this->assertSame([$s1->id], $e2->others_scholarships()->pluck('scholarships.id')->all());
+        $this->assertSame(1, EnrollmentDiscipline::where('student_id', $studentId)
+            ->where('discipline_id', 'MAC0110')
+            ->where('vigente', 1)
+            ->count());
     }
 
     public function test_cen_enrollment_012_update_normaliza_booleanos()
@@ -401,6 +430,73 @@ class EnrollmentScenarioTest extends ScenarioTestCase
             'id' => $selection->id,
             'sitatl' => SelectionStatus::Recusado->value,
         ]);
+
+        // A linha vigente da disciplina é rebaixada (liberada) pelo fluxo de
+        // exclusão, sem apagar a inscrição que guarda o histórico da recusa.
+        $this->assertSame(0, EnrollmentDiscipline::where('enrollment_id', $enrollment->id)
+            ->where('vigente', 1)
+            ->count());
+        $this->assertDatabaseHas('enrollment_disciplines', [
+            'enrollment_id' => $enrollment->id,
+            'vigente' => null,
+        ]);
+        $this->assertDatabaseHas('enrollments', ['id' => $enrollment->id]);
+    }
+
+    /**
+     * CTN-024 — a recusa pelo fluxo real (`POST /selections/{selection}/decline`)
+     * rebaixa a linha lógica vigente, libera o limite e permite nova inscrição
+     * em outra disciplina sem erro 500, preservando o histórico da inscrição.
+     */
+    public function test_ctn_024_recusa_pelo_fluxo_real_rebaixa_linha_vigente_e_libera_limite()
+    {
+        $env = $this->seedEnvironment(['max_enrollments' => 1]);
+        $term = $env['term'];
+        $enrollment = $env['enrollment'];
+
+        $this->actingAs($env['secretaria'])->from('/selections')
+            ->post('/selections', ['enrollment_id' => $enrollment->id])
+            ->assertRedirect();
+
+        $selection = Selection::where('enrollment_id', $enrollment->id)->latest('id')->firstOrFail();
+
+        $this->actingAs($env['aluno'])
+            ->post('/selections/'.$selection->id.'/decline')
+            ->assertRedirect('/');
+
+        $this->assertSame(SelectionStatus::Recusado->value, $selection->fresh()->sitatl);
+
+        // O wiring de produção rebaixa a linha física, não apenas filtra por
+        // status: sem `releaseForRecusal` a linha permaneceria vigente.
+        $this->assertSame(0, EnrollmentDiscipline::where('enrollment_id', $enrollment->id)
+            ->where('vigente', 1)
+            ->count());
+        $this->assertDatabaseHas('enrollment_disciplines', [
+            'enrollment_id' => $enrollment->id,
+            'vigente' => null,
+        ]);
+
+        // O histórico da inscrição original permanece gravado.
+        $this->assertDatabaseHas('enrollments', ['id' => $enrollment->id]);
+
+        $target = $this->createSchoolClass(['school_term_id' => $term->id, 'coddis' => 'MAC0202']);
+
+        $this->actingAs($env['aluno'])->from('/enrollments')
+            ->post('/enrollments', [
+                'school_class_id' => $target->id,
+                'preferencia_horario' => 'Diurno',
+            ])
+            ->assertRedirect('/enrollments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('enrollments', [
+            'student_id' => $env['student']->id,
+            'school_class_id' => $target->id,
+        ]);
+        $this->assertSame(1, EnrollmentDiscipline::where('student_id', $env['student']->id)
+            ->where('discipline_id', 'MAC0202')
+            ->where('vigente', 1)
+            ->count());
     }
 
     public function test_cen_enrollment_015_showall_lista_alunos_inscritos_no_periodo()

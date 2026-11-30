@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\SelectionStatus;
 use App\Models\Enrollment;
+use App\Models\EnrollmentDiscipline;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Student;
@@ -51,13 +52,40 @@ class EnrollmentEligibility
      */
     public function activeDisciplines(Student $student, SchoolTerm $term): Collection
     {
-        return Enrollment::query()
+        $releasedStatuses = [
+            SelectionStatus::Recusado->value,
+            SelectionStatus::Desligado->value,
+        ];
+
+        $logical = EnrollmentDiscipline::query()
+            ->where('student_id', $student->getKey())
+            ->where('school_term_id', $term->getKey())
+            ->where('vigente', 1)
+            ->where(function ($query) use ($releasedStatuses) {
+                $query->whereDoesntHave('enrollment.selections')
+                    ->orWhereHas('enrollment.selections', fn ($query) => $query
+                        ->whereNotIn('sitatl', $releasedStatuses));
+            })
+            ->pluck('discipline_id');
+
+        // Compatibilidade com inscrições anteriores ao pivô: somente linhas
+        // ainda sem registro lógico entram no cálculo, sem duplicar as que já
+        // possuem vigência controlada.
+        $legacy = Enrollment::query()
             ->whereBelongsTo($student)
             ->whereHas('schoolclass', fn ($query) => $query->whereBelongsTo($term))
+            ->whereDoesntHave('disciplineRecords')
             ->with(['schoolclass:id,coddis', 'selection:id,enrollment_id,sitatl'])
             ->get()
-            ->reject(fn (Enrollment $enrollment) => $enrollment->selection?->sitatl === SelectionStatus::Recusado->value)
-            ->map(fn (Enrollment $enrollment) => $enrollment->schoolclass?->coddis)
+            ->reject(fn (Enrollment $enrollment) => in_array(
+                $enrollment->selection?->sitatl,
+                $releasedStatuses,
+                true
+            ))
+            ->map(fn (Enrollment $enrollment) => $enrollment->schoolclass?->coddis);
+
+        return $logical
+            ->merge($legacy)
             ->filter()
             ->unique()
             ->values();

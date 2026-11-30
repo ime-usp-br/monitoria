@@ -6,6 +6,8 @@ use App\Services\SchoolTermLocator;
 use App\Enums\SelectionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Models\Student;
 use App\Models\SchoolClass;
 use App\Models\Selection;
@@ -37,6 +39,35 @@ class Enrollment extends Model
     public function selection()
     {
         return $this->hasOne(Selection::class)->latestOfMany();
+    }
+
+    public function selections()
+    {
+        return $this->hasMany(Selection::class);
+    }
+
+    /**
+     * Linhas lógicas de disciplina: a vigente ocupa o limite; as históricas
+     * preservam preterições e recusas sem apagar a inscrição.
+     */
+    public function disciplineRecords(): HasMany
+    {
+        return $this->hasMany(EnrollmentDiscipline::class);
+    }
+
+    public function currentDiscipline(): HasOne
+    {
+        return $this->hasOne(EnrollmentDiscipline::class)->where('vigente', 1);
+    }
+
+    public function isCurrentDiscipline(): bool
+    {
+        return $this->currentDiscipline()->exists();
+    }
+
+    public function hasSelectionHistory(): bool
+    {
+        return $this->selections()->exists();
     }
 
     public function others_scholarships()

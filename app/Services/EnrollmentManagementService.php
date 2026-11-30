@@ -2,25 +2,36 @@
 
 namespace App\Services;
 
+use App\Enums\SelectionStatus;
 use App\Models\Enrollment;
+use App\Models\EnrollmentDiscipline;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\Scholarship;
+use App\Models\Selection;
 use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Dono único de escrita da tabela `enrollments` nos fluxos críticos.
  *
- * A inscrição é lógica por disciplina (RGN-017): todas as turmas da mesma
- * disciplina no período são tratadas como um conjunto, preservando o
- * comportamento legado e evitando que controladores diferentes gravem a mesma
- * tabela (DTC-012 / DOS-023).
+ * A inscrição é lógica por disciplina (RGN-017): existe uma única linha
+ * vigente por aluno/disciplina/período, registrada em `enrollment_disciplines`.
+ * Linhas preteridas ou liberadas após `Recusado` permanecem como histórico.
  */
 class EnrollmentManagementService
 {
+    public const DELETE_BLOCKED = 'blocked';
+
+    public const DELETE_RELEASED = 'released';
+
+    public const DELETE_REMOVED = 'removed';
+
     /**
-     * Cria a inscrição para todas as turmas da disciplina no período.
+     * Cria (ou reaproveita) a inscrição lógica da disciplina.
+     *
+     * Uma segunda submissão para a mesma disciplina atualiza a linha vigente
+     * em vez de criar duplicata, portanto não responde erro de servidor.
      *
      * @param  array<string, mixed>  $attributes
      * @param  array<int, int|string>  $scholarshipIds
@@ -29,25 +40,53 @@ class EnrollmentManagementService
     {
         $coddis = SchoolClass::whereKey($attributes['school_class_id'])->value('coddis');
 
-        DB::transaction(function () use ($attributes, $schoolTerm, $scholarshipIds, $coddis) {
-            $schoolclasses = SchoolClass::whereBelongsTo($schoolTerm)
-                ->where('coddis', $coddis)
-                ->get();
+        if (! $coddis) {
+            return;
+        }
 
-            foreach ($schoolclasses as $schoolclass) {
-                $attributes['school_class_id'] = $schoolclass->getKey();
+        $studentId = (int) $attributes['student_id'];
 
-                $enrollment = Enrollment::create($attributes);
+        DB::transaction(function () use ($attributes, $schoolTerm, $scholarshipIds, $coddis, $studentId) {
+            $current = EnrollmentDiscipline::currentForStudentDiscipline($studentId, (int) $schoolTerm->id, $coddis);
+            $currentEnrollment = $current !== null
+                ? Enrollment::query()->find($current->enrollment_id)
+                : null;
 
-                foreach ($scholarshipIds as $scholarshipId) {
-                    $enrollment->others_scholarships()->attach(Scholarship::find($scholarshipId));
-                }
+            if ($currentEnrollment !== null) {
+                $this->updateAttributes($currentEnrollment, $attributes, $scholarshipIds);
+                EnrollmentDiscipline::recordCurrent($currentEnrollment);
+
+                return;
             }
+
+            // Compatibilidade com inscrições legadas ainda sem registro
+            // lógico: normaliza a linha existente em vez de duplicar.
+            $classIds = SchoolClass::whereBelongsTo($schoolTerm)
+                ->where('coddis', $coddis)
+                ->pluck('id');
+
+            $legacy = Enrollment::query()
+                ->where('student_id', $studentId)
+                ->whereIn('school_class_id', $classIds)
+                ->whereDoesntHave('disciplineRecords')
+                ->first();
+
+            if ($legacy) {
+                $this->updateAttributes($legacy, $attributes, $scholarshipIds);
+                EnrollmentDiscipline::recordCurrent($legacy);
+
+                return;
+            }
+
+            $enrollment = Enrollment::create($attributes);
+            $this->syncScholarships($enrollment, $scholarshipIds);
+
+            EnrollmentDiscipline::recordCurrent($enrollment);
         });
     }
 
     /**
-     * Atualiza a inscrição (e a disciplina inteira) do aluno.
+     * Atualiza a linha lógica vigente da disciplina.
      *
      * @param  array<string, mixed>  $attributes
      * @param  array<int, int|string>  $scholarshipIds
@@ -58,20 +97,20 @@ class EnrollmentManagementService
         array $scholarshipIds,
         SchoolTerm $schoolTerm
     ): void {
-        $enrollments = $this->disciplineEnrollments($enrollment, $schoolTerm);
+        $coddis = (string) SchoolClass::whereKey($enrollment->school_class_id)->value('coddis');
+        $current = EnrollmentDiscipline::currentForStudentDiscipline(
+            (int) $enrollment->student_id,
+            (int) $schoolTerm->id,
+            $coddis
+        );
 
-        DB::transaction(function () use ($enrollments, $attributes, $scholarshipIds) {
-            foreach ($enrollments as $disciplineEnrollment) {
-                $disciplineEnrollment->others_scholarships()->detach();
+        $target = $current !== null
+            ? Enrollment::query()->find($current->enrollment_id)
+            : null;
+        $target ??= $enrollment;
 
-                foreach ($scholarshipIds as $scholarshipId) {
-                    $disciplineEnrollment->others_scholarships()->attach(Scholarship::find($scholarshipId));
-                }
-
-                $attributes['school_class_id'] = $disciplineEnrollment->school_class_id;
-
-                $disciplineEnrollment->update($attributes);
-            }
+        DB::transaction(function () use ($target, $attributes, $scholarshipIds) {
+            $this->updateAttributes($target, $attributes, $scholarshipIds);
         });
     }
 
@@ -85,15 +124,44 @@ class EnrollmentManagementService
 
     /**
      * Exclui a inscrição lógica da disciplina do aluno.
+     *
+     * - seleção não recusada: bloqueia (histórico em vigor);
+     * - apenas seleções `Recusado`: libera o limite e preserva inscrição e
+     *   histórico da seleção;
+     * - sem seleção: remove a linha vigente (e duplicatas sem seleção).
+     *
+     * @return string uma das constantes DELETE_*
      */
-    public function deleteForDiscipline(Enrollment $enrollment): void
+    public function deleteForDiscipline(Enrollment $enrollment): string
     {
         $schoolTerm = $enrollment->schoolclass->schoolterm;
         $enrollments = $this->disciplineEnrollments($enrollment, $schoolTerm);
+        $enrollmentIds = $enrollments->pluck('id')->all();
 
-        DB::transaction(function () use ($enrollments) {
-            Enrollment::whereIn('id', $enrollments->pluck('id')->all())->delete();
+        $selections = Selection::whereIn('enrollment_id', $enrollmentIds)->get();
+
+        if ($selections->isNotEmpty()) {
+            $blocking = $selections->reject(
+                fn (Selection $selection) => SelectionStatus::fromLegacy($selection->sitatl) === SelectionStatus::Recusado
+            );
+
+            if ($blocking->isNotEmpty()) {
+                return self::DELETE_BLOCKED;
+            }
+
+            EnrollmentDiscipline::whereIn('enrollment_id', $enrollmentIds)
+                ->where('vigente', 1)
+                ->update(['vigente' => null]);
+
+            return self::DELETE_RELEASED;
+        }
+
+        DB::transaction(function () use ($enrollmentIds) {
+            EnrollmentDiscipline::whereIn('enrollment_id', $enrollmentIds)->delete();
+            Enrollment::whereIn('id', $enrollmentIds)->delete();
         });
+
+        return self::DELETE_REMOVED;
     }
 
     /**
@@ -101,7 +169,7 @@ class EnrollmentManagementService
      */
     public function createElectionEnrollment(Student $student, SchoolClass $schoolclass, string $actorName): Enrollment
     {
-        return Enrollment::create([
+        $enrollment = Enrollment::create([
             'student_id' => $student->getKey(),
             'school_class_id' => $schoolclass->getKey(),
             'disponibilidade_diurno' => 0,
@@ -110,6 +178,38 @@ class EnrollmentManagementService
             'observacoes' => 'Eleição feita sem inscrição por '.$actorName,
             'preferencia_horario' => 'Indiferente',
         ]);
+
+        EnrollmentDiscipline::recordCurrent($enrollment);
+
+        return $enrollment;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  array<int, int|string>  $scholarshipIds
+     */
+    private function updateAttributes(Enrollment $enrollment, array $attributes, array $scholarshipIds): void
+    {
+        $attributes['school_class_id'] = $enrollment->school_class_id;
+        $attributes['student_id'] = $enrollment->student_id;
+
+        $enrollment->update($attributes);
+        $this->syncScholarships($enrollment, $scholarshipIds);
+    }
+
+    /**
+     * @param  array<int, int|string>  $scholarshipIds
+     */
+    private function syncScholarships(Enrollment $enrollment, array $scholarshipIds): void
+    {
+        $ids = collect($scholarshipIds)
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $enrollment->others_scholarships()->sync($ids);
     }
 
     /**

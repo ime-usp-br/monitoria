@@ -10,8 +10,6 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
-use App\Models\Selection;
-use App\Enums\SelectionStatus;
 use App\Services\EnrollmentEligibility;
 use App\Services\EnrollmentManagementService;
 use App\Services\DepartmentScope;
@@ -58,6 +56,24 @@ class EnrollmentController extends Controller
         $turmas = $turmas->merge(SchoolClass::whereBelongsTo($schoolterm)->whereDoesntHave('enrollments', function($query) use ($estudante){
                     return $query->where(['student_id'=>$estudante->id]);
                 })->orderBy("coddis")->get());
+
+        // A inscrição é lógica por disciplina: a turma que representa o
+        // registro vigente aparece antes das demais turmas da mesma `coddis`.
+        $currentByCoddis = $estudante->enrollments()
+            ->whereHas('disciplineRecords', fn ($query) => $query
+                ->where('vigente', 1)
+                ->where('school_term_id', $schoolterm->id))
+            ->with('schoolclass:id,coddis')
+            ->get()
+            ->keyBy(fn (Enrollment $enrollment) => $enrollment->schoolclass?->coddis);
+
+        $turmas = $turmas
+            ->sortBy(fn (SchoolClass $turma) => sprintf(
+                '%s|%d',
+                $turma->coddis,
+                ($currentByCoddis->get($turma->coddis)?->school_class_id === $turma->id) ? 0 : 1
+            ))
+            ->values();
 
         return view('enrollments.index', compact(['turmas', 'estudante']));
     }
@@ -298,36 +314,22 @@ class EnrollmentController extends Controller
 
         $this->authorize("delete", $enrollment);
 
-        $enrollments = Enrollment::whereHas("schoolclass", function($query)use($enrollment){
-            $query->whereBelongsTo($enrollment->schoolclass->schoolterm)
-                ->where("coddis",$enrollment->schoolclass->coddis);
-        })->whereHas("student", function($query)use($enrollment){
-            $query->where("id", $enrollment->student->id);})->get();
-        
-        $selections = Selection::whereHas("enrollment", function($query)use($enrollments){
-            $query->whereIn("id", $enrollments->pluck("id")->toArray());
-        })->get(['id', 'sitatl']);
+        // Recusado libera o limite (RGN-017 / CTN-024); o histórico da seleção
+        // é preservado e a exclusão de uma linha com monitoria vigente é
+        // bloqueada. Nenhum caminho responde erro 500.
+        $result = app(EnrollmentManagementService::class)->deleteForDiscipline($enrollment);
 
-        // Recusado libera o limite (RGN-017 / CTN-024), mas o histórico da
-        // seleção é protegido por FK; a exclusão física é reconciliada pela
-        // etapa de inscrição por disciplina. Aqui não há erro 500.
-        $blocking = $selections->reject(
-            fn (Selection $selection) => SelectionStatus::fromLegacy($selection->sitatl) === SelectionStatus::Recusado
-        );
-
-        if($blocking->isNotEmpty()){
+        if($result === EnrollmentManagementService::DELETE_BLOCKED){
             Session::flash('alert-warning', 'Você foi selecionado como monitor de uma turma dessa disciplina. 
                 Caso queira desistir comunique a comissão de monitoria.');
             return back();
         }
 
-        if($selections->isNotEmpty()){
+        if($result === EnrollmentManagementService::DELETE_RELEASED){
             Session::flash('alert-warning', 'Sua inscrição foi recusada e já não consome o limite. '
                 .'Você pode se inscrever novamente em outra disciplina.');
             return redirect('/enrollments');
         }
-
-        app(EnrollmentManagementService::class)->deleteForDiscipline($enrollment);
 
         Session::flash('alert-success', 'Inscrição removida com sucesso.');
         return redirect('/enrollments');

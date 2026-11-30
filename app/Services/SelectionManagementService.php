@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\SelectionStatus;
 use App\Models\Course;
 use App\Models\Enrollment;
+use App\Models\EnrollmentDiscipline;
 use App\Models\Frequency;
 use App\Models\Requisition;
 use App\Models\SchoolClass;
@@ -336,6 +337,10 @@ class SelectionManagementService
         $selection->sitatl = SelectionStatus::Recusado->value;
         $selection->declined_at = now();
         $selection->save();
+
+        // A recusa libera o limite sem apagar a inscrição nem o histórico da
+        // seleção (RGN-017 / CTN-024).
+        EnrollmentDiscipline::releaseForRecusal((int) $selection->enrollment_id);
 
         app(AuditLogger::class)->selectionRefused($selection, $actor);
 

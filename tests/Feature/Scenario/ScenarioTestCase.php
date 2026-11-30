@@ -8,6 +8,7 @@ use App\Models\Activity;
 use App\Models\ClassSchedule;
 use App\Models\Department;
 use App\Models\Enrollment;
+use App\Models\EnrollmentDiscipline;
 use App\Models\Frequency;
 use App\Models\Instructor;
 use App\Models\Requisition;
@@ -288,7 +289,7 @@ abstract class ScenarioTestCase extends TestCase
         $student = isset($attributes['student_id']) ? Student::find($attributes['student_id']) : $this->createStudent();
         $class = isset($attributes['school_class_id']) ? SchoolClass::find($attributes['school_class_id']) : $this->createSchoolClass();
 
-        return Enrollment::create(array_merge([
+        $enrollment = Enrollment::create(array_merge([
             'student_id' => $student->id,
             'school_class_id' => $class->id,
             'voluntario' => 0,
@@ -297,6 +298,10 @@ abstract class ScenarioTestCase extends TestCase
             'preferencia_horario' => 'Manhã',
             'observacoes' => null,
         ], $attributes));
+
+        EnrollmentDiscipline::recordCurrent($enrollment);
+
+        return $enrollment;
     }
 
     protected function createSelection(array $attributes = []): Selection

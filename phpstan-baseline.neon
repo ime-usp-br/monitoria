@@ -243,13 +243,13 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$schoolclass\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 1
 			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$student\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 1
 			path: app/Http/Controllers/EnrollmentController.php
 
 		-
@@ -325,12 +325,6 @@ parameters:
 			path: app/Http/Controllers/EnrollmentController.php
 
 		-
-			message: '#^Relation ''enrollment'' is not found in App\\Models\\Selection model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: app/Http/Controllers/EnrollmentController.php
-
-		-
 			message: '#^Relation ''enrollments'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
@@ -343,19 +337,7 @@ parameters:
 			path: app/Http/Controllers/EnrollmentController.php
 
 		-
-			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Enrollment model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: app/Http/Controllers/EnrollmentController.php
-
-		-
 			message: '#^Relation ''schoolrecords'' is not found in App\\Models\\Student model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: app/Http/Controllers/EnrollmentController.php
-
-		-
-			message: '#^Relation ''student'' is not found in App\\Models\\Enrollment model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
 			path: app/Http/Controllers/EnrollmentController.php
