@@ -84,7 +84,17 @@ class RequisitionController extends Controller
             $query->where('department_id', $instructor?->department_id);
         }
 
-        $turmas = $query->get();
+        $search = $request->validate(['search' => 'nullable|string|max:255'])['search'] ?? null;
+
+        if($search){
+            $query->where(function($query) use ($search){
+                $query->where('coddis', 'like', '%'.$search.'%')
+                    ->orWhere('codtur', 'like', '%'.$search.'%')
+                    ->orWhere('nomdis', 'like', '%'.$search.'%');
+            });
+        }
+
+        $turmas = $query->orderBy('id')->paginate(20)->withQueryString();
         $schoolterms = SchoolTerm::orderByDesc('year')->orderByDesc('period')->get();
 
         return view('requisitions.index', compact(['turmas', 'schoolterms', 'schoolterm']));

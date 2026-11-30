@@ -16,6 +16,12 @@
 
             <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
 
+            <form method="GET" action="{{ route('selections.index') }}" class="form-inline justify-content-center mb-3">
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Disciplina ou turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             @if (count($solicitacoes) > 0)
                 <table aria-label="Tabela: Seleção de Monitores" class="table table-bordered table-striped table-hover" style="font-size:12px;">
                     <thead>
@@ -64,6 +70,8 @@
                         </tr>
                     @endforeach
                 </table>
+
+                {{ $solicitacoes->links() }}
             @else
                 <p class="text-center">Não há solicitações de monitores cadastradas</p>
             @endif

@@ -25,6 +25,7 @@ class IndexAttendanceRecordsRequest extends FormRequest
     {
         $rules = [
             'month' => 'sometimes|numeric',
+            'search' => 'nullable|string|max:255',
         ];
 
         return $rules;

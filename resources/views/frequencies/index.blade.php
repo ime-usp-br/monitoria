@@ -12,6 +12,12 @@
             <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }} ({{ $schoolterm->status }})</h4>
             <p class='text-center text-muted'>Somente monitorias confirmadas (Ativo) aparecem nesta tela.</p>
 
+            <form method="GET" action="{{ route('frequencies.index') }}" class="form-inline justify-content-center mb-3">
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Monitor, disciplina ou turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             @if (count($selections) > 0)
                 <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
                 <thead>
@@ -57,6 +63,8 @@
 
                     </tbody>
                 </table>
+
+                {{ $selections->links() }}
             @else
                 <p class="text-center">Não há monitores ativos sob sua responsabilidade</p>
             @endif

@@ -7,8 +7,7 @@ use App\Http\Requests\SelectUnenrolledSelectionRequest;
 use App\Http\Requests\IndexSelectionEnrollmentRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use App\Models\Selection;
-use App\Models\Instructor;
+use App\Models\Selection;use App\Models\Instructor;
 use App\Models\Requisition;
 use App\Models\SchoolTerm;
 use App\Models\SchoolClass;
@@ -27,6 +26,7 @@ use App\Services\SchoolTermLocator;
 use App\Services\SelectionConfirmationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Session;
 
@@ -37,7 +37,7 @@ class SelectionController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function index()
+    public function index(Request $request)
     {
         if(!Gate::allows('Selecionar monitor')){
             abort(403);
@@ -50,20 +50,45 @@ class SelectionController extends Controller
             return back();
         }
 
+        $search = $request->validate(['search' => 'nullable|string|max:255'])['search'] ?? null;
+
+        $query = Requisition::query();
+
         if(Auth::user()->hasRole(['Secretaria', 'Administrador', 'Presidente de Comissão'])){
-            $solicitacoes = Requisition::whereHas('schoolclass', function($q) use($schoolterm){
-                return $q->whereBelongsTo($schoolterm);})->get()->sortBy('schoolclass.department.nomabvset');
+            $query->whereHas('schoolclass', function($q) use($schoolterm){
+                return $q->whereBelongsTo($schoolterm);});
         }elseif(Auth::user()->hasRole('Membro Comissão')){
             $departmentId = DepartmentScope::departmentIdFor(Auth::user());
 
             if ($departmentId === null) {
                 // Membro sem vínculo de Instructor enxerga lista vazia, sem erro.
-                $solicitacoes = Requisition::whereRaw('1 = 0')->get();
+                $query->whereRaw('1 = 0');
             } else {
-                $solicitacoes = Requisition::whereHas('schoolclass', function($q) use($departmentId, $schoolterm){
-                    return $q->where('department_id', $departmentId)->whereBelongsTo($schoolterm);})->get();
+                $query->whereHas('schoolclass', function($q) use($departmentId, $schoolterm){
+                    return $q->where('department_id', $departmentId)->whereBelongsTo($schoolterm);});
             }
         }
+
+        if($search){
+            $query->whereHas('schoolclass', function($q) use($search){
+                $q->where(function($q) use ($search){
+                    $q->where('coddis', 'like', '%'.$search.'%')
+                        ->orWhere('codtur', 'like', '%'.$search.'%')
+                        ->orWhere('nomdis', 'like', '%'.$search.'%');
+                });
+            });
+        }
+
+        $solicitacoes = $query
+            ->orderBy(
+                SchoolClass::query()
+                    ->join('departments', 'departments.id', '=', 'school_classes.department_id')
+                    ->select('departments.nomabvset')
+                    ->whereColumn('school_classes.id', 'requisitions.school_class_id')
+            )
+            ->orderBy('id')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('selections.index', compact(['solicitacoes','schoolterm']));
     }

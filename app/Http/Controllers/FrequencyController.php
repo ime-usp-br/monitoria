@@ -28,7 +28,7 @@ class FrequencyController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function index()
+    public function index(Request $request)
     {
         if(!Auth::check()){
             return redirect("login");
@@ -62,7 +62,28 @@ class FrequencyController extends Controller
             });
         }
 
-        $selections = $query->get()->sortBy("student.nompes");
+        $search = $request->validate(['search' => 'nullable|string|max:255'])['search'] ?? null;
+
+        if($search){
+            $query->where(function($query) use ($search){
+                $query->whereHas('student', function($student) use ($search){
+                    $student->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('nome_social', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%')
+                        ->orWhere('codema', 'like', '%'.$search.'%');
+                })->orWhereHas('schoolclass', function($schoolclass) use ($search){
+                    $schoolclass->where('coddis', 'like', '%'.$search.'%')
+                        ->orWhere('codtur', 'like', '%'.$search.'%')
+                        ->orWhere('nomdis', 'like', '%'.$search.'%');
+                });
+            });
+        }
+
+        $selections = $query
+            ->with(['student', 'schoolclass'])
+            ->orderBy(Student::select('nompes')->whereColumn('students.id', 'selections.student_id'))
+            ->paginate(20)
+            ->withQueryString();
 
         return view("frequencies.index", compact(["schoolterm","selections"]));
     }

@@ -15,12 +15,19 @@ class MailOutboxController extends Controller
         $this->authorizeOutbox();
 
         $status = $request->query('status');
+        $search = $request->validate(['search' => 'nullable|string|max:255'])['search'] ?? null;
         $outbox = MailOutbox::when($status, fn ($query) => $query->where('status', $status))
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('recipient', 'like', '%'.$search.'%')
+                        ->orWhere('mailable', 'like', '%'.$search.'%');
+                });
+            })
             ->latest('id')
             ->paginate(50)
             ->withQueryString();
 
-        return view('mailoutbox.index', compact('outbox', 'status'));
+        return view('mailoutbox.index', compact('outbox', 'status', 'search'));
     }
 
     public function retry(MailOutbox $mailoutbox)

@@ -10,6 +10,12 @@
             <h1 class='text-center mb-3'>Convocar Monitores Aguardando Confirmação</h1>
             <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
 
+            <form method="GET" action="{{ route('emails.indexSelectionConfirmations') }}" class="form-inline justify-content-center mb-3">
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Monitor, disciplina ou turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             <form method="POST" action="{{ route('emails.triggerSelectionConfirmations') }}">
                 @csrf
 
@@ -46,6 +52,8 @@
                             </tr>
                         @endforeach
                     </table>
+
+                    {{ $selections->links() }}
                 @else
                     <p class="text-center">Não há monitores aguardando confirmação.</p>
                 @endif

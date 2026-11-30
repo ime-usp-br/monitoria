@@ -69,7 +69,30 @@ class SelfEvaluationController extends Controller
             }
         }
 
-        $ses = $query->get();
+        $search = $validated['search'] ?? null;
+
+        if($search){
+            $query->where(function($query) use ($search){
+                $query->whereHas('selection.student', function($student) use ($search){
+                    $student->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('nome_social', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%')
+                        ->orWhere('codema', 'like', '%'.$search.'%');
+                })->orWhereHas('selection.schoolclass', function($schoolclass) use ($search){
+                    $schoolclass->where('coddis', 'like', '%'.$search.'%')
+                        ->orWhere('codtur', 'like', '%'.$search.'%')
+                        ->orWhere('nomdis', 'like', '%'.$search.'%');
+                })->orWhereHas('selection.requisition.instructor', function($instructor) use ($search){
+                    $instructor->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%');
+                });
+            });
+        }
+
+        $ses = $query
+            ->orderBy('id')
+            ->paginate(20)
+            ->withQueryString();
 
         return view("selfevaluations.index", compact(["ses", "schoolterm"]));
     }

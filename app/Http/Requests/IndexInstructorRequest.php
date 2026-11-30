@@ -26,6 +26,7 @@ class IndexInstructorRequest extends FormRequest
         $rules = [
             'codpes' => 'sometimes|numeric',
             'nompes' => 'sometimes',
+            'search' => 'nullable|string|max:255',
         ];
 
         return $rules;

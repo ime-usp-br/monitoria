@@ -217,12 +217,34 @@ function initOldDbProgress() {
         return;
     }
 
+    let delay = 1000;
+    let stopped = false;
+
+    const scheduleNext = function () {
+        if (stopped) {
+            return;
+        }
+
+        const nextDelay = delay;
+        delay = Math.min(delay * 2, 15000);
+        setTimeout(progress, nextDelay);
+    };
+
+    const isFinished = function (json) {
+        return json.failed === true
+            || json.status === 'succeeded'
+            || json.status === 'failed'
+            || (json.data !== null && json.data !== '')
+            || (typeof json.progress === 'number' && json.progress >= 100);
+    };
+
     const progress = function () {
         $.ajax({
             url: window.location.origin + '/monitor/getImportOldDBJob',
             dataType: 'json',
             timeout: 10000,
             error: function () {
+                stopped = true;
                 showPollingError();
             },
             success: function (json) {
@@ -261,7 +283,13 @@ function initOldDbProgress() {
                         $('#msg-top').append("<p id='error-message' class='alert alert-danger'>Não foi possivel importar os dados iniciada em " + json.started_at_exact + '. Falha critica.</p>');
                     }
                 }
-                setTimeout(progress, 1000);
+
+                if (isFinished(json)) {
+                    stopped = true;
+                    return;
+                }
+
+                scheduleNext();
             },
         });
     };
@@ -274,12 +302,33 @@ function initSchoolClassesProgress() {
         return;
     }
 
+    let delay = 1000;
+    let stopped = false;
+
+    const scheduleNext = function () {
+        if (stopped) {
+            return;
+        }
+
+        const nextDelay = delay;
+        delay = Math.min(delay * 2, 15000);
+        setTimeout(progress, nextDelay);
+    };
+
+    const isFinished = function (json) {
+        return json.failed === true
+            || json.status === 'succeeded'
+            || json.status === 'failed'
+            || (typeof json.progress === 'number' && json.progress >= 100);
+    };
+
     const progress = function () {
         $.ajax({
             url: window.location.origin + '/monitor/getimportschoolclassesjob',
             dataType: 'json',
             timeout: 10000,
             error: function () {
+                stopped = true;
                 showPollingError();
             },
             success: function (json) {
@@ -304,7 +353,13 @@ function initSchoolClassesProgress() {
                         });
                     }
                 }
-                setTimeout(progress, 1000);
+
+                if (isFinished(json)) {
+                    stopped = true;
+                    return;
+                }
+
+                scheduleNext();
             },
         });
     };

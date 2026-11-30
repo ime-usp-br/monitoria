@@ -17,6 +17,8 @@
                         <option value="{{ $value }}" @selected($status === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Destinatário ou mailable">
                 <button class="btn btn-outline-dark btn-sm" type="submit">Filtrar</button>
             </form>
 

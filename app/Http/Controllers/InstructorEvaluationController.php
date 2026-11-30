@@ -9,6 +9,7 @@ use App\Http\Requests\CreateInstructorEvaluationRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Models\InstructorEvaluation;
+use App\Models\Instructor;
 use App\Models\SchoolTerm;
 use App\Services\AuditLogger;
 use App\Services\DepartmentScope;
@@ -68,7 +69,34 @@ class InstructorEvaluationController extends Controller
             }
         }
 
-        $ies = $query->get()->sortBy("instructor.nompes");
+        $search = $validated['search'] ?? null;
+
+        if($search){
+            $query->where(function($query) use ($search){
+                $query->whereHas('selection.student', function($student) use ($search){
+                    $student->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('nome_social', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%')
+                        ->orWhere('codema', 'like', '%'.$search.'%');
+                })->orWhereHas('selection.schoolclass', function($schoolclass) use ($search){
+                    $schoolclass->where('coddis', 'like', '%'.$search.'%')
+                        ->orWhere('codtur', 'like', '%'.$search.'%')
+                        ->orWhere('nomdis', 'like', '%'.$search.'%');
+                })->orWhereHas('selection.requisition.instructor', function($instructor) use ($search){
+                    $instructor->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%');
+                });
+            });
+        }
+
+        $ies = $query
+            ->orderBy(
+                Instructor::select('nompes')
+                    ->whereColumn('instructors.id', 'instructor_evaluations.instructor_id')
+            )
+            ->orderBy('id')
+            ->paginate(20)
+            ->withQueryString();
 
         return view("instructorevaluations.index", compact(["ies", "schoolterm"]));
     }

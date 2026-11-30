@@ -22,6 +22,7 @@ use App\Models\MailTemplate;
 use App\Models\SchoolTerm;
 use App\Models\Frequency;
 use App\Models\Selection;
+use App\Models\Student;
 use App\Enums\SelectionStatus;
 use App\Services\SchoolTermLocator;
 use App\Services\SelectionConfirmationService;
@@ -40,7 +41,7 @@ class EmailController extends Controller
         return view('emails.index');
     }
 
-    public function indexSelections()
+    public function indexSelections(Request $request)
     {
         if(!Gate::allows('Disparar emails')){
             abort(403);
@@ -53,12 +54,26 @@ class EmailController extends Controller
             return back();
         }
 
-        $turmas = SchoolClass::whereBelongsTo($schoolterm)->whereHas('selections')->get();
+        $search = $request->validate(['search' => 'nullable|string|max:255'])['search'] ?? null;
+
+        $turmas = SchoolClass::whereBelongsTo($schoolterm)
+            ->whereHas('selections')
+            ->when($search, function($query) use ($search){
+                $query->where(function($query) use ($search){
+                    $query->where('coddis', 'like', '%'.$search.'%')
+                        ->orWhere('codtur', 'like', '%'.$search.'%')
+                        ->orWhere('nomdis', 'like', '%'.$search.'%');
+                });
+            })
+            ->with(['department', 'instructors', 'selections.student'])
+            ->orderBy('coddis')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('emails.indexSelections', compact(["turmas", "schoolterm"]));
     }
 
-    public function indexSelectionConfirmations()
+    public function indexSelectionConfirmations(Request $request)
     {
         if(!Gate::allows('Disparar emails')){
             abort(403);
@@ -71,10 +86,19 @@ class EmailController extends Controller
             return back();
         }
 
-        $selections = Selection::where('sitatl', SelectionStatus::AguardandoConfirmacao->value)
+        $search = $request->validate(['search' => 'nullable|string|max:255'])['search'] ?? null;
+
+        $query = Selection::where('sitatl', SelectionStatus::AguardandoConfirmacao->value)
             ->whereHas('schoolclass', function($query) use ($schoolterm){
                 $query->whereBelongsTo($schoolterm);
-            })->get()->sortBy('student.nompes');
+            });
+
+        $this->applySelectionSearch($query, $search);
+
+        $selections = $query
+            ->orderBy(Student::select('nompes')->whereColumn('students.id', 'selections.student_id'))
+            ->paginate(20)
+            ->withQueryString();
 
         return view('emails.indexSelectionConfirmations', compact(['selections', 'schoolterm']));
     }
@@ -143,8 +167,9 @@ class EmailController extends Controller
         }
 
         $month = (int)$month;
+        $search = $validated['search'] ?? null;
 
-        $frequencies = Frequency::where('month', $month)
+        $query = Frequency::where('month', $month)
         ->where('registered', false)
         ->whereHas('schoolclass.schoolterm', function ($query) use ($schoolterm) {
             $query->where('id', $schoolterm->id);
@@ -152,13 +177,33 @@ class EmailController extends Controller
         ->whereHas('student.selections', function ($query) {
             $query->where('sitatl', 'Ativo')
                   ->whereColumn('selections.school_class_id', 'frequencies.school_class_id');
-        })
-        ->get()->sortBy('student.nompes');
+        });
+
+        if($search){
+            $query->where(function($query) use ($search){
+                $query->whereHas('student', function($student) use ($search){
+                    $student->where('nompes', 'like', '%'.$search.'%')
+                        ->orWhere('nome_social', 'like', '%'.$search.'%')
+                        ->orWhere('codpes', 'like', $search.'%')
+                        ->orWhere('codema', 'like', '%'.$search.'%');
+                })->orWhereHas('schoolclass', function($schoolclass) use ($search){
+                    $schoolclass->where('coddis', 'like', '%'.$search.'%')
+                        ->orWhere('codtur', 'like', '%'.$search.'%')
+                        ->orWhere('nomdis', 'like', '%'.$search.'%');
+                });
+            });
+        }
+
+        $frequencies = $query
+            ->orderBy(Student::select('nompes')->whereColumn('students.id', 'frequencies.student_id'))
+            ->orderBy('id')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('emails.indexAttendanceRecords', compact(["schoolterm","frequencies", "month"]));
     }
 
-    public function indexSelfEvaluations()
+    public function indexSelfEvaluations(Request $request)
     {
         if(!Gate::allows('Disparar emails')){
             abort(403);
@@ -171,14 +216,23 @@ class EmailController extends Controller
             return back();
         }
 
-        $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
+        $search = $request->validate(['search' => 'nullable|string|max:255'])['search'] ?? null;
+
+        $query = Selection::whereHas("schoolclass", function($query)use($schoolterm){
             $query->whereBelongsTo($schoolterm);
-        })->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->doesntHave("selfevaluation")->get()->sortBy("student.nompes");
+        })->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->doesntHave("selfevaluation");
+
+        $this->applySelectionSearch($query, $search);
+
+        $selections = $query
+            ->orderBy(Student::select('nompes')->whereColumn('students.id', 'selections.student_id'))
+            ->paginate(20)
+            ->withQueryString();
 
         return view('emails.indexSelfEvaluations', compact(["schoolterm", "selections"]));
     }
 
-    public function indexInstructorEvaluations()
+    public function indexInstructorEvaluations(Request $request)
     {
         if(!Gate::allows('Disparar emails')){
             abort(403);
@@ -191,9 +245,18 @@ class EmailController extends Controller
             return back();
         }
 
-        $selections = Selection::whereHas("schoolclass", function($query)use($schoolterm){
+        $search = $request->validate(['search' => 'nullable|string|max:255'])['search'] ?? null;
+
+        $query = Selection::whereHas("schoolclass", function($query)use($schoolterm){
             $query->whereBelongsTo($schoolterm);
-        })->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->doesntHave("instructorevaluation")->get()->sortBy("requisition.instructor.nompes");
+        })->whereIn("sitatl", [SelectionStatus::Ativo->value, SelectionStatus::Concluido->value])->doesntHave("instructorevaluation");
+
+        $this->applySelectionSearch($query, $search);
+
+        $selections = $query
+            ->orderBy(Student::select('nompes')->whereColumn('students.id', 'selections.student_id'))
+            ->paginate(20)
+            ->withQueryString();
 
         return view('emails.indexInstructorEvaluations', compact(["schoolterm", "selections"]));
     }
@@ -562,5 +625,34 @@ class EmailController extends Controller
         $window = now()->format('Y-m-d');
 
         return 'trigger:'.hash('sha256', implode('|', [$mailClass, $recipient, $scope, $window]));
+    }
+
+    /**
+     * Busca server-side comum às listas de seleções (aluno, disciplina/turma
+     * e docente solicitante), preservando o escopo já aplicado pela query.
+     */
+    private function applySelectionSearch($query, ?string $search)
+    {
+        if (! $search) {
+            return $query;
+        }
+
+        $query->where(function($query) use ($search){
+            $query->whereHas('student', function($student) use ($search){
+                $student->where('nompes', 'like', '%'.$search.'%')
+                    ->orWhere('nome_social', 'like', '%'.$search.'%')
+                    ->orWhere('codpes', 'like', $search.'%')
+                    ->orWhere('codema', 'like', '%'.$search.'%');
+            })->orWhereHas('schoolclass', function($schoolclass) use ($search){
+                $schoolclass->where('coddis', 'like', '%'.$search.'%')
+                    ->orWhere('codtur', 'like', '%'.$search.'%')
+                    ->orWhere('nomdis', 'like', '%'.$search.'%');
+            })->orWhereHas('requisition.instructor', function($instructor) use ($search){
+                $instructor->where('nompes', 'like', '%'.$search.'%')
+                    ->orWhere('codpes', 'like', $search.'%');
+            });
+        });
+
+        return $query;
     }
 }

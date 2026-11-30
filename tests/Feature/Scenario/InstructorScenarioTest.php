@@ -48,7 +48,7 @@ class InstructorScenarioTest extends ScenarioTestCase
         $resp->assertOk();
 
         $docentes = $resp->viewData('docentes');
-        $ids = collect($docentes)->map(fn ($d) => $d->codpes)->values()->all();
+        $ids = collect($docentes->items())->map(fn ($d) => $d->codpes)->values()->all();
 
         $this->assertSame($a->codpes, $ids[0]);
         $this->assertSame($b->codpes, $ids[1]);

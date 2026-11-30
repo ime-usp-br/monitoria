@@ -11,6 +11,13 @@
 
 
             <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+
+            <form method="GET" action="{{ route('emails.indexSelections') }}" class="form-inline justify-content-center mb-3">
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Disciplina ou turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             <form method="POST"
                 action="{{ route('emails.triggerSelections') }}"
             >
@@ -63,6 +70,8 @@
                     @endforeach
                 </table>
             </form>
+
+            {{ $turmas->links() }}
             @else
                 <p class="text-center">Não há turmas com monitores eleitos</p>
             @endif

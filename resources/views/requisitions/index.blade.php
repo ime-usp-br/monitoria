@@ -23,6 +23,13 @@
                 </form>
             @endif
 
+            <form method="GET" action="{{ route('requisitions.index') }}" class="form-inline justify-content-center mb-3">
+                <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Disciplina ou turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
                 @if (count($turmas) > 0)
                     <p class="alert alert-info rounded-0 text-center">
                         Preencher um formulário para cada turma
@@ -147,6 +154,8 @@
                             @endif
                     @endforeach
                 </table>
+
+                {{ $turmas->links() }}
             @endif
             @if(Auth::user()->hasAnyRole(['Secretaria', 'Administrador']))
                 @foreach($turmas as $turma)

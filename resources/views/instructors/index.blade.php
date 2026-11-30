@@ -18,6 +18,12 @@
 
             @include('instructors.modals.search')
 
+            <form method="GET" action="{{ route('instructors.index') }}" class="form-inline justify-content-center mb-3">
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Nome, N.º USP ou e-mail">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             @if (count($docentes) > 0)
                 <table aria-label="Tabela: Docentes" class="table table-bordered table-striped table-hover">
                     <thead>
@@ -80,6 +86,8 @@
                         </tr>
                     @endforeach
                 </table>
+
+                {{ $docentes->links() }}
             @else
                 <p class="text-center">Não há docentes cadastrados</p>
             @endif

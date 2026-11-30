@@ -48,10 +48,20 @@ class InstructorController extends Controller
             ]);
         }
 
-        $docentes = Instructor::select(DB::raw('instructors.*, SUM(requisitions.requested_number) as requested_number'))
-        ->join('requisitions', 'requisitions.instructor_id', '=', 'instructors.id')
-        ->groupBy('instructors.id')->orderBy('requested_number', 'desc')
-        ->get()->merge(Instructor::doesntHave('requisitions')->get());
+        $docentes = Instructor::select(DB::raw('instructors.*, COALESCE(SUM(requisitions.requested_number), 0) as requested_number'))
+        ->leftJoin('requisitions', 'requisitions.instructor_id', '=', 'instructors.id')
+        ->when($validated['search'] ?? null, function ($query, $search) {
+            $query->where(function ($query) use ($search) {
+                $query->where('instructors.nompes', 'like', '%'.$search.'%')
+                    ->orWhere('instructors.codpes', 'like', $search.'%')
+                    ->orWhere('instructors.codema', 'like', '%'.$search.'%');
+            });
+        })
+        ->groupBy('instructors.id')
+        ->orderByDesc('requested_number')
+        ->orderBy('instructors.nompes')
+        ->paginate(20)
+        ->withQueryString();
 
 
         return view('instructors.index', compact('docentes'));
@@ -129,7 +139,7 @@ class InstructorController extends Controller
         $docentes = new Instructor;
         $docentes = $docentes->when($codpes, function ($query) use ($codpes){
             return $query->where('codpes', $codpes);
-        })->get();
+        })->orderBy('nompes')->paginate(20)->withQueryString();
 
         return view('instructors.index', compact('docentes'));
     }

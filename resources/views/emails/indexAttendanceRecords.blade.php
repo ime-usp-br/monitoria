@@ -15,6 +15,13 @@
 
             @include('emails.modals.chooseMonth')
 
+            <form method="GET" action="{{ route('emails.indexAttendanceRecords') }}" class="form-inline justify-content-center mb-3">
+                <input type="hidden" name="month" value="{{ $month }}">
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Monitor, disciplina ou turma">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             @if (count($frequencies) > 0)
                 <h4 class='text-center mb-5'>{{ ucfirst($meses[$month]) . ' de ' . $schoolterm->year }}</h4>
 
@@ -78,6 +85,8 @@
                     @endforeach
                 </table>
             </form>
+
+            {{ $frequencies->links() }}
             @else
                 <p class="text-center mt-5">Não foram encontradas frequências a serem registradas em {{ $meses[$month] . ' de ' . $schoolterm->year }}</p>
             @endif

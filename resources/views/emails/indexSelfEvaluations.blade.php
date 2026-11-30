@@ -11,6 +11,13 @@
 
 
             <h4 class='text-center mb-5'>{{ $schoolterm->period . ' de ' . $schoolterm->year }}</h4>
+
+            <form method="GET" action="{{ route('emails.indexSelfEvaluations') }}" class="form-inline justify-content-center mb-3">
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Monitor, disciplina ou docente">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             <form method="POST"
                 action="{{ route('emails.triggerSelfEvaluations') }}"
             >
@@ -62,6 +69,8 @@
                     @endforeach
                 </table>
             </form>
+
+            {{ $selections->links() }}
             @else
                 <p class="text-center">Não foram encontradas auto avaliações por se fazer</p>
             @endif

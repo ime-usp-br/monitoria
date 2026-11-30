@@ -25,6 +25,16 @@
                     Escolher Semestre
                 </button>
             </p>
+
+            <form method="GET" action="{{ route('selfevaluations.index') }}" class="form-inline justify-content-center mb-3">
+                @if($schoolterm)
+                    <input type="hidden" name="periodoId" value="{{ $schoolterm->id }}">
+                @endif
+                <input class="form-control mr-2" type="search" name="search" aria-label="Buscar"
+                    value="{{ request('search') }}" placeholder="Monitor, disciplina ou docente">
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+            </form>
+
             @if (count($ses) > 0)
                 <table aria-label="Tabela: Auto Avaliações" class="table table-bordered table-striped table-hover" style="font-size:12px;">
                     <thead>
@@ -46,6 +56,8 @@
                         </tr>
                     @endforeach
                 </table>
+
+                {{ $ses->links() }}
             @else
                 <p class="text-center">Não há auto avaliações cadastradas</p>
             @endif
