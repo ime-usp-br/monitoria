@@ -60,8 +60,12 @@ DB_PASSWORD="${DB_PASSWORD:-${DB_PASS:-}}"
 
 case "$DB_HOST" in
     db|mysql|mariadb|postgres|postgresql|localhost|127.0.0.1|host.docker.internal|app|web|worker)
-        echo "ERRO: DB_HOST='$DB_HOST' não é um domínio externo válido." >&2
-        exit 1
+        if [[ "${ALLOW_INTERNAL_DB:-0}" == "1" ]]; then
+            echo "[backup-db] AVISO: host interno '${DB_HOST}' permitido por ALLOW_INTERNAL_DB=1 (drill isolado)." >&2
+        else
+            echo "ERRO: DB_HOST='$DB_HOST' não é um domínio externo válido." >&2
+            exit 1
+        fi
         ;;
 esac
 

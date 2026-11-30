@@ -90,6 +90,10 @@ esac
 
 case "$BACKUP_FILE" in
     *.sql|*.sql.gz) ;;
+    *.enc)
+        echo "ERRO: pacote cifrado deve ser restaurado com scripts/restore-full.sh (HMAC + decifra)." >&2
+        exit 1
+        ;;
     *) echo "ERRO: extensão inválida (esperado .sql ou .sql.gz)." >&2; exit 1 ;;
 esac
 

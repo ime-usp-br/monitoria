@@ -365,9 +365,10 @@ docker compose exec -T app php artisan monitoria:alerts --dry-run
 
 Scripts:
 
-- `scripts/backup-full.sh` / `scripts/restore-full.sh` (banco + `storage/app` + `.env` + manifest).
+- `scripts/backup-full.sh` / `scripts/restore-full.sh` (banco + `storage/app`, cifrados, com HMAC e offsite).
 - `scripts/backup-db.sh` / `scripts/restore-db.sh` (somente banco, mantidos para operações pontuais).
-- `scripts/tests/test_backup_full.sh` (ensaio em diretório temporário, sem banco).
+- `scripts/tests/test_backup_full.sh` (ensaio CTN-019 em diretório temporário, sem banco).
+- `scripts/tests/test_restore_rto.sh` (drill CTN-020 com medição de RTO/RPO e evidência datada).
 
 Alvos:
 
@@ -376,43 +377,101 @@ make db-check
 make backup-db
 make restore-db FILE=storage/backups/monitoria-<env>-<db>-YYYYmmdd-HHMMSS.sql.gz
 make backup-full
-make restore-full DIR=storage/backups/monitoria-<env>-YYYYmmdd-HHMMSS
+make restore-full DIR=storage/backups/monitoria-<env>-YYYYmmdd-HHMMSS.tar.gz.enc
+make backup-rto
 ```
 
-O `backup-full.sh` cria `${BACKUP_DIR}/<projeto>-<env>-<timestamp>/` com
-`manifest.json` (SHA-256 e tamanho de cada artefato), `storage-app.tar.gz`,
-`env.backup` e o dump do banco. O `restore-full.sh` valida todos os checksums
-antes de escrever, restaura o banco, extrai os arquivos, valida a assinatura
-`%PDF` de um PDF e roda `monitoria:health`. Use `--dry-run` para validar
-sem alterar nada e `--files-only` para restaurar apenas arquivos/`.env`.
+O `backup-full.sh` cria
+`${BACKUP_DIR}/<projeto>-<env>-<timestamp>.tar.gz.enc` (AES-256-CBC/PBKDF2)
+com o dump do banco, `storage-app.tar.gz`, `manifest.json` (SHA-256 e tamanho
+de cada artefato) e `manifest.json.hmac`. O `.env` **não** entra no pacote:
+os segredos vivem no cofre/Portainer. O `.sha256` externo e o `.meta.json`
+(cifra/iterações) acompanham o pacote. O `restore-full.sh` decifra com a chave
+do cofre, valida o **HMAC** e todos os SHA-256 antes de escrever, restaura o
+banco, extrai os arquivos, valida a assinatura `%PDF` de um PDF e roda
+`monitoria:health`. Use `--dry-run` para validar sem alterar nada e
+`--files-only` para restaurar apenas arquivos.
 
-Regras e política oficial (`DEC-10`):
+Variáveis de cifra/offsite (Portainer; prefira arquivos de segredo):
+
+| Variável | Uso |
+| --- | --- |
+| `BACKUP_ENCRYPTION_KEY` / `BACKUP_ENCRYPTION_KEY_FILE` | Chave simétrica da cifra (obrigatória; o arquivo deve vir de fora do host). |
+| `BACKUP_HMAC_KEY` / `BACKUP_HMAC_KEY_FILE` | Chave do HMAC do manifest (padrão: derivada da chave de cifra). |
+| `BACKUP_OFFSITE_DEST` | Diretório montado (ex.: `/mnt/offsite`) ou `rclone:<remote>:<path>`. |
+| `BACKUP_OFFSITE_REQUIRED` | `1` exige offsite; em `DEPLOY_ENV=prod` já é obrigatório. |
+| `BACKUP_RTO_HOURS` / `BACKUP_RPO_HOURS` | Limiares do drill (padrão 8 h / 24 h). |
+| `BACKUP_KDF_ITERATIONS` | Iterações PBKDF2 (padrão 200000; registrado no `.meta.json`). |
+
+Falha de cifra ou de envio offsite **interrompe** o backup com exit != 0.
+
+Agendamento diário (systemd; cron equivalente com a mesma linha de comando):
+
+```ini
+# /etc/systemd/system/monitoria-backup.service
+[Unit]
+Description=Backup cifrado do Sistema de Monitoria
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/monitoria
+EnvironmentFile=/etc/monitoria/backup.env
+ExecStart=/usr/bin/make backup-full
+```
+
+```ini
+# /etc/systemd/system/monitoria-backup.timer
+[Unit]
+Description=Backup diário do Sistema de Monitoria
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+`/etc/monitoria/backup.env` deve apontar `BACKUP_ENCRYPTION_KEY_FILE`,
+`BACKUP_HMAC_KEY_FILE` e `BACKUP_OFFSITE_DEST` para segredos/armazenamento
+gerenciados fora do host. **Guarde uma cópia de recuperação da chave no
+cofre** (`RRS-006`): sem ela o pacote é irrecuperável.
+
+
+Regras e política oficial (`DEC-10` / `RGN-014`):
 
 - **Escopo do backup diário automatizado:** **banco de dados + volume de
-  arquivos `storage/app`** (históricos escolares em PDF e editais) **+ cópia
-  segura das variáveis de ambiente (equivalente ao `.env` do Portainer)**,
-  com proteção de acesso/criptografia.
-- **Cópia fora do servidor:** o pacote deve ser depositado em storage/servidor
-  secundário do IME, nunca apenas no servidor principal.
+  arquivos `storage/app`** (históricos escolares em PDF e editais), cifrado
+  com chave fora do host e manifest com HMAC; os segredos de ambiente são
+  recuperados do cofre/Portainer, não do pacote.
+- **Cópia fora do servidor:** o pacote cifrado deve ser depositado em
+  storage/servidor secundário do IME, nunca apenas no servidor principal.
+  O cron/systemd diário chama `scripts/backup-full.sh` com `BACKUP_OFFSITE_DEST`.
 - O `backup-db.sh` lê `DB_*`/`DATABASE_URL`, usa senha por
   `MYSQL_PWD`/`PGPASSWORD`, compacta (`.sql.gz`) e gera checksum `.sha256`; o
   `backup-full.sh` orquestra esse script e não imprime senha/conteúdo do `.env`.
-- Retenção por `BACKUP_RETENTION_DAYS` (padrão 14) para dumps e diretórios completos.
+- Retenção por `BACKUP_RETENTION_DAYS` (padrão 14) para pacotes cifrados.
 - O restore exige confirmação; em produção exige também `--confirm-prod`; não
   apaga o backup.
-- **Metas operacionais:** **RTO de 4 a 8 horas** e **RPO de até 24 horas**,
-  com backup extra antes de mudanças estruturais.
-- **Ensaio de restauração:** **1 teste por semestre** (antes da abertura das
-  inscrições) em homologação/teste, validando a volta do banco **e** a abertura
-  dos PDFs.
+- **Metas operacionais obrigatórias:** **RTO ≤ 8 horas** e **RPO ≤ 24 horas**.
+  O drill `make backup-rto` compara os valores medidos com esses limiares e
+  falha quando excedidos.
+- **Ensaio de restauração:** **obrigatório a cada trimestre** (`RGN-014`), em
+  homologação/teste, validando a volta do banco **e** a abertura dos PDFs;
+  recomenda-se executá-lo também antes da abertura das inscrições. Cada
+  execução grava
+  `docs/deploy/evidencias/restore-AAAA-MM-DD.md` com RTO/RPO medidos.
 - O backup do projeto **complementa** o backup central da infraestrutura; não o
   substitui.
 
-**Implementado no `P0-C16`:** `scripts/backup-full.sh` e
-`scripts/restore-full.sh` cobrem banco + `storage/app` + `.env` com
-manifest/SHA-256, `umask 077`, retenção e restauração verificada. O envio para
-fora do servidor e o registro da evidência do ensaio semestral permanecem
-procedimento operacional (seção 13).
+**Implementado no `ETP-023`:** `scripts/backup-full.sh` e
+`scripts/restore-full.sh` cobrem banco + `storage/app` com cifra
+AES-256-CBC/PBKDF2, manifest HMAC-SHA256, checksums, envio offsite e exclusão
+do `.env`. O drill `scripts/tests/test_restore_rto.sh` restaura um dump em
+ambiente isolado, mede RTO/RPO e grava a evidência datada. A gestão da chave
+(`RRS-006`) exige cópia de recuperação no cofre: a perda da chave inviabiliza
+o restore.
 
 ## 9. Rotação de segredos
 
