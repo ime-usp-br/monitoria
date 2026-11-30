@@ -7,4 +7,4 @@ parameters:
     paths:
         - app
     tmpDir: storage/framework/phpstan
-    reportUnmatchedIgnoredErrors: false
+    reportUnmatchedIgnoredErrors: true

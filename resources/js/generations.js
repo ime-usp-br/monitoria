@@ -50,7 +50,7 @@ function schedulePoll(target, payload, attempt) {
             const data = await response.json();
             renderStatus(target, data);
             schedulePoll(target, data, attempt + 1);
-        } catch (error) {
+        } catch {
             renderStatus(target, {
                 state: 'erro',
                 message: 'Não foi possível acompanhar a geração. Recarregue a página e tente novamente.',

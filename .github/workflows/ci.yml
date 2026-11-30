@@ -35,11 +35,22 @@ jobs:
       - name: Build da imagem de teste
         run: docker compose -f docker-compose.test.yml build test
 
-      - name: PHPStan/Larastan (nível 5 + baseline)
+      - name: PHPStan/Larastan (nível 5 + baseline relativa + ratchet)
         run: docker compose -f docker-compose.test.yml run --rm test vendor/bin/phpstan analyse --memory-limit=1G --no-progress
 
-      - name: PHPUnit (stack isolada)
-        run: docker compose -f docker-compose.test.yml run --rm test
+      - name: Pint (formatação PHP, gate bloqueante)
+        run: docker compose -f docker-compose.test.yml run --rm test vendor/bin/pint --test
+
+      - name: PHPUnit (stack isolada + JUnit)
+        run: |
+          mkdir -p tmp/junit
+          chmod 777 tmp/junit
+          docker compose -f docker-compose.test.yml run --rm \
+            -v "$PWD/tmp/junit:/var/www/storage/junit" \
+            test sh -c 'php artisan migrate --force && vendor/bin/phpunit --colors=never --do-not-cache-result --log-junit storage/junit/phpunit.xml'
+
+      - name: Validar coleta JUnit
+        run: bash ./scripts/validate_e2e_coverage.sh --junit tmp/junit/phpunit.xml
 
       - name: PHPUnit P0 (fila database + worker real)
         run: make test-p0
@@ -53,11 +64,12 @@ jobs:
       - name: Verificar assets externos
         run: bash ./scripts/check_external_assets.sh
 
-      - name: npm ci + npm audit
+      - name: npm ci + npm audit + ESLint
         run: |
           docker run --rm -v "$PWD":/app -w /app node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a sh -c '
             npm ci --no-audit --no-fund &&
-            npm audit
+            npm audit &&
+            npm run lint
           '
 
       - name: Corrigir permissões do workspace
@@ -66,6 +78,9 @@ jobs:
 
       - name: E2E Playwright
         run: bash ./scripts/run_e2e.sh
+
+      - name: Validar execução da matriz E2E
+        run: bash ./scripts/validate_e2e_coverage.sh --executed
 
       - name: Guardar artefatos do E2E
         if: failure()

@@ -1,9 +1,4 @@
 
-    function _createForOfIteratorHelper(o, allowArrayLike) { var it; if (typeof Symbol === "undefined" || o[Symbol.iterator] == null) { if (Array.isArray(o) || (it = _unsupportedIterableToArray(o)) || allowArrayLike && o && typeof o.length === "number") { if (it) o = it; var i = 0; var F = function F() {}; return { s: F, n: function n() { if (i >= o.length) return { done: true }; return { done: false, value: o[i++] }; }, e: function e(_e) { throw _e; }, f: F }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); } var normalCompletion = true, didErr = false, err; return { s: function s() { it = o[Symbol.iterator](); }, n: function n() { var step = it.next(); normalCompletion = step.done; return step; }, e: function e(_e2) { didErr = true; err = _e2; }, f: function f() { try { if (!normalCompletion && it["return"] != null) it["return"](); } finally { if (didErr) throw err; } } }; }
-
-    function _unsupportedIterableToArray(o, minLen) { if (!o) return; if (typeof o === "string") return _arrayLikeToArray(o, minLen); var n = Object.prototype.toString.call(o).slice(8, -1); if (n === "Object" && o.constructor) n = o.constructor.name; if (n === "Map" || n === "Set") return Array.from(o); if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray(o, minLen); }
-    
-    function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len = arr.length; for (var i = 0, arr2 = new Array(len); i < len; i++) { arr2[i] = arr[i]; } return arr2; }
     
     $(function () {
       // Acessibilidade (RGN-006/WCAG 2.1/2.2 AA): ao abrir, leva o foco para
@@ -57,13 +52,13 @@
         $('#horent-add-error-div').empty();
         if(!validHour.test(horent)){
           error = true;
-          var errorLabel = "<p class='alert alert-warning align-items-center'>Informe a hora de entrada</p>";
+          errorLabel = "<p class='alert alert-warning align-items-center'>Informe a hora de entrada</p>";
           $('#horent-add-error-div').append(errorLabel);
         }
         $('#horsai-add-error-div').empty();
         if(!validHour.test(horsai)){
           error = true;
-          var errorLabel = "<p class='alert alert-warning align-items-center'>Informe a hora de saida</p>";
+          errorLabel = "<p class='alert alert-warning align-items-center'>Informe a hora de saida</p>";
           $('#horsai-add-error-div').append(errorLabel);
         }
         if(error){
@@ -90,7 +85,7 @@
         '</div>'].join("\n");
         $('#novos-horarios').append(html);
       });
-      $('#addClassScheduleModal').on('show.bs.modal', function(e){
+      $('#addClassScheduleModal').on('show.bs.modal', function(){
         $('#diasmnocp-add-error-div').empty();
         $('#horent-add-error-div').empty();
         $('#horsai-add-error-div').empty();
@@ -145,7 +140,7 @@
 
         }
       });
-      $('#btn-chooseRecommendationModal').on('click', function(e) {
+      $('#btn-chooseRecommendationModal').on('click', function() {
         var codpes = $('#chosen-student:checked').val();
         var nompes = $("label[for='"+codpes+"']").text();
         var count = document.getElementById('count-new-recommendation');
@@ -268,18 +263,18 @@
           $('#msn-div').append(error);
         }
       });
-      $('#addInstructorModal').on('show.bs.modal', function(e){
+      $('#addInstructorModal').on('show.bs.modal', function(){
         $('#codpes-div').empty();
         $('#codpes-add').val("");
         $('#nompes-add').val("");
       });
-      $('#addRecommendationModal').on('show.bs.modal', function(e){
+      $('#addRecommendationModal').on('show.bs.modal', function(){
         $('#codpes-add').val("");
         $('#nompes-add').val("");
         $('#msn-div').empty();
         $('#select-student-div').empty();
       });
-      $('#selectUnenrolledStudentModal').on('show.bs.modal', function(e){
+      $('#selectUnenrolledStudentModal').on('show.bs.modal', function(){
         $('#codpes-select').val("");
         $('#nompes-select').val("");
         $('#msn-div').empty();

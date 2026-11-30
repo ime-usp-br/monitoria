@@ -94,7 +94,7 @@ $(function () {
                         body: function (data) {
                             let newData = data.replace(/<br\s*\/?>/gi, '; ');
                             while (newData.indexOf('  ') !== -1) {
-                                newData = newData.replace(/  /g, ' ');
+                                newData = newData.replace(/ {2}/g, ' ');
                             }
                             return newData;
                         },

@@ -4,2116 +4,2170 @@ parameters:
 			message: '#^Offset 1 on array\{list\<string\>, list\<string\>\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
-			path: /var/www/app/Console/Commands/AuditMailTemplates.php
+			path: app/Console/Commands/AuditMailTemplates.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$department\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Console/Commands/CompareClassesCommand.php
+			path: app/Console/Commands/CompareClassesCommand.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$instructors\.$#'
 			identifier: property.notFound
 			count: 3
-			path: /var/www/app/Console/Commands/CompareClassesCommand.php
+			path: app/Console/Commands/CompareClassesCommand.php
 
 		-
 			message: '#^Relation ''classSchedules'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Console/Commands/CompareClassesCommand.php
+			path: app/Console/Commands/CompareClassesCommand.php
 
 		-
 			message: '#^Relation ''department'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Console/Commands/CompareClassesCommand.php
+			path: app/Console/Commands/CompareClassesCommand.php
 
 		-
 			message: '#^Relation ''instructors'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Console/Commands/CompareClassesCommand.php
+			path: app/Console/Commands/CompareClassesCommand.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$instructors\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Console/Commands/SyncClassInstructorsCommand.php
+			path: app/Console/Commands/SyncClassInstructorsCommand.php
 
 		-
 			message: '#^Relation ''department'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Console/Commands/SyncClassInstructorsCommand.php
+			path: app/Console/Commands/SyncClassInstructorsCommand.php
 
 		-
 			message: '#^Relation ''instructors'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Console/Commands/SyncClassInstructorsCommand.php
+			path: app/Console/Commands/SyncClassInstructorsCommand.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 3
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$instructors\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$selections\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Relation ''instructorevaluation'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Frequency model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Relation ''selfevaluation'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Console/ScheduledTasks.php
+			path: app/Console/ScheduledTasks.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
 			count: 3
-			path: /var/www/app/Http/Controllers/CertificateController.php
+			path: app/Http/Controllers/CertificateController.php
 
 		-
 			message: '#^Called ''isNotEmpty'' on Laravel collection, but could have been retrieved as a query\.$#'
 			identifier: larastan.noUnnecessaryCollectionCall
 			count: 1
-			path: /var/www/app/Http/Controllers/CertificateController.php
+			path: app/Http/Controllers/CertificateController.php
 
 		-
 			message: '#^Parameter \#2 \$actor of method App\\Services\\CertificateService\:\:request\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/CertificateController.php
+			path: app/Http/Controllers/CertificateController.php
 
 		-
 			message: '#^Relation ''certificateRequests'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/CertificateController.php
+			path: app/Http/Controllers/CertificateController.php
 
 		-
 			message: '#^Relation ''requisition'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/CertificateController.php
+			path: app/Http/Controllers/CertificateController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/CertificateController.php
+			path: app/Http/Controllers/CertificateController.php
 
 		-
 			message: '#^Relation ''student'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 3
-			path: /var/www/app/Http/Controllers/CertificateController.php
+			path: app/Http/Controllers/CertificateController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$instructors\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$selections\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Parameter \#1 \$string of function str_pad expects string, int given\.$#'
 			identifier: argument.type
 			count: 3
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Relation ''department'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Relation ''instructorevaluation'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Relation ''instructors'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Frequency model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 3
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Relation ''selections'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Relation ''selfevaluation'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Relation ''student'' is not found in App\\Models\\Frequency model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/EmailController.php
+			path: app/Http/Controllers/EmailController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$schoolclass\.$#'
 			identifier: property.notFound
-			count: 6
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			count: 2
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$student\.$#'
 			identifier: property.notFound
-			count: 4
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			count: 2
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
 			count: 4
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 3
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:destroy\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
-			count: 4
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			count: 5
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 3
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:show\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 3
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\EnrollmentController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 4
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:instructorDepartment\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Relation ''enrollment'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Relation ''enrollments'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
-			count: 3
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			count: 2
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Relation ''enrollments'' is not found in App\\Models\\Student model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Enrollment model\.$#'
 			identifier: larastan.relationExistence
-			count: 3
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			count: 1
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Relation ''schoolrecords'' is not found in App\\Models\\Student model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Relation ''student'' is not found in App\\Models\\Enrollment model\.$#'
 			identifier: larastan.relationExistence
-			count: 3
-			path: /var/www/app/Http/Controllers/EnrollmentController.php
+			count: 1
+			path: app/Http/Controllers/EnrollmentController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:confirm\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:create\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:destroy\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:edit\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:show\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:show\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^PHPDoc tag @param references unknown parameter\: \$frequency$#'
 			identifier: parameter.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\Selection\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Parameter \#2 \$user of method App\\Services\\FrequencyService\:\:assertEditable\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Parameter \#2 \$user of method App\\Services\\FrequencyService\:\:resolveActor\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Parameter \#4 \$actor of method App\\Services\\AuditLogger\:\:frequencyChanged\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 4
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Relation ''student'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/FrequencyController.php
+			path: app/Http/Controllers/FrequencyController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorController\:\:destroy\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorController.php
+			path: app/Http/Controllers/InstructorController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\JsonResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorController.php
+			path: app/Http/Controllers/InstructorController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorController.php
+			path: app/Http/Controllers/InstructorController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:allowsRead\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorController.php
+			path: app/Http/Controllers/InstructorController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:departmentIdFor\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorController.php
+			path: app/Http/Controllers/InstructorController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:isGlobalReader\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorController.php
+			path: app/Http/Controllers/InstructorController.php
 
 		-
 			message: '#^Parameter \#4 \$actor of method App\\Services\\AuditLogger\:\:accessDenied\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorController.php
+			path: app/Http/Controllers/InstructorController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$instructor\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$instructor_id\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$selection\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Selection\>\:\:\$instructorevaluation\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Selection\>\:\:\$requisition\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Selection\>\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
 			count: 5
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 6
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:destroy\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:show\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:show\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 8
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^PHPDoc tag @param references unknown parameter\: \$instructorEvaluation$#'
 			identifier: parameter.notFound
 			count: 3
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:departmentIdFor\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:restrictsToDepartment\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Parameter \#4 \$actor of method App\\Services\\AuditLogger\:\:accessDenied\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Relation ''instructorevaluation'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Relation ''requisition'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 3
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\InstructorEvaluation model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Relation ''schoolterm'' is not found in App\\Models\\InstructorEvaluation model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Relation ''selection'' is not found in App\\Models\\InstructorEvaluation model\.$#'
 			identifier: larastan.relationExistence
 			count: 3
-			path: /var/www/app/Http/Controllers/InstructorEvaluationController.php
+			path: app/Http/Controllers/InstructorEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\MailTemplateController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\MailTemplateController\:\:destroy\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\MailTemplateController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\MailTemplateController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\MailTemplateController\:\:show\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\MailTemplateController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\MailTemplateController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 3
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^PHPDoc tag @param references unknown parameter\: \$mailTemplate$#'
 			identifier: parameter.notFound
 			count: 3
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Frequency model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/MailTemplateController.php
+			path: app/Http/Controllers/MailTemplateController.php
 
 		-
 			message: '#^Parameter \#1 \$user of method App\\Http\\Controllers\\MainController\:\:syncInstructor\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/MainController.php
+			path: app/Http/Controllers/MainController.php
 
 		-
 			message: '#^Parameter \#1 \$user of method App\\Http\\Controllers\\MainController\:\:syncStudent\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/MainController.php
+			path: app/Http/Controllers/MainController.php
 
 		-
 			message: '#^Access to an undefined property romanzipp\\QueueMonitor\\Models\\Monitor\:\:\$failed\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/MonitorController.php
+			path: app/Http/Controllers/MonitorController.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>failed" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: /var/www/app/Http/Controllers/MonitorController.php
+			path: app/Http/Controllers/MonitorController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Requisition\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
 			count: 6
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 4
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:show\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\RequisitionController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Parameter \#1 \$user of method App\\Services\\RequisitionManagementService\:\:canManage\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Parameter \#1 \$user of method App\\Services\\RequisitionManagementService\:\:canManage\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 2
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Parameter \#2 \$actor of method App\\Services\\RequisitionManagementService\:\:delete\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Parameter \#3 \$actor of method App\\Services\\RequisitionManagementService\:\:transferInstructor\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Parameter \#3 \$actor of method App\\Services\\RequisitionManagementService\:\:update\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Relation ''instructors'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/RequisitionController.php
+			path: app/Http/Controllers/RequisitionController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
-			count: 3
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			count: 2
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolClassController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolClassController\:\:destroy\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolClassController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolClassController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolClassController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolClassController\:\:show\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolClassController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
-			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			count: 2
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolClassController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:canViewSensitive\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:departmentIdFor\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:instructorDepartment\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Parameter \#4 \$actor of method App\\Services\\AuditLogger\:\:accessDenied\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Relation ''classschedules'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Relation ''department'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Relation ''enrollments'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Relation ''instructors'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Relation ''selections'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolClassController.php
+			path: app/Http/Controllers/SchoolClassController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:destroy\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:edit\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:index\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:show\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:instructorDepartment\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Enrollment model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolRecordController.php
+			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolTermController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolTermController.php
+			path: app/Http/Controllers/SchoolTermController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolTermController\:\:destroy\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/SchoolTermController.php
+			path: app/Http/Controllers/SchoolTermController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolTermController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolTermController.php
+			path: app/Http/Controllers/SchoolTermController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolTermController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SchoolTermController.php
+			path: app/Http/Controllers/SchoolTermController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolTermController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
-			count: 3
-			path: /var/www/app/Http/Controllers/SchoolTermController.php
+			count: 2
+			path: app/Http/Controllers/SchoolTermController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SchoolTermController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
-			count: 3
-			path: /var/www/app/Http/Controllers/SchoolTermController.php
+			count: 2
+			path: app/Http/Controllers/SchoolTermController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Enrollment\>\:\:\$schoolclass\.$#'
 			identifier: property.notFound
-			count: 6
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			count: 5
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Enrollment\>\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\SchoolClass\>\:\:\$schoolterm\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
-			count: 3
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			count: 2
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
-			count: 2
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			count: 1
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelectionController\:\:create\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelectionController\:\:destroy\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 3
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelectionController\:\:edit\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelectionController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelectionController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelectionController\:\:show\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelectionController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 4
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Relation ''department'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Relation ''instructors'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Relation ''others_scholarships'' is not found in App\\Models\\Enrollment model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Enrollment model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Requisition model\.$#'
 			identifier: larastan.relationExistence
 			count: 3
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Relation ''selection'' is not found in App\\Models\\Enrollment model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Relation ''student'' is not found in App\\Models\\Enrollment model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: /var/www/app/Http/Controllers/SelectionController.php
+			path: app/Http/Controllers/SelectionController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Selection\>\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Selection\>\:\:\$selfevaluation\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Selection\>\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SelfEvaluation\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SelfEvaluation\:\:\$selection\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SelfEvaluation\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
 			count: 5
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 6
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:destroy\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:show\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:show\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 7
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^PHPDoc tag @param references unknown parameter\: \$selfEvaluation$#'
 			identifier: parameter.notFound
 			count: 3
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:departmentIdFor\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:restrictsToDepartment\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Parameter \#4 \$actor of method App\\Services\\AuditLogger\:\:accessDenied\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\SelfEvaluation model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Relation ''schoolterm'' is not found in App\\Models\\SelfEvaluation model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Relation ''selection'' is not found in App\\Models\\SelfEvaluation model\.$#'
 			identifier: larastan.relationExistence
 			count: 3
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Relation ''selfevaluation'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Relation ''student'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/SelfEvaluationController.php
+			path: app/Http/Controllers/SelfEvaluationController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\StudentController\:\:destroy\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
-			path: /var/www/app/Http/Controllers/StudentController.php
+			path: app/Http/Controllers/StudentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\StudentController\:\:index\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Controllers/StudentController.php
+			path: app/Http/Controllers/StudentController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\StudentController\:\:index\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\JsonResponse\.$#'
 			identifier: return.type
 			count: 3
-			path: /var/www/app/Http/Controllers/StudentController.php
+			path: app/Http/Controllers/StudentController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$enrollment\.$#'
 			identifier: property.notFound
-			count: 4
-			path: /var/www/app/Http/Controllers/TutorController.php
+			count: 2
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$codpes\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Parameter \#1 \$user of static method App\\Services\\DepartmentScope\:\:instructorDepartment\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
-			message: '#^Parameter \#2 \$actor of method App\\Services\\AuditLogger\:\:selectionDismissed\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
+			message: '#^Parameter \#3 \$actor of method App\\Services\\SelectionManagementService\:\:dismiss\(\) expects App\\Models\\User, Illuminate\\Contracts\\Auth\\Authenticatable\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Relation ''enrollment'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Relation ''requisition'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 4
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Relation ''selfevaluation'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Relation ''student'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Http/Controllers/TutorController.php
+			path: app/Http/Controllers/TutorController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\UserController\:\:edit\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/UserController.php
+			path: app/Http/Controllers/UserController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\UserController\:\:update\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Http/Controllers/UserController.php
+			path: app/Http/Controllers/UserController.php
 
 		-
 			message: '#^PHPDoc tag @param for parameter \$request with type Illuminate\\Http\\Request is not subtype of native type App\\Http\\Requests\\UserRequest\.$#'
 			identifier: parameter.phpDocType
 			count: 1
-			path: /var/www/app/Http/Controllers/UserController.php
+			path: app/Http/Controllers/UserController.php
 
 		-
 			message: '#^Method App\\Http\\Middleware\\Authenticate\:\:redirectTo\(\) should return string\|null but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
-			path: /var/www/app/Http/Middleware/Authenticate.php
+			path: app/Http/Middleware/Authenticate.php
 
 		-
 			message: '#^Call to an undefined method Illuminate\\Mail\\Mailable\:\:forOutbox\(\)\.$#'
 			identifier: method.notFound
 			count: 1
-			path: /var/www/app/Jobs/SendMailOutboxMessage.php
+			path: app/Jobs/SendMailOutboxMessage.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Mail/NotifyCertificateRequest.php
+			path: app/Mail/NotifyCertificateRequest.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyCertificateRequest.php
+			path: app/Mail/NotifyCertificateRequest.php
 
 		-
 			message: '#^Parameter \#1 \$data of method Illuminate\\Mail\\Mailable\:\:attachData\(\) expects string, Ismaelw\\LaraTeX\\Illuminate\\Http\\Response given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Mail/NotifyCertificateRequest.php
+			path: app/Mail/NotifyCertificateRequest.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 4
-			path: /var/www/app/Mail/NotifyInstructorAboutAttendanceRecord.php
+			path: app/Mail/NotifyInstructorAboutAttendanceRecord.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyInstructorAboutAttendanceRecord.php
+			path: app/Mail/NotifyInstructorAboutAttendanceRecord.php
 
 		-
 			message: '#^Method App\\Mail\\NotifyInstructorAboutAttendanceRecord\:\:build\(\) should return \$this\(App\\Mail\\NotifyInstructorAboutAttendanceRecord\) but returns null\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Mail/NotifyInstructorAboutAttendanceRecord.php
+			path: app/Mail/NotifyInstructorAboutAttendanceRecord.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$requisition\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyInstructorAboutEvaluation.php
+			path: app/Mail/NotifyInstructorAboutEvaluation.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyInstructorAboutEvaluation.php
+			path: app/Mail/NotifyInstructorAboutEvaluation.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyInstructorAboutEvaluation.php
+			path: app/Mail/NotifyInstructorAboutEvaluation.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$instructor\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyInstructorAboutSelectAssistant.php
+			path: app/Mail/NotifyInstructorAboutSelectAssistant.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyStudentAboutSelectionConfirmation.php
+			path: app/Mail/NotifyStudentAboutSelectionConfirmation.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyStudentAboutSelectionConfirmation.php
+			path: app/Mail/NotifyStudentAboutSelectionConfirmation.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$requisition\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyStudentAboutSelfEvaluation.php
+			path: app/Mail/NotifyStudentAboutSelfEvaluation.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyStudentAboutSelfEvaluation.php
+			path: app/Mail/NotifyStudentAboutSelfEvaluation.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Mail/NotifyStudentAboutSelfEvaluation.php
+			path: app/Mail/NotifyStudentAboutSelfEvaluation.php
 
 		-
 			message: '#^Unsafe usage of new static\(\)\.$#'
 			identifier: new.static
 			count: 1
-			path: /var/www/app/Models/AuditLog.php
+			path: app/Models/AuditLog.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\CertificateRequest\:\:\$instructor_id\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/CertificateRequest.php
+			path: app/Models/CertificateRequest.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\CertificateRequest\:\:\$selection\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/CertificateRequest.php
+			path: app/Models/CertificateRequest.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/Enrollment.php
+			path: app/Models/Enrollment.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Models/Frequency.php
+			path: app/Models/Frequency.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/Frequency.php
+			path: app/Models/Frequency.php
 
 		-
 			message: '#^Unsafe call to private method App\\Models\\Frequency\:\:deterministicSelectionId\(\) through static\:\:\.$#'
 			identifier: staticClassAccess.privateMethod
 			count: 1
-			path: /var/www/app/Models/Frequency.php
+			path: app/Models/Frequency.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Instructor\:\:\$schoolclasses\.$#'
 			identifier: property.notFound
 			count: 3
-			path: /var/www/app/Models/Instructor.php
+			path: app/Models/Instructor.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$instructor_id\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/InstructorEvaluation.php
+			path: app/Models/InstructorEvaluation.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Requisition\:\:\$activities\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/Requisition.php
+			path: app/Models/Requisition.php
 
 		-
 			message: '#^Method App\\Models\\RetentionPolicy\:\:ordered\(\) should return Illuminate\\Support\\Collection\<int, App\\Models\\RetentionPolicy\> but returns Illuminate\\Database\\Eloquent\\Collection\<int, static\(App\\Models\\RetentionPolicy\)\>\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Models/RetentionPolicy.php
+			path: app/Models/RetentionPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$enrollments\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/SchoolClass.php
+			path: app/Models/SchoolClass.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$instructors\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/SchoolClass.php
+			path: app/Models/SchoolClass.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$schoolterm\.$#'
 			identifier: property.notFound
 			count: 3
-			path: /var/www/app/Models/SchoolClass.php
+			path: app/Models/SchoolClass.php
 
 		-
 			message: '#^Relation ''schoolterm'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Models/SchoolClass.php
+			path: app/Models/SchoolClass.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolTerm\:\:\$tutors\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/SchoolTerm.php
+			path: app/Models/SchoolTerm.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$requisition\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Models/Selection.php
+			path: app/Models/Selection.php
 
 		-
 			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
 			identifier: property.phpDocType
 			count: 1
-			path: /var/www/app/Models/User.php
+			path: app/Models/User.php
 
 		-
 			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$hidden is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$hidden\.$#'
 			identifier: property.phpDocType
 			count: 1
-			path: /var/www/app/Models/User.php
+			path: app/Models/User.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Observers/ReportCacheObserver.php
+			path: app/Observers/ReportCacheObserver.php
 
 		-
 			message: '#^Strict comparison using \!\=\= between int\<0, max\> and null will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
 			count: 2
-			path: /var/www/app/Observers/ReportCacheObserver.php
+			path: app/Observers/ReportCacheObserver.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$selection\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Policies/EnrollmentPolicy.php
+			path: app/Policies/EnrollmentPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Policies/EnrollmentPolicy.php
+			path: app/Policies/EnrollmentPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$instructor\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Policies/InstructorEvaluationPolicy.php
+			path: app/Policies/InstructorEvaluationPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Policies/InstructorEvaluationPolicy.php
+			path: app/Policies/InstructorEvaluationPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Requisition\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Policies/RequisitionPolicy.php
+			path: app/Policies/RequisitionPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolRecord\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Policies/SchoolRecordPolicy.php
+			path: app/Policies/SchoolRecordPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SelfEvaluation\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Policies/SelfEvaluationPolicy.php
+			path: app/Policies/SelfEvaluationPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SelfEvaluation\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Policies/SelfEvaluationPolicy.php
+			path: app/Policies/SelfEvaluationPolicy.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\CertificateRequest\:\:\$instructor_id\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/AuditLogger.php
+			path: app/Services/AuditLogger.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\CertificateRequest\:\:\$instructor_name_snapshot\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/AuditLogger.php
+			path: app/Services/AuditLogger.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\CertificateRequest\:\:\$instructor_role_snapshot\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/AuditLogger.php
+			path: app/Services/AuditLogger.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$instructor_id\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/AuditLogger.php
+			path: app/Services/AuditLogger.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$instructor_name_snapshot\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/AuditLogger.php
+			path: app/Services/AuditLogger.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InstructorEvaluation\:\:\$instructor_role_snapshot\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/AuditLogger.php
+			path: app/Services/AuditLogger.php
 
 		-
 			message: '#^Method App\\Services\\AuditLogger\:\:frequencyHistoryFor\(\) should return Illuminate\\Support\\Collection\<int, array\{id\: int, created_at\: Illuminate\\Support\\Carbon\|null, actor_codpes\: string, actor_name\: string, month\: int, before_registered\: bool\|null, after_registered\: bool\|null\}\> but returns Illuminate\\Support\\Collection\<int, array\{id\: int, created_at\: Carbon\\Carbon, actor_codpes\: string, actor_name\: string, month\: int, before_registered\: mixed, after_registered\: mixed\}\>\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Services/AuditLogger.php
+			path: app/Services/AuditLogger.php
 
 		-
 			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Http\\Request\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 2
-			path: /var/www/app/Services/AuditLogger.php
+			path: app/Services/AuditLogger.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Services/CertificateService.php
+			path: app/Services/CertificateService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/CertificateService.php
+			path: app/Services/CertificateService.php
 
 		-
 			message: '#^Relation ''requisition'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Services/DeletionGuard.php
+			path: app/Services/DeletionGuard.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Services/DeletionGuard.php
+			path: app/Services/DeletionGuard.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Instructor\:\:\$department\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/DepartmentScope.php
-
-		-
-			message: '#^Relation ''enrollments'' is not found in App\\Models\\SchoolClass model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: /var/www/app/Services/EnrollmentEligibility.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
-			identifier: property.notFound
-			count: 3
-			path: /var/www/app/Services/FrequencyService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$student\.$#'
-			identifier: property.notFound
-			count: 1
-			path: /var/www/app/Services/FrequencyService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$requisition\.$#'
-			identifier: property.notFound
-			count: 1
-			path: /var/www/app/Services/FrequencyService.php
+			path: app/Services/DepartmentScope.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/EnrollmentEligibility.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$student\.$#'
+			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$selection\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/EnrollmentEligibility.php
+
+		-
+			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Enrollment model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Services/EnrollmentEligibility.php
+
+		-
+			message: '#^Relation ''selection'' is not found in App\\Models\\Enrollment model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/EnrollmentEligibility.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$schoolclass\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/EnrollmentManagementService.php
+
+		-
+			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Enrollment model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/EnrollmentManagementService.php
+
+		-
+			message: '#^Relation ''student'' is not found in App\\Models\\Enrollment model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/EnrollmentManagementService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
 			identifier: property.notFound
-			count: 2
-			path: /var/www/app/Services/MailTemplateContext.php
+			count: 3
+			path: app/Services/FrequencyService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Instructor\:\:\$department\.$#'
-			identifier: property.notFound
-			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Requisition\:\:\$instructor\.$#'
-			identifier: property.notFound
-			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$schoolterm\.$#'
-			identifier: property.notFound
-			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$selections\.$#'
-			identifier: property.notFound
-			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/FrequencyService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$requisition\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/FrequencyService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$schoolclass\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailTemplateContext.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$student\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailTemplateContext.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$schoolclass\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/MailTemplateContext.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Frequency\:\:\$student\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailTemplateContext.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Instructor\:\:\$department\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailTemplateContext.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Requisition\:\:\$instructor\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailTemplateContext.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$schoolterm\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailTemplateContext.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$selections\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailTemplateContext.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$requisition\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailTemplateContext.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/MailTemplateContext.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/MailTemplateContext.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$voluntario\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/MailTemplateContext.php
 
 		-
 			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/MailTemplateContext.php
 
 		-
 			message: '#^Parameter \#1 \$requisition of method App\\Services\\MailTemplateContext\:\:requisition\(\) expects App\\Models\\Requisition, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/MailTemplateContext.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>year" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: /var/www/app/Services/MailTemplateContext.php
+			path: app/Services/MailTemplateContext.php
 
 		-
 			message: '#^Call to an undefined static method Uspdev\\Replicado\\Pessoa\:\:obterNome\(\)\.$#'
 			identifier: staticMethod.notFound
 			count: 1
-			path: /var/www/app/Services/Replicado/ReplicadoService.php
+			path: app/Services/Replicado/ReplicadoService.php
 
 		-
 			message: '#^Call to an undefined static method Uspdev\\Replicado\\Pessoa\:\:vinculos\(\)\.$#'
 			identifier: staticMethod.notFound
 			count: 1
-			path: /var/www/app/Services/Replicado/ReplicadoService.php
+			path: app/Services/Replicado/ReplicadoService.php
 
 		-
 			message: '#^Method App\\Services\\Replicado\\ReplicadoService\:\:runPdo\(\) never returns false so it can be removed from the return type\.$#'
 			identifier: return.unusedType
 			count: 1
-			path: /var/www/app/Services/Replicado/ReplicadoService.php
+			path: app/Services/Replicado/ReplicadoService.php
 
 		-
 			message: '#^Using nullsafe method call on non\-nullable type Throwable\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: /var/www/app/Services/Replicado/ReplicadoService.php
+			path: app/Services/Replicado/ReplicadoService.php
 
 		-
 			message: '#^Instanceof between App\\Services\\Replicado\\VinculoData and App\\Services\\Replicado\\VinculoData will always evaluate to true\.$#'
 			identifier: instanceof.alwaysTrue
 			count: 1
-			path: /var/www/app/Services/Replicado/VinculoData.php
+			path: app/Services/Replicado/VinculoData.php
 
 		-
 			message: '#^Method App\\Services\\Reports\\ReportPdfRenderer\:\:render\(\) should return string but returns Ismaelw\\LaraTeX\\Illuminate\\Http\\Response\.$#'
 			identifier: return.type
 			count: 1
-			path: /var/www/app/Services/Reports/ReportPdfRenderer.php
+			path: app/Services/Reports/ReportPdfRenderer.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$department\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$enrollments\.$#'
 			identifier: property.notFound
 			count: 3
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$selections\.$#'
 			identifier: property.notFound
 			count: 3
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$requested_number\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Relation ''department'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Relation ''enrollments'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Relation ''selections'' is not found in App\\Models\\SchoolClass model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>nomcur" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>nome_exibicao" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>requested_number" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 3
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>voluntario" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: /var/www/app/Services/Reports/ReportService.php
+			path: app/Services/Reports/ReportService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Requisition\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 2
-			path: /var/www/app/Services/RequisitionManagementService.php
+			path: app/Services/RequisitionManagementService.php
 
 		-
 			message: '#^Relation ''activities'' is not found in App\\Models\\Requisition model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Services/RequisitionManagementService.php
+			path: app/Services/RequisitionManagementService.php
 
 		-
 			message: '#^Relation ''others_scholarships'' is not found in App\\Models\\Requisition model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Services/RequisitionManagementService.php
+			path: app/Services/RequisitionManagementService.php
 
 		-
 			message: '#^Relation ''recommendations'' is not found in App\\Models\\Requisition model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: /var/www/app/Services/RequisitionManagementService.php
+			path: app/Services/RequisitionManagementService.php
 
 		-
 			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Requisition model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: /var/www/app/Services/RequisitionManagementService.php
-
-		-
-			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: /var/www/app/Services/SchoolTermClosureService.php
+			path: app/Services/RequisitionManagementService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Services/SelectionConfirmationService.php
+			path: app/Services/SelectionConfirmationService.php
 
 		-
-			message: '#^Offset 1 on array\{list\<string\>, list\<non\-falsy\-string\>\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
+			message: '#^Access to an undefined property App\\Models\\Enrollment\:\:\$schoolclass\.$#'
+			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Support/MailTemplatePlaceholders.php
+			path: app/Services/SelectionManagementService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
 			identifier: property.notFound
 			count: 1
-			path: /var/www/app/Support/PublicLink.php
+			path: app/Services/SelectionManagementService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$student\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SelectionManagementService.php
+
+		-
+			message: '#^Relation ''schoolclass'' is not found in App\\Models\\Selection model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/SelectionManagementService.php
+
+		-
+			message: '#^Offset 1 on array\{list\<string\>, list\<non\-falsy\-string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Support/MailTemplatePlaceholders.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Selection\:\:\$schoolclass\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/PublicLink.php
 
 		-
 			message: '#^Offset ''Aguardando…''\|''Ativo''\|''Concluído''\|''Desligado''\|''Recusado'' on array\{''Aguardando Confirmação''\: array\{''Ativo'', ''Recusado''\}, Ativo\: array\{''Desligado'', ''Concluído''\}, Recusado\: array\{\}, Concluído\: array\{\}, Desligado\: array\{\}\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
-			path: /var/www/app/Support/SelectionStatusMachine.php
+			path: app/Support/SelectionStatusMachine.php
 
 		-
 			message: '#^Method App\\Support\\SentryScrubber\:\:beforeSend\(\) never returns null so it can be removed from the return type\.$#'
 			identifier: return.unusedType
 			count: 1
-			path: /var/www/app/Support/SentryScrubber.php
+			path: app/Support/SentryScrubber.php
