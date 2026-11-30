@@ -26,7 +26,13 @@ class InstructorEvaluationPolicy
 
     public function update(User $user, InstructorEvaluation $instructorEvaluation): bool
     {
-        return $user->hasRole('Docente') && $this->owns($user, $instructorEvaluation);
+        if ($this->owns($user, $instructorEvaluation)) {
+            return true;
+        }
+
+        // A Secretaria pode corrigir avaliações após o prazo, com
+        // justificativa e auditoria (RGN-009).
+        return $user->hasRole(['Secretaria', 'Administrador']);
     }
 
     private function owns(User $user, InstructorEvaluation $instructorEvaluation): bool

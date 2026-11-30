@@ -9,6 +9,8 @@ use App\Mail\NotifyStudentAboutSelectionConfirmation;
 use App\Mail\NotifyStudentAboutSelfEvaluation;
 use App\Mail\NotifyInstructorAboutSelectAssistant;
 use App\Mail\NotifyCertificateRequest;
+use App\Jobs\SendMailOutboxMessage;
+use App\Models\CertificateRequest;
 use App\Models\Frequency;
 use App\Models\MailOutbox;
 use App\Models\MailTemplate;
@@ -108,12 +110,52 @@ class MailOutboxScenarioTest extends ScenarioTestCase
 
         $request = app(\App\Services\CertificateService::class)->request($selection, $env['secretaria']);
 
-        $this->assertSame(\App\Models\CertificateRequest::STATUS_ENVIADO, $request->fresh()->status);
+        $this->assertSame(CertificateRequest::STATUS_PENDENTE, $request->fresh()->status);
         $this->assertNotNull($request->fresh()->outbox_id);
 
         $outbox = MailOutbox::findOrFail((int) $request->fresh()->outbox_id);
         $this->assertSame($request->id, (int) $outbox->certificate_request_id);
         $this->assertSame(NotifyCertificateRequest::class, $outbox->mailable);
+
+        $this->runQueuedOutboxJobs();
+        $this->dispatchOutboxMessageSent((int) $outbox->id);
+
+        $this->assertSame(CertificateRequest::STATUS_ENVIADO, $request->fresh()->status);
+        $this->assertSame(MailOutbox::STATUS_SENT, $outbox->fresh()->status);
+    }
+
+    public function test_ctn_011_falha_da_outbox_propaga_erro_ao_pedido_de_atestado(): void
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id, 'sitatl' => 'Ativo']);
+        $this->template('NotifyCertificateRequest');
+
+        config(['certificate.secretaria_email' => 'secretaria@ime.usp.br']);
+        Mail::fake();
+
+        $request = app(\App\Services\CertificateService::class)->request($selection, $env['secretaria']);
+        $outbox = MailOutbox::findOrFail((int) $request->fresh()->outbox_id);
+
+        // Payload inválido em uma linha ainda na fila força a falha real do
+        // worker da outbox.
+        $outbox->update([
+            'payload' => 'payload-invalido',
+            'payload_version' => MailOutbox::PAYLOAD_VERSION,
+            'status' => MailOutbox::STATUS_QUEUED,
+        ]);
+
+        $failed = false;
+
+        try {
+            (new SendMailOutboxMessage((int) $outbox->id))->handle(app(MailOutboxService::class));
+        } catch (\InvalidArgumentException $exception) {
+            $failed = true;
+        }
+
+        $this->assertTrue($failed);
+        $this->assertSame(MailOutbox::STATUS_FAILED, $outbox->fresh()->status);
+        $this->assertSame(CertificateRequest::STATUS_ERRO, $request->fresh()->status);
+        $this->assertNotSame(CertificateRequest::STATUS_ENVIADO, $request->fresh()->status);
     }
 
     public function test_frequencia_e_avaliacao_vai_a_todos_docentes_atuais_somente_com_monitoria_ativa(): void

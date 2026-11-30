@@ -2,7 +2,7 @@
 
 namespace App\Listeners;
 
-use App\Models\MailOutbox;
+use App\Services\MailOutboxService;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Log;
 
@@ -17,9 +17,7 @@ class RecordMailOutboxSent
             return;
         }
 
-        $updated = MailOutbox::whereKey((int) $value)
-            ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
-            ->update(['status' => MailOutbox::STATUS_SENT, 'sent_at' => now(), 'error' => null]);
+        $updated = app(MailOutboxService::class)->markSent((int) $value);
 
         if ($updated === 0) {
             Log::debug('mail_outbox: envio não estava pendente.', ['outbox_id' => (int) $value]);

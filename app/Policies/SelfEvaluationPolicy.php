@@ -26,7 +26,13 @@ class SelfEvaluationPolicy
 
     public function update(User $user, SelfEvaluation $selfEvaluation): bool
     {
-        return $user->hasRole('Aluno') && $this->owns($user, $selfEvaluation);
+        if ($this->owns($user, $selfEvaluation)) {
+            return true;
+        }
+
+        // A Secretaria pode corrigir avaliações após o prazo, com
+        // justificativa e auditoria (RGN-009).
+        return $user->hasRole(['Secretaria', 'Administrador']);
     }
 
     private function owns(User $user, SelfEvaluation $selfEvaluation): bool

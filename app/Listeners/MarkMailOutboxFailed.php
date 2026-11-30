@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Models\MailOutbox;
+use App\Services\MailOutboxService;
 use Illuminate\Queue\Events\JobFailed;
 
 class MarkMailOutboxFailed
@@ -15,23 +16,19 @@ class MarkMailOutboxFailed
             return;
         }
 
+        $service = app(MailOutboxService::class);
+        $error = mb_substr((string) $event->exception->getMessage(), 0, 2000);
+
         if (preg_match('/outboxId[^;]*;i:(\d+)/s', $command, $matches)) {
-            MailOutbox::whereKey((int) $matches[1])
-                ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
-                ->update([
-                    'status' => MailOutbox::STATUS_FAILED,
-                    'error' => mb_substr((string) $event->exception->getMessage(), 0, 2000),
-                ]);
+            $service->markFailed((int) $matches[1], $error);
 
             return;
         }
 
         foreach (MailOutbox::whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])->latest('id')->get() as $outbox) {
             if (str_contains($command, $outbox->mailable) && str_contains($command, $outbox->recipient)) {
-                $outbox->update([
-                    'status' => MailOutbox::STATUS_FAILED,
-                    'error' => mb_substr((string) $event->exception->getMessage(), 0, 2000),
-                ]);
+                $service->markFailed((int) $outbox->id, $error);
+
                 return;
             }
         }

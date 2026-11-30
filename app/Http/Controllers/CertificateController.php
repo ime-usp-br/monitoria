@@ -115,9 +115,13 @@ class CertificateController extends Controller
             return back();
         }
 
+        $message = $certificateRequest->isReissue()
+            ? 'Sua solicitação de reemissão do Atestado de Monitoria foi registrada.'
+            : 'Sua solicitação de Atestado de Monitoria foi registrada.';
+
         Session::flash(
             'alert-info',
-            'Sua solicitação de Atestado de Monitoria foi registrada. Protocolo: '.$certificateRequest->protocol
+            $message.' Protocolo: '.$certificateRequest->protocol
             .'. A Secretaria de Monitoria será notificada e o atestado, após validação no USP ASSINA, será enviado a você por e-mail.'
         );
 

@@ -87,13 +87,17 @@ class MailOutboxService
         $this->restoreMailable($outbox);
 
         $outbox = DB::transaction(function () use ($outbox) {
-            MailOutbox::whereKey($outbox->id)
+            $reopened = MailOutbox::whereKey($outbox->id)
                 ->where('status', MailOutbox::STATUS_FAILED)
                 ->update([
                     'status' => MailOutbox::STATUS_QUEUED,
                     'error' => null,
                     'sent_at' => null,
                 ]);
+
+            if ($reopened > 0) {
+                $this->syncCertificateRequestStatus($outbox, CertificateRequest::STATUS_PENDENTE);
+            }
 
             return $outbox->refresh();
         });
@@ -180,25 +184,74 @@ class MailOutboxService
         return $count;
     }
 
-    public function markSent(int $outboxId): void
+    public function markSent(int $outboxId): int
     {
-        MailOutbox::whereKey($outboxId)
+        $outbox = MailOutbox::find($outboxId);
+
+        $updated = MailOutbox::whereKey($outboxId)
             ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
             ->update([
                 'status' => MailOutbox::STATUS_SENT,
                 'sent_at' => now(),
                 'error' => null,
             ]);
+
+        if ($updated > 0 && $outbox !== null) {
+            $this->syncCertificateRequestStatus($outbox, CertificateRequest::STATUS_ENVIADO);
+        }
+
+        return $updated;
     }
 
-    public function markFailed(int $outboxId, ?string $error = null): void
+    public function markFailed(int $outboxId, ?string $error = null): int
     {
-        MailOutbox::whereKey($outboxId)
+        $outbox = MailOutbox::find($outboxId);
+
+        $updated = MailOutbox::whereKey($outboxId)
             ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
             ->update([
                 'status' => MailOutbox::STATUS_FAILED,
                 'error' => $error,
             ]);
+
+        if ($updated > 0 && $outbox !== null) {
+            $this->syncCertificateRequestStatus($outbox, CertificateRequest::STATUS_ERRO);
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Mantém `certificate_requests.status` coerente com o estado real da
+     * outbox (RGN-009 / CTN-011).
+     */
+    private function syncCertificateRequestStatus(MailOutbox $outbox, string $status): void
+    {
+        if ($outbox->certificate_request_id === null) {
+            return;
+        }
+
+        $request = CertificateRequest::find($outbox->certificate_request_id);
+
+        // Um pedido cancelado não volta a `enviado`/`erro` por evento atrasado.
+        if ($request === null || $request->status === CertificateRequest::STATUS_CANCELADO) {
+            return;
+        }
+
+        // Só há um pedido ativo por seleção. Um evento atrasado de um pedido
+        // antigo não pode reativá-lo quando já existe uma reemissão ativa.
+        if (in_array($status, CertificateRequest::ACTIVE_STATUSES, true)) {
+            $otherActive = CertificateRequest::where('selection_id', $request->selection_id)
+                ->whereKeyNot($request->getKey())
+                ->whereIn('status', CertificateRequest::ACTIVE_STATUSES)
+                ->exists();
+
+            if ($otherActive) {
+                return;
+            }
+        }
+
+        $request->update(['status' => $status]);
     }
 
     /**

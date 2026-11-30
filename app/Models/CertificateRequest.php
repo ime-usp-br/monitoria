@@ -12,6 +12,27 @@ class CertificateRequest extends Model
     public const STATUS_PENDENTE = 'pendente';
     public const STATUS_ENVIADO = 'enviado';
     public const STATUS_ERRO = 'erro';
+    public const STATUS_CANCELADO = 'cancelado';
+
+    /**
+     * @var array<int, string>
+     */
+    public const STATUSES = [
+        self::STATUS_PENDENTE,
+        self::STATUS_ENVIADO,
+        self::STATUS_ERRO,
+        self::STATUS_CANCELADO,
+    ];
+
+    /**
+     * Estados que ainda representam um pedido ativo e impedem novo pedido.
+     *
+     * @var array<int, string>
+     */
+    public const ACTIVE_STATUSES = [
+        self::STATUS_PENDENTE,
+        self::STATUS_ENVIADO,
+    ];
 
     protected $fillable = [
         'selection_id',
@@ -24,12 +45,14 @@ class CertificateRequest extends Model
         'requested_at',
         'email_message_id',
         'outbox_id',
+        'reissued_from_id',
         'status',
         'protocol',
     ];
 
     protected $casts = [
         'requested_at' => 'datetime',
+        'reissued_from_id' => 'integer',
     ];
 
     public function selection()
@@ -63,5 +86,25 @@ class CertificateRequest extends Model
     public function schoolterm()
     {
         return $this->belongsTo(SchoolTerm::class, 'school_term_id');
+    }
+
+    public function reissuedFrom()
+    {
+        return $this->belongsTo(self::class, 'reissued_from_id');
+    }
+
+    public function isActive(): bool
+    {
+        return in_array($this->status, self::ACTIVE_STATUSES, true);
+    }
+
+    public function isReissue(): bool
+    {
+        return $this->reissued_from_id !== null;
+    }
+
+    public function allowsNewRequest(): bool
+    {
+        return in_array($this->status, [self::STATUS_ERRO, self::STATUS_CANCELADO], true);
     }
 }

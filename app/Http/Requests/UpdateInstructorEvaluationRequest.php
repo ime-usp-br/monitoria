@@ -29,6 +29,7 @@ class UpdateInstructorEvaluationRequest extends FormRequest
             'reliability'=>'required|in:0,1,2',
             'overall'=>'required|in:0,1,2',
             'comments'=>'sometimes|max:'.config('monitoria.forms.comments_max', 1000),
+            'justificativa'=>'nullable|string|max:1000',
         ];
     }
 }

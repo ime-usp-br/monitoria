@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateSelfEvaluationRequest;
 use App\Http\Requests\IndexSelfEvaluationRequest;
 use App\Http\Requests\CreateSelfEvaluationRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\SelfEvaluation;
 use App\Models\SchoolTerm;
 use App\Services\AuditLogger;
@@ -249,20 +250,36 @@ class SelfEvaluationController extends Controller
      */
     public function edit(SelfEvaluation $selfevaluation)
     {
-        if(Auth::check()){
-            if(!Auth::user()->hasRole(["Aluno"])){
-                abort(403);
-            }
-        }else{
+        if (! Auth::check()) {
             return redirect("login");
         }
 
-        if($selfevaluation->student->codpes != Auth::user()->codpes){
-            Session::flash('alert-warning', 'Essa monitoria não pertence a você.');
+        $user = Auth::user();
+        $isManager = $user->hasRole(["Secretaria", "Administrador"]);
+
+        if (! $isManager && ! $user->hasRole(["Aluno"])) {
+            abort(403);
+        }
+
+        $inWindow = $this->evaluationWindowOpen($selfevaluation);
+        $forbidden = ! $isManager && (
+            (string) $selfevaluation->student?->codpes !== (string) $user->codpes
+            || ! $inWindow
+        );
+
+        if ($forbidden) {
+            $message = (string) $selfevaluation->student?->codpes !== (string) $user->codpes
+                ? 'Essa monitoria não pertence a você.'
+                : 'Período de avaliação encerrado.';
+
+            Session::flash('alert-warning', $message);
             return redirect("/");
         }
-        
-        return view("selfevaluations.edit", ["selection"=>$selfevaluation->selection]);
+
+        return view("selfevaluations.edit", [
+            "selection" => $selfevaluation->selection,
+            "requireJustification" => ! $inWindow,
+        ]);
     }
 
     /**
@@ -274,22 +291,77 @@ class SelfEvaluationController extends Controller
      */
     public function update(UpdateSelfEvaluationRequest $request, SelfEvaluation $selfevaluation)
     {
-        if(Auth::check()){
-            if(!Auth::user()->hasRole(["Aluno"])){
-                abort(403);
-            }
-        }else{
+        if (! Auth::check()) {
             return redirect("login");
+        }
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $isManager = $user->hasRole(["Secretaria", "Administrador"]);
+
+        if (! $isManager && ! $user->hasRole(["Aluno"])) {
+            abort(403);
         }
 
         $this->authorize("update", $selfevaluation);
 
         $validated = $request->validated();
+        $justification = trim((string) ($validated['justificativa'] ?? ''));
+        $payload = collect($validated)->except(['justificativa'])->all();
+        $inWindow = $this->evaluationWindowOpen($selfevaluation);
 
-        $selfevaluation->update($validated);
+        if (! $inWindow) {
+            if (! $isManager) {
+                Session::flash('alert-warning', 'Período de avaliação encerrado.');
+
+                throw ValidationException::withMessages([
+                    'evaluation' => 'Período de avaliação encerrado.',
+                ]);
+            }
+
+            if ($justification === '') {
+                Session::flash('alert-warning', 'Informe a justificativa para editar a autoavaliação fora do prazo de avaliação.');
+
+                throw ValidationException::withMessages([
+                    'justificativa' => 'Informe a justificativa para editar a autoavaliação fora do prazo de avaliação.',
+                ]);
+            }
+        }
+
+        $fields = ['student_amount', 'homework_amount', 'secondary_activity', 'workload', 'workload_reason', 'comments'];
+        $before = $selfevaluation->only($fields);
+
+        DB::transaction(function () use ($selfevaluation, $payload, $inWindow, $justification, $user, $before, $fields) {
+            $selfevaluation->update($payload);
+
+            app(AuditLogger::class)->selfEvaluationSubmitted($selfevaluation, "updated");
+
+            if (! $inWindow) {
+                app(AuditLogger::class)->evaluationEditedAfterDeadline(
+                    SelfEvaluation::class,
+                    $selfevaluation->getKey(),
+                    $selfevaluation->selection_id,
+                    $justification,
+                    $user,
+                    $before,
+                    $selfevaluation->only($fields)
+                );
+            }
+        });
 
         Session::flash('alert-success', 'Avaliação atualizada com sucesso.');
-        return redirect(route("selfevaluations.studentIndex"));
+
+        return redirect($isManager
+            ? route("selfevaluations.index")
+            : route("selfevaluations.studentIndex"));
+    }
+
+    private function evaluationWindowOpen(SelfEvaluation $selfevaluation): bool
+    {
+        /** @var \App\Models\SchoolTerm|null $term */
+        $term = $selfevaluation->schoolterm()->first();
+
+        return (bool) ($term?->isInEvaluationPeriod() ?? false);
     }
 
     /**

@@ -233,6 +233,51 @@ class InstructorEvaluationScenarioTest extends ScenarioTestCase
         $this->assertSame(0, (int) $ie->fresh()->ease_of_contact);
     }
 
+    public function test_ctn_011_edicao_fora_do_prazo_exige_justificativa_e_auditoria_da_secretaria()
+    {
+        $fixture = $this->envWithSelection(false);
+        $selection = $fixture['selection'];
+        $snapshot = $selection->responsibleInstructorSnapshot();
+
+        $ie = InstructorEvaluation::create(array_merge($snapshot, [
+            'selection_id' => $selection->id,
+            'ease_of_contact' => 1,
+            'efficiency' => 1,
+            'reliability' => 1,
+            'overall' => 1,
+        ]));
+
+        $payload = ['ease_of_contact' => 0, 'efficiency' => 2, 'reliability' => 1, 'overall' => 0];
+
+        // O autor não edita fora do prazo.
+        $this->from('/instructors/evaluations')->actingAs($fixture['env']['docente'])
+            ->put('/instructorevaluations/'.$ie->id, $payload)
+            ->assertSessionHasErrors('evaluation');
+        $this->assertSame(1, (int) $ie->fresh()->ease_of_contact);
+
+        // A Secretaria precisa de justificativa.
+        $this->from('/instructorevaluations')->actingAs($fixture['env']['secretaria'])
+            ->put('/instructorevaluations/'.$ie->id, $payload)
+            ->assertSessionHasErrors('justificativa');
+        $this->assertSame(1, (int) $ie->fresh()->ease_of_contact);
+
+        // Com justificativa, edita e registra a trilha.
+        $justification = 'Correção solicitada pelo docente após o prazo.';
+
+        $this->actingAs($fixture['env']['secretaria'])
+            ->put('/instructorevaluations/'.$ie->id, array_merge($payload, ['justificativa' => $justification]))
+            ->assertRedirect(route('instructorevaluations.index'));
+
+        $this->assertSame(0, (int) $ie->fresh()->ease_of_contact);
+
+        $log = AuditLog::where('action', AuditLogger::EVALUATION_EDITED_AFTER_DEADLINE)->latest('id')->first();
+
+        $this->assertNotNull($log);
+        $this->assertSame($justification, $log->after['justification']);
+        $this->assertTrue($log->after['deadline_override']);
+        $this->assertSame((int) $ie->id, (int) $log->entity_id);
+    }
+
     public function test_ctn_010_avaliacao_congela_docente_e_snapshot_apos_transferencia()
     {
         $fixture = $this->envWithSelection();

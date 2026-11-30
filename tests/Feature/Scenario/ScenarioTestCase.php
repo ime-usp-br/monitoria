@@ -493,6 +493,32 @@ abstract class ScenarioTestCase extends TestCase
     }
 
     /**
+     * Dispara o evento real `MessageSent` para a linha da outbox, exercitando
+     * `RecordMailOutboxSent` sem depender de um transporte SMTP.
+     */
+    protected function dispatchOutboxMessageSent(int $outboxId): void
+    {
+        $email = (new \Symfony\Component\Mime\Email())
+            ->from('monitoria@ime.usp.br')
+            ->to('secretaria@ime.usp.br')
+            ->subject('Atestado de Monitoria')
+            ->text('Atestado de Monitoria');
+        $email->getHeaders()->addTextHeader('X-Outbox-Id', (string) $outboxId);
+
+        $envelope = new \Symfony\Component\Mailer\Envelope(
+            new \Symfony\Component\Mime\Address('monitoria@ime.usp.br'),
+            [new \Symfony\Component\Mime\Address('secretaria@ime.usp.br')]
+        );
+
+        $sent = new \Illuminate\Mail\SentMessage(
+            new \Symfony\Component\Mailer\SentMessage($email, $envelope)
+        );
+
+        app(\App\Listeners\RecordMailOutboxSent::class)
+            ->handle(new \Illuminate\Mail\Events\MessageSent($sent));
+    }
+
+    /**
      * Sets an environment variable across every source Laravel's env() reads,
      * and mirrors the value into the config key that the runtime actually
      * consumes (never env() outside config/*.php).

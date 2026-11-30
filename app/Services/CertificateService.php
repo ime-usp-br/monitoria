@@ -68,7 +68,7 @@ class CertificateService
      */
     public function request(Selection $selection, User $actor): CertificateRequest
     {
-        $status = $this->assertEligible($selection);
+        $this->assertEligible($selection);
 
         $secretariaEmail = trim((string) config('certificate.secretaria_email'));
 
@@ -91,7 +91,18 @@ class CertificateService
 
         $snapshot = $selection->responsibleInstructorSnapshot();
 
-        $certificateRequest = DB::transaction(function () use ($selection, $actor, $status, $snapshot) {
+        $certificateRequest = DB::transaction(function () use ($selection, $actor, $snapshot) {
+            $previous = CertificateRequest::where('selection_id', $selection->id)
+                ->latest('id')
+                ->first();
+
+            if ($previous !== null && ! $previous->allowsNewRequest()) {
+                throw ValidationException::withMessages([
+                    'certificate' => 'Já existe um pedido de Atestado de Monitoria com status '.$previous->status
+                        .'. Um novo pedido só é permitido após erro ou cancelamento do anterior.',
+                ]);
+            }
+
             $certificateRequest = CertificateRequest::create(array_merge($snapshot, [
                 'selection_id' => $selection->id,
                 'requested_by_user_id' => $actor->id,
@@ -100,6 +111,7 @@ class CertificateService
                 'requested_at' => now(),
                 'status' => CertificateRequest::STATUS_PENDENTE,
                 'protocol' => $this->newProtocol(),
+                'reissued_from_id' => $previous?->id,
             ]));
 
             app(AuditLogger::class)->certificateRequested($certificateRequest, $actor);
@@ -107,22 +119,13 @@ class CertificateService
             return $certificateRequest;
         });
 
-        $outbox = null;
-
         try {
-            $outbox = app(MailOutboxService::class)->queue(
+            app(MailOutboxService::class)->queue(
                 new NotifyCertificateRequest($selection, $mailtemplate),
                 $secretariaEmail,
                 $certificateRequest->id
             );
-
-            $certificateRequest->status = CertificateRequest::STATUS_ENVIADO;
-            $certificateRequest->save();
         } catch (Throwable $exception) {
-            if ($outbox !== null) {
-                app(MailOutboxService::class)->markFailed($outbox->id, $exception->getMessage());
-            }
-
             $certificateRequest->status = CertificateRequest::STATUS_ERRO;
             $certificateRequest->save();
 
@@ -146,7 +149,11 @@ class CertificateService
 
     private function newProtocol(): string
     {
-        return now()->format('Ymd').'-'.strtoupper(Str::random(10));
+        do {
+            $protocol = now()->format('Ymd').'-'.strtoupper(Str::random(10));
+        } while (CertificateRequest::where('protocol', $protocol)->exists());
+
+        return $protocol;
     }
 
     /**

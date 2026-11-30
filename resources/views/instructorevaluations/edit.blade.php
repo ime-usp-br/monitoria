@@ -18,6 +18,17 @@
             >
                 @csrf
                 @method("patch")
+                @if($requireJustification ?? false)
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <label class="pb-1" for="justificativa">Justificativa da Secretaria para edição fora do prazo de avaliação:*</label>
+                            <textarea class="custom-form-control" name="justificativa" id="justificativa" rows="3" maxlength="1000"
+                                {!! \App\Support\FormFeedback::attributes($errors, 'justificativa') !!}
+                            >{{ old('justificativa') }}</textarea>
+                            @include('partials.fieldError', ['field' => 'justificativa'])
+                        </div>
+                    </div>
+                @endif
                 @include('instructorevaluations.partials.form', ['buttonText' => 'Salvar'])
             </form>
         </div>

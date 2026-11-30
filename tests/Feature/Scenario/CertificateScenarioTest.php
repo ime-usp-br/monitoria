@@ -7,9 +7,11 @@ use App\Models\CertificateRequest;
 use App\Models\Frequency;
 use App\Models\Selection;
 use App\Models\Student;
+use App\Models\MailOutbox;
 use App\Models\MailTemplate;
 use App\Mail\NotifyCertificateRequest;
 use App\Services\AuditLogger;
+use App\Services\MailOutboxService;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 
@@ -148,13 +150,55 @@ class CertificateScenarioTest extends ScenarioTestCase
         $resp->assertRedirect('/certificates');
         $this->assertStringContainsString('Atestado de Monitoria', (string) $this->app['session']->get('alert-info'));
 
+        $request = CertificateRequest::where('selection_id', $concluded->id)->firstOrFail();
+        $this->assertSame(CertificateRequest::STATUS_PENDENTE, $request->status);
+
         $this->runQueuedOutboxJobs();
 
         Mail::assertQueued(NotifyCertificateRequest::class, 1);
 
-        $request = CertificateRequest::where('selection_id', $concluded->id)->firstOrFail();
+        // O status só vira `enviado` quando o evento real de envio fecha a
+        // outbox (RGN-009 / CTN-011).
+        $this->assertSame(CertificateRequest::STATUS_PENDENTE, $request->fresh()->status);
+        $this->dispatchOutboxMessageSent((int) $request->outbox_id);
+
+        $request->refresh();
         $this->assertSame(CertificateRequest::STATUS_ENVIADO, $request->status);
         $this->assertMatchesRegularExpression('/^\d{8}-[A-Z0-9]{10}$/', $request->protocol);
+    }
+
+    public function test_ctn_011_falha_de_envio_nao_deixa_pedido_enviado_e_libera_reemissao()
+    {
+        $fixture = $this->envWithSelections();
+        $concluded = $fixture['concludedSelection'];
+
+        $this->makeCertificateTemplate();
+        config(['certificate.secretaria_email' => 'secretaria@ime.usp.br']);
+        Mail::fake();
+
+        $this->from('/certificates')->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$concluded->id.'/request')
+            ->assertRedirect('/certificates');
+
+        $request = CertificateRequest::where('selection_id', $concluded->id)->firstOrFail();
+        $this->assertSame(CertificateRequest::STATUS_PENDENTE, $request->status);
+
+        $outbox = MailOutbox::findOrFail((int) $request->outbox_id);
+        app(MailOutboxService::class)->markFailed((int) $outbox->id, 'smtp indisponível');
+
+        $request->refresh();
+        $this->assertSame(CertificateRequest::STATUS_ERRO, $request->status);
+        $this->assertNotSame(CertificateRequest::STATUS_ENVIADO, $request->status);
+
+        $this->from('/certificates')->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$concluded->id.'/request')
+            ->assertRedirect('/certificates');
+
+        $reissue = CertificateRequest::where('selection_id', $concluded->id)->latest('id')->firstOrFail();
+
+        $this->assertSame(2, CertificateRequest::where('selection_id', $concluded->id)->count());
+        $this->assertSame($request->id, $reissue->reissued_from_id);
+        $this->assertSame(CertificateRequest::STATUS_PENDENTE, $reissue->status);
     }
 
     public function test_cen_certificate_009_email_de_secretaria_vazio_falha_explicitamente()

@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateInstructorEvaluationRequest;
 use App\Http\Requests\IndexInstructorEvaluationRequest;
 use App\Http\Requests\CreateInstructorEvaluationRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\InstructorEvaluation;
 use App\Models\SchoolTerm;
 use App\Services\AuditLogger;
@@ -262,20 +263,36 @@ class InstructorEvaluationController extends Controller
      */
     public function edit(InstructorEvaluation $instructorevaluation)
     {
-        if(Auth::check()){
-            if(!Auth::user()->hasRole(["Docente"])){
-                abort(403);
-            }
-        }else{
+        if (! Auth::check()) {
             return redirect("login");
         }
 
-        if($instructorevaluation->instructor->codpes != Auth::user()->codpes){
-            Session::flash('alert-warning', 'Esse monitor não esta sob sua responsabilidade.');
+        $user = Auth::user();
+        $isManager = $user->hasRole(["Secretaria", "Administrador"]);
+
+        if (! $isManager && ! $user->hasRole(["Docente"])) {
+            abort(403);
+        }
+
+        $inWindow = $this->evaluationWindowOpen($instructorevaluation);
+        $forbidden = ! $isManager && (
+            (string) $instructorevaluation->instructor?->codpes !== (string) $user->codpes
+            || ! $inWindow
+        );
+
+        if ($forbidden) {
+            $message = (string) $instructorevaluation->instructor?->codpes !== (string) $user->codpes
+                ? 'Esse monitor não esta sob sua responsabilidade.'
+                : 'Período de avaliação encerrado.';
+
+            Session::flash('alert-warning', $message);
             return redirect("/");
         }
-        
-        return view("instructorevaluations.edit", ["selection"=>$instructorevaluation->selection]);
+
+        return view("instructorevaluations.edit", [
+            "selection" => $instructorevaluation->selection,
+            "requireJustification" => ! $inWindow,
+        ]);
     }
 
     /**
@@ -287,22 +304,77 @@ class InstructorEvaluationController extends Controller
      */
     public function update(UpdateInstructorEvaluationRequest $request, InstructorEvaluation $instructorevaluation)
     {
-        if(Auth::check()){
-            if(!Auth::user()->hasRole(["Docente"])){
-                abort(403);
-            }
-        }else{
+        if (! Auth::check()) {
             return redirect("login");
+        }
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $isManager = $user->hasRole(["Secretaria", "Administrador"]);
+
+        if (! $isManager && ! $user->hasRole(["Docente"])) {
+            abort(403);
         }
 
         $this->authorize("update", $instructorevaluation);
 
         $validated = $request->validated();
+        $justification = trim((string) ($validated['justificativa'] ?? ''));
+        $payload = collect($validated)->except(['justificativa'])->all();
+        $inWindow = $this->evaluationWindowOpen($instructorevaluation);
 
-        $instructorevaluation->update($validated);
+        if (! $inWindow) {
+            if (! $isManager) {
+                Session::flash('alert-warning', 'Período de avaliação encerrado.');
+
+                throw ValidationException::withMessages([
+                    'evaluation' => 'Período de avaliação encerrado.',
+                ]);
+            }
+
+            if ($justification === '') {
+                Session::flash('alert-warning', 'Informe a justificativa para editar a avaliação docente fora do prazo de avaliação.');
+
+                throw ValidationException::withMessages([
+                    'justificativa' => 'Informe a justificativa para editar a avaliação docente fora do prazo de avaliação.',
+                ]);
+            }
+        }
+
+        $fields = ['ease_of_contact', 'efficiency', 'reliability', 'overall', 'comments'];
+        $before = $instructorevaluation->only($fields);
+
+        DB::transaction(function () use ($instructorevaluation, $payload, $inWindow, $justification, $user, $before, $fields) {
+            $instructorevaluation->update($payload);
+
+            app(AuditLogger::class)->instructorEvaluationSubmitted($instructorevaluation, "updated");
+
+            if (! $inWindow) {
+                app(AuditLogger::class)->evaluationEditedAfterDeadline(
+                    InstructorEvaluation::class,
+                    $instructorevaluation->getKey(),
+                    $instructorevaluation->selection_id,
+                    $justification,
+                    $user,
+                    $before,
+                    $instructorevaluation->only($fields)
+                );
+            }
+        });
 
         Session::flash('alert-success', 'Avaliação atualizada com sucesso.');
-        return redirect(route("instructorevaluations.instructorIndex"));
+
+        return redirect($isManager
+            ? route("instructorevaluations.index")
+            : route("instructorevaluations.instructorIndex"));
+    }
+
+    private function evaluationWindowOpen(InstructorEvaluation $instructorevaluation): bool
+    {
+        /** @var \App\Models\SchoolTerm|null $term */
+        $term = $instructorevaluation->schoolterm()->first();
+
+        return (bool) ($term?->isInEvaluationPeriod() ?? false);
     }
 
     /**

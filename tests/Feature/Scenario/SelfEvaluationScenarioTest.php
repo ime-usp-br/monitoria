@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Models\AuditLog;
 use App\Models\SchoolTerm;
 use App\Models\Selection;
 use App\Models\SelfEvaluation;
+use App\Services\AuditLogger;
 use App\Support\PublicLink;
 use Illuminate\Support\Facades\URL;
 
@@ -276,6 +278,47 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
             ->assertRedirect(route('selfevaluations.studentIndex'));
 
         $this->assertSame(3, (int) $se->fresh()->student_amount);
+    }
+
+    public function test_ctn_011_edicao_fora_do_prazo_exige_justificativa_e_auditoria_da_secretaria()
+    {
+        $fixture = $this->envWithSelection(false);
+        $se = SelfEvaluation::create([
+            'selection_id' => $fixture['selection']->id,
+            'student_amount' => 1,
+            'homework_amount' => 1,
+            'workload' => 1,
+        ]);
+
+        $payload = ['student_amount' => 3, 'homework_amount' => 4, 'workload' => 2];
+
+        // O autor não edita fora do prazo.
+        $this->from('/students/selfevaluations')->actingAs($fixture['env']['aluno'])
+            ->put('/selfevaluations/'.$se->id, $payload)
+            ->assertSessionHasErrors('evaluation');
+        $this->assertSame(1, (int) $se->fresh()->student_amount);
+
+        // A Secretaria precisa de justificativa.
+        $this->from('/selfevaluations')->actingAs($fixture['env']['secretaria'])
+            ->put('/selfevaluations/'.$se->id, $payload)
+            ->assertSessionHasErrors('justificativa');
+        $this->assertSame(1, (int) $se->fresh()->student_amount);
+
+        // Com justificativa, edita e registra a trilha.
+        $justification = 'Correção solicitada pelo aluno após o prazo.';
+
+        $this->actingAs($fixture['env']['secretaria'])
+            ->put('/selfevaluations/'.$se->id, array_merge($payload, ['justificativa' => $justification]))
+            ->assertRedirect(route('selfevaluations.index'));
+
+        $this->assertSame(3, (int) $se->fresh()->student_amount);
+
+        $log = AuditLog::where('action', AuditLogger::EVALUATION_EDITED_AFTER_DEADLINE)->latest('id')->first();
+
+        $this->assertNotNull($log);
+        $this->assertSame($justification, $log->after['justification']);
+        $this->assertTrue($log->after['deadline_override']);
+        $this->assertSame((int) $se->id, (int) $log->entity_id);
     }
 
     public function test_cen_selfeval_015_destroy_eh_stub_vazio()

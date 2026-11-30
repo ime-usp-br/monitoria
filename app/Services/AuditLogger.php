@@ -39,6 +39,7 @@ class AuditLogger
     public const SCHOOL_RECORD_WAIVED = 'enrollment.history_waived';
     public const SELF_EVALUATION_SUBMITTED = 'self_evaluation.submitted';
     public const INSTRUCTOR_EVALUATION_SUBMITTED = 'instructor_evaluation.submitted';
+    public const EVALUATION_EDITED_AFTER_DEADLINE = 'evaluation.edited_after_deadline';
     public const ACCESS_DENIED = 'access.denied';
     public const PRIVACY_PURGED = 'privacy.purged';
     public const PERSONAL_DATA_EXPORTED = 'personal_data.exported';
@@ -740,6 +741,37 @@ class AuditLogger
                 'instructor_id' => $evaluation->instructor_id,
                 'instructor_name_snapshot' => $evaluation->instructor_name_snapshot,
                 'instructor_role_snapshot' => $evaluation->instructor_role_snapshot,
+            ],
+            $actor
+        );
+    }
+
+    /**
+     * Edição de avaliação fora da janela de avaliação, permitida apenas à
+     * Secretaria/Administrador com justificativa (RGN-009 / CTN-011).
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     */
+    public function evaluationEditedAfterDeadline(
+        string $entityType,
+        int|string|null $entityId,
+        ?int $selectionId,
+        string $justification,
+        User $actor,
+        array $before = [],
+        array $after = []
+    ): AuditLog {
+        return $this->record(
+            self::EVALUATION_EDITED_AFTER_DEADLINE,
+            $entityType,
+            $entityId,
+            $before === [] ? null : $before,
+            [
+                'selection_id' => $selectionId,
+                'justification' => $justification,
+                'deadline_override' => true,
+                'evaluation' => $after,
             ],
             $actor
         );
