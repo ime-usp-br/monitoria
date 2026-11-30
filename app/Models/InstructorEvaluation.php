@@ -25,6 +25,9 @@ class InstructorEvaluation extends Model
 
     protected $fillable = [
         'selection_id',
+        'instructor_id',
+        'instructor_name_snapshot',
+        'instructor_role_snapshot',
         'ease_of_contact',
         'efficiency',
         'reliability',
@@ -52,8 +55,16 @@ class InstructorEvaluation extends Model
         return $this->belongsToThrough(SchoolTerm::class, [SchoolClass::class, Selection::class]);
     }
 
+    /**
+     * Autoria congelada no snapshot. Documentos legados sem `instructor_id`
+     * preservam a antiga derivação pela solicitação apenas para leitura.
+     */
     public function instructor()
     {
+        if ($this->instructor_id !== null) {
+            return $this->belongsTo(Instructor::class, 'instructor_id');
+        }
+
         return $this->belongsToThrough(Instructor::class, [Requisition::class, Selection::class]);
     }
 

@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Models\AuditLog;
 use App\Models\InstructorEvaluation;
 use App\Models\SchoolTerm;
+use App\Models\Selection;
+use App\Services\AuditLogger;
 use App\Support\PublicLink;
 
 class InstructorEvaluationScenarioTest extends ScenarioTestCase
@@ -228,5 +231,63 @@ class InstructorEvaluationScenarioTest extends ScenarioTestCase
             ->assertRedirect(route('instructorevaluations.instructorIndex'));
 
         $this->assertSame(0, (int) $ie->fresh()->ease_of_contact);
+    }
+
+    public function test_ctn_010_avaliacao_congela_docente_e_snapshot_apos_transferencia()
+    {
+        $fixture = $this->envWithSelection();
+        $selection = $fixture['selection'];
+        $original = $fixture['env']['instructor'];
+
+        $this->actingAs($fixture['env']['docente'])->from('/instructors/evaluations')
+            ->post('/instructorevaluations', $this->payload($selection))
+            ->assertRedirect(route('instructorevaluations.instructorIndex'));
+
+        $evaluation = InstructorEvaluation::where('selection_id', $selection->id)->firstOrFail();
+
+        $this->assertSame((int) $original->id, (int) $evaluation->instructor_id);
+        $this->assertSame($original->nome_exibicao, $evaluation->instructor_name_snapshot);
+        $this->assertSame(Selection::RESPONSIBLE_ROLE, $evaluation->instructor_role_snapshot);
+        $this->assertSame((int) $original->id, (int) $selection->fresh()->instructor_id);
+
+        $audit = AuditLog::where('action', AuditLogger::INSTRUCTOR_EVALUATION_SUBMITTED)
+            ->where('entity_id', $evaluation->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame((int) $original->id, (int) $audit->after['instructor_id']);
+        $this->assertSame($original->nome_exibicao, $audit->after['instructor_name_snapshot']);
+
+        $newInstructor = $this->createInstructor([
+            'department_id' => $fixture['env']['department_mac']->id,
+            'nompes' => 'Novo Professor',
+        ]);
+
+        $this->actingAs($fixture['env']['secretaria'])
+            ->patch('/requisitions/'.$selection->requisition_id.'/transfer', ['instructor_id' => $newInstructor->id])
+            ->assertRedirect();
+
+        $evaluation->refresh();
+        $this->assertSame((int) $original->id, (int) $evaluation->instructor_id);
+        $this->assertSame($original->nome_exibicao, $evaluation->instructor_name_snapshot);
+        $this->assertSame(Selection::RESPONSIBLE_ROLE, $evaluation->instructor_role_snapshot);
+        $this->assertSame((int) $original->id, (int) $selection->fresh()->instructor_id);
+
+        $audit->refresh();
+        $this->assertSame((int) $original->id, $audit->after['instructor_id']);
+    }
+
+    public function test_fis_001_avaliacao_sem_docente_responsavel_falha_fechada()
+    {
+        $fixture = $this->envWithSelection();
+        $selection = $fixture['selection'];
+
+        $this->clearResponsibleInstructor($selection);
+
+        $this->from('/')
+            ->post(PublicLink::instructorEvaluationStore($selection), $this->payload($selection))
+            ->assertRedirect('/');
+
+        $this->assertSessionHasWarningContaining('docente responsável');
+        $this->assertSame(0, InstructorEvaluation::where('selection_id', $selection->id)->count());
     }
 }

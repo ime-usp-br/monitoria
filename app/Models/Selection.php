@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use App\Models\Student;
 use App\Models\SchoolClass;
 use App\Models\Enrollment;
+use App\Models\Instructor;
 use App\Models\Requisition;
 use App\Models\SelfEvaluation;
 use App\Models\SchoolTerm;
@@ -24,12 +25,18 @@ class Selection extends Model
 
     public const DEFAULT_STATUS = SelectionStatus::AguardandoConfirmacao->value;
 
+    /**
+     * Cargo congelado no snapshot de autoria documental (RGN-008).
+     */
+    public const RESPONSIBLE_ROLE = 'Docente';
+
     protected $fillable = [
         'student_id',
         'school_class_id',
         'school_term_id',
         'enrollment_id',
         'requisition_id',
+        'instructor_id',
         'selecionado_sem_inscricao',
         'motivo_sem_inscricao',
         'codpescad',# Código da Pessoal que Cadastrou
@@ -59,6 +66,14 @@ class Selection extends Model
 
             if (! $selection->sitatl) {
                 $selection->sitatl = self::DEFAULT_STATUS;
+            }
+
+            // O docente principal é designado e congelado na seleção. A
+            // transferência posterior da solicitação não reescreve este
+            // vínculo (RGN-008 / INV-008).
+            if (! $selection->instructor_id && $selection->requisition_id) {
+                $selection->instructor_id = Requisition::whereKey($selection->requisition_id)
+                    ->value('instructor_id');
             }
         });
     }
@@ -138,6 +153,38 @@ class Selection extends Model
     public function requisition()
     {
         return $this->belongsTo(Requisition::class);
+    }
+
+    public function instructor()
+    {
+        return $this->belongsTo(Instructor::class, 'instructor_id');
+    }
+
+    /**
+     * Docente principal congelado na seleção; documentos legados sem o
+     * snapshot usam a solicitação apenas como evidência de compatibilidade.
+     */
+    public function responsibleInstructor(): ?Instructor
+    {
+        if ($this->instructor_id) {
+            return $this->instructor ?? Instructor::find($this->instructor_id);
+        }
+
+        return $this->requisition?->instructor;
+    }
+
+    /**
+     * @return array{instructor_id: int|null, instructor_name_snapshot: string|null, instructor_role_snapshot: string|null}
+     */
+    public function responsibleInstructorSnapshot(): array
+    {
+        $instructor = $this->responsibleInstructor();
+
+        return [
+            'instructor_id' => $instructor?->getKey(),
+            'instructor_name_snapshot' => $instructor?->nome_exibicao ?: $instructor?->nompes,
+            'instructor_role_snapshot' => $instructor ? self::RESPONSIBLE_ROLE : null,
+        ];
     }
 
     public function certificateRequests()

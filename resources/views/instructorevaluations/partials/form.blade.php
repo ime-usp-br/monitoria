@@ -24,7 +24,9 @@
                     <label>Docente Responsável:</label>
                 </div>
                 <div class="col-lg-auto">
-                    {{ $selection->requisition->instructor->nome_exibicao }}
+                    {{ $selection->instructorevaluation?->instructor_name_snapshot
+                        ?? $selection->responsibleInstructor()?->nome_exibicao
+                        ?? 'Não identificado' }}
                 </div>
             </div>
         </div>

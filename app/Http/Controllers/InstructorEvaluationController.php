@@ -172,10 +172,26 @@ class InstructorEvaluationController extends Controller
             return redirect("/");
         }
 
+        $snapshot = $selection->responsibleInstructorSnapshot();
+
+        if(!$snapshot['instructor_id']){
+            Session::flash('alert-warning', 'Não há docente responsável identificado para esta monitoria; a avaliação não pode ser registrada.');
+            return redirect("/");
+        }
+
         $payload = collect($validated)->except(["selection_id", "selection_hash"])->all();
 
-        DB::transaction(function () use ($selection, $payload, $existing) {
-            $evaluation = InstructorEvaluation::updateOrCreate(["selection_id" => $selection->id], $payload);
+        DB::transaction(function () use ($selection, $payload, $snapshot, $existing) {
+            $evaluation = InstructorEvaluation::firstOrNew(["selection_id" => $selection->id]);
+            $evaluation->fill($payload);
+
+            // A autoria é gravada uma única vez, no primeiro registro; edições
+            // posteriores preservam o snapshot original (RGN-008).
+            if(!$evaluation->exists || !$evaluation->instructor_id){
+                $evaluation->fill($snapshot);
+            }
+
+            $evaluation->save();
 
             app(AuditLogger::class)->instructorEvaluationSubmitted($evaluation, $existing ? "updated" : "created");
         });

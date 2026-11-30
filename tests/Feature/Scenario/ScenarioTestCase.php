@@ -21,6 +21,7 @@ use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -323,6 +324,35 @@ abstract class ScenarioTestCase extends TestCase
                 \Illuminate\Support\Arr::except($attributes, ['dtafimvin', 'selection_id', 'student_id', 'school_class_id', 'enrollment_id', 'requisition_id'])
             )
         );
+    }
+
+    /**
+     * Simula uma monitoria legada sem docente responsável identificável: a
+     * seleção e a solicitação ficam sem vínculo válido com `instructors`.
+     * O schema legado exige `requisitions.instructor_id`, por isso a
+     * inconsistência é criada sob controle temporário de FK.
+     */
+    protected function clearResponsibleInstructor(Selection $selection): void
+    {
+        $checks = (int) DB::selectOne('SELECT @@SESSION.foreign_key_checks AS checks')->checks;
+
+        try {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0');
+
+            DB::table('selections')
+                ->where('id', $selection->getKey())
+                ->update(['instructor_id' => null]);
+
+            if ($selection->requisition_id !== null) {
+                DB::table('requisitions')
+                    ->where('id', $selection->requisition_id)
+                    ->update(['instructor_id' => 0]);
+            }
+        } finally {
+            DB::statement('SET FOREIGN_KEY_CHECKS = '.($checks ? '1' : '0'));
+        }
+
+        $selection->refresh();
     }
 
     protected function createFrequency(array $attributes = []): Frequency

@@ -277,6 +277,9 @@ class AuditLogger
                 'school_term_id' => $certificateRequest->school_term_id,
                 'protocol' => $certificateRequest->protocol,
                 'status' => $certificateRequest->status,
+                'instructor_id' => $certificateRequest->instructor_id,
+                'instructor_name_snapshot' => $certificateRequest->instructor_name_snapshot,
+                'instructor_role_snapshot' => $certificateRequest->instructor_role_snapshot,
             ],
             $actor
         );
@@ -448,6 +451,9 @@ class AuditLogger
                 'efficiency' => $evaluation->efficiency,
                 'reliability' => $evaluation->reliability,
                 'overall' => $evaluation->overall,
+                'instructor_id' => $evaluation->instructor_id,
+                'instructor_name_snapshot' => $evaluation->instructor_name_snapshot,
+                'instructor_role_snapshot' => $evaluation->instructor_role_snapshot,
             ],
             $actor
         );

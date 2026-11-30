@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\SelectionStatus;
+use App\Models\CertificateRequest;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Frequency;
@@ -60,9 +61,18 @@ class DeletionGuard
         }
 
         if ($record instanceof Instructor) {
+            // Além da solicitação atual, o docente pode constar apenas na
+            // autoria congelada de seleções, avaliações e atestados. As FKs
+            // desses vínculos são RESTRICT, então o guard precisa enxergá-los
+            // para bloquear a exclusão antes do DELETE (RGN-008 / INV-008).
             return $this->evaluate([
                 'solicitações docentes' => Requisition::whereBelongsTo($record)->count(),
-                'monitorias (seleções)' => Selection::whereHas('requisition', fn ($query) => $query->whereBelongsTo($record))->count(),
+                'monitorias (seleções)' => Selection::where(function ($query) use ($record) {
+                    $query->where('instructor_id', $record->getKey())
+                        ->orWhereHas('requisition', fn ($relation) => $relation->whereBelongsTo($record));
+                })->count(),
+                'avaliações docentes' => InstructorEvaluation::where('instructor_id', $record->getKey())->count(),
+                'atestados' => CertificateRequest::where('instructor_id', $record->getKey())->count(),
             ]);
         }
 

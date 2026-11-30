@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Scenario;
 
+use App\Models\AuditLog;
 use App\Models\CertificateRequest;
 use App\Models\Frequency;
 use App\Models\Selection;
 use App\Models\Student;
 use App\Models\MailTemplate;
 use App\Mail\NotifyCertificateRequest;
+use App\Services\AuditLogger;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 
@@ -225,6 +227,73 @@ class CertificateScenarioTest extends ScenarioTestCase
 
         $this->assertSessionHasWarningContaining('Desligado');
     }
+
+    public function test_ctn_010_pedido_de_atestado_congela_docente_e_snapshot_apos_transferencia()
+    {
+        $fixture = $this->envWithSelections();
+        $concluded = $fixture['concludedSelection'];
+        $original = $fixture['env']['instructor'];
+
+        $this->makeCertificateTemplate();
+        config(['certificate.secretaria_email' => 'secretaria@ime.usp.br']);
+        Mail::fake();
+
+        $this->from('/certificates')->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$concluded->id.'/request')
+            ->assertRedirect('/certificates');
+
+        $request = CertificateRequest::where('selection_id', $concluded->id)->firstOrFail();
+
+        $this->assertSame((int) $original->id, (int) $request->instructor_id);
+        $this->assertSame($original->nome_exibicao, $request->instructor_name_snapshot);
+        $this->assertSame(Selection::RESPONSIBLE_ROLE, $request->instructor_role_snapshot);
+
+        $audit = AuditLog::where('action', AuditLogger::CERTIFICATE_REQUESTED)
+            ->where('entity_id', $request->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame((int) $original->id, (int) $audit->after['instructor_id']);
+        $this->assertSame($original->nome_exibicao, $audit->after['instructor_name_snapshot']);
+
+        $newInstructor = $this->createInstructor([
+            'department_id' => $fixture['env']['department_mac']->id,
+            'nompes' => 'Novo Professor',
+        ]);
+
+        $this->actingAs($fixture['env']['secretaria'])
+            ->patch('/requisitions/'.$concluded->requisition_id.'/transfer', ['instructor_id' => $newInstructor->id])
+            ->assertRedirect();
+
+        $request->refresh();
+        $this->assertSame((int) $original->id, (int) $request->instructor_id);
+        $this->assertSame($original->nome_exibicao, $request->instructor_name_snapshot);
+        $this->assertSame(Selection::RESPONSIBLE_ROLE, $request->instructor_role_snapshot);
+        $this->assertSame((int) $original->id, (int) $concluded->fresh()->instructor_id);
+
+        $audit->refresh();
+        $this->assertSame((int) $original->id, $audit->after['instructor_id']);
+    }
+
+    public function test_fis_001_pedido_de_atestado_sem_docente_responsavel_falha_fechado()
+    {
+        $fixture = $this->envWithSelections();
+        $concluded = $fixture['concludedSelection'];
+
+        $this->clearResponsibleInstructor($concluded);
+
+        $this->makeCertificateTemplate();
+        config(['certificate.secretaria_email' => 'secretaria@ime.usp.br']);
+        Mail::fake();
+
+        $this->from('/certificates')->actingAs($fixture['env']['aluno'])
+            ->post('/certificates/'.$concluded->id.'/request')
+            ->assertRedirect('/certificates');
+
+        $this->assertSessionHasWarningContaining('docente responsável');
+        $this->assertSame(0, CertificateRequest::where('selection_id', $concluded->id)->count());
+        Mail::assertNothingQueued();
+    }
+
 
     protected function makeCertificateTemplate(): MailTemplate
     {

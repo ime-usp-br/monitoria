@@ -38,7 +38,7 @@
                         </thead>
                     @foreach($ies as $ie)
                         <tr style="font-size:12px;">
-                            <td>{{ $ie->selection->requisition->instructor->nome_exibicao }}</td>
+                            <td>{{ $ie->instructor->nome_exibicao }}</td>
                             <td>{{ $ie->student->nome_exibicao }}</td>
                             <td class="text-center">{{ $ie->schoolclass->coddis }}</td>
                             <td>{{ $ie->schoolclass->nomdis }}</td>

@@ -3,6 +3,9 @@
 namespace Tests\Feature\Scenario;
 
 use App\Models\AuditLog;
+use App\Models\CertificateRequest;
+use App\Models\InstructorEvaluation;
+use App\Models\Selection;
 use App\Services\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -173,5 +176,48 @@ class AuditLogScenarioTest extends ScenarioTestCase
         $this->assertSame(6, $history->first()['month']);
         $this->assertFalse($history->first()['before_registered']);
         $this->assertTrue($history->first()['after_registered']);
+    }
+
+    public function test_ctn_010_auditoria_registra_snapshot_de_autoria_em_avaliacao_e_atestado(): void
+    {
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $snapshot = $selection->responsibleInstructorSnapshot();
+
+        $this->assertSame((int) $env['instructor']->id, (int) $selection->fresh()->instructor_id);
+        $this->assertSame($env['instructor']->nome_exibicao, $snapshot['instructor_name_snapshot']);
+        $this->assertSame(Selection::RESPONSIBLE_ROLE, $snapshot['instructor_role_snapshot']);
+
+        $evaluation = InstructorEvaluation::create(array_merge($snapshot, [
+            'selection_id' => $selection->id,
+            'ease_of_contact' => 1,
+            'efficiency' => 1,
+            'reliability' => 1,
+            'overall' => 1,
+        ]));
+
+        $evaluationLog = app(AuditLogger::class)->instructorEvaluationSubmitted($evaluation, 'created', $env['secretaria']);
+        $evaluationLog->refresh();
+
+        $this->assertSame((int) $env['instructor']->id, $evaluationLog->after['instructor_id']);
+        $this->assertSame($snapshot['instructor_name_snapshot'], $evaluationLog->after['instructor_name_snapshot']);
+        $this->assertSame(Selection::RESPONSIBLE_ROLE, $evaluationLog->after['instructor_role_snapshot']);
+
+        $certificateRequest = CertificateRequest::create(array_merge($snapshot, [
+            'selection_id' => $selection->id,
+            'requested_by_user_id' => $env['aluno']->id,
+            'requested_codpes' => (string) $env['aluno']->codpes,
+            'school_term_id' => $env['term']->id,
+            'requested_at' => now(),
+            'status' => CertificateRequest::STATUS_PENDENTE,
+            'protocol' => '20261129-AUDITLOG10',
+        ]));
+
+        $certificateLog = app(AuditLogger::class)->certificateRequested($certificateRequest, $env['secretaria']);
+        $certificateLog->refresh();
+
+        $this->assertSame((int) $env['instructor']->id, $certificateLog->after['instructor_id']);
+        $this->assertSame($snapshot['instructor_name_snapshot'], $certificateLog->after['instructor_name_snapshot']);
+        $this->assertSame(Selection::RESPONSIBLE_ROLE, $certificateLog->after['instructor_role_snapshot']);
     }
 }

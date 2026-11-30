@@ -127,6 +127,37 @@ class DeletionGuardScenarioTest extends ScenarioTestCase
         $this->assertDatabaseMissing('instructors', ['id' => $empty->id]);
     }
 
+    public function test_instructor_com_snapshot_congelado_apos_transferencia_nao_retorna_500(): void
+    {
+        $admin = $this->admin();
+        $env = $this->seedEnvironment();
+        $selection = $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $original = $env['instructor'];
+
+        $newInstructor = $this->createInstructor([
+            'department_id' => $env['department_mac']->id,
+            'nompes' => 'Novo Professor',
+        ]);
+
+        $this->actingAs($env['secretaria'])
+            ->patch('/requisitions/'.$selection->requisition_id.'/transfer', ['instructor_id' => $newInstructor->id])
+            ->assertRedirect();
+
+        $this->assertSame(0, $original->requisitions()->count());
+        $this->assertSame((int) $original->id, (int) $selection->fresh()->instructor_id);
+
+        $this->from('/instructors')->actingAs($admin)
+            ->delete('/instructors/'.$original->id)
+            ->assertRedirect('/instructors');
+
+        $this->assertSessionHasWarningContaining('Exclusão bloqueada');
+        $this->assertDatabaseHas('instructors', ['id' => $original->id]);
+        $this->assertDatabaseHas('selections', [
+            'id' => $selection->id,
+            'instructor_id' => $original->id,
+        ]);
+    }
+
     public function test_requisition_com_recomendacao_bloqueia_e_vazia_exclui(): void
     {
         $admin = $this->admin();

@@ -15,6 +15,9 @@ class CertificateRequest extends Model
 
     protected $fillable = [
         'selection_id',
+        'instructor_id',
+        'instructor_name_snapshot',
+        'instructor_role_snapshot',
         'requested_by_user_id',
         'requested_codpes',
         'school_term_id',
@@ -32,6 +35,24 @@ class CertificateRequest extends Model
     public function selection()
     {
         return $this->belongsTo(Selection::class);
+    }
+
+    public function instructor()
+    {
+        return $this->belongsTo(Instructor::class, 'instructor_id');
+    }
+
+    /**
+     * Snapshot histórico; pedidos legados sem autor caem na seleção apenas
+     * como evidência de compatibilidade.
+     */
+    public function responsibleInstructor(): ?Instructor
+    {
+        if ($this->instructor_id) {
+            return $this->instructor ?? Instructor::find($this->instructor_id);
+        }
+
+        return $this->selection?->responsibleInstructor();
     }
 
     public function requestedBy()

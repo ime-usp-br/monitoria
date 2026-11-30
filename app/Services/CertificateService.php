@@ -27,34 +27,38 @@ class CertificateService
     {
         $status = $selection->status_enum ?? SelectionStatus::fromLegacy($selection->sitatl);
 
+        if (! in_array($status, [SelectionStatus::Ativo, SelectionStatus::Concluido], true)) {
+            throw ValidationException::withMessages([
+                'certificate' => 'Não é possível emitir Atestado de Monitoria para monitoria com status '.$selection->sitatl.'.',
+            ]);
+        }
+
+        // Nenhum documento oficial novo sem docente responsável identificado
+        // (RGN-008 / INV-008).
+        $this->assertResponsibleInstructor($selection);
+
         if ($status === SelectionStatus::Ativo) {
             $this->assertSafeMetadata($selection);
 
             return $status;
         }
 
-        if ($status === SelectionStatus::Concluido) {
-            $minimum = max(1, (int) config('certificate.min_frequencies', 1));
-            $registered = Frequency::where('selection_id', $selection->getKey())
-                ->where('student_id', $selection->student_id)
-                ->where('school_class_id', $selection->school_class_id)
-                ->where('registered', true)
-                ->count();
+        $minimum = max(1, (int) config('certificate.min_frequencies', 1));
+        $registered = Frequency::where('selection_id', $selection->getKey())
+            ->where('student_id', $selection->student_id)
+            ->where('school_class_id', $selection->school_class_id)
+            ->where('registered', true)
+            ->count();
 
-            if ($registered < $minimum) {
-                throw ValidationException::withMessages([
-                    'certificate' => "O Atestado de Conclusão exige ao menos {$minimum} frequência(s) registrada(s); esta monitoria possui {$registered}.",
-                ]);
-            }
-
-            $this->assertSafeMetadata($selection);
-
-            return $status;
+        if ($registered < $minimum) {
+            throw ValidationException::withMessages([
+                'certificate' => "O Atestado de Conclusão exige ao menos {$minimum} frequência(s) registrada(s); esta monitoria possui {$registered}.",
+            ]);
         }
 
-        throw ValidationException::withMessages([
-            'certificate' => 'Não é possível emitir Atestado de Monitoria para monitoria com status '.$selection->sitatl.'.',
-        ]);
+        $this->assertSafeMetadata($selection);
+
+        return $status;
     }
 
     /**
@@ -85,8 +89,10 @@ class CertificateService
             ]);
         }
 
-        $certificateRequest = DB::transaction(function () use ($selection, $actor, $status) {
-            $certificateRequest = CertificateRequest::create([
+        $snapshot = $selection->responsibleInstructorSnapshot();
+
+        $certificateRequest = DB::transaction(function () use ($selection, $actor, $status, $snapshot) {
+            $certificateRequest = CertificateRequest::create(array_merge($snapshot, [
                 'selection_id' => $selection->id,
                 'requested_by_user_id' => $actor->id,
                 'requested_codpes' => (string) $actor->codpes,
@@ -94,7 +100,7 @@ class CertificateService
                 'requested_at' => now(),
                 'status' => CertificateRequest::STATUS_PENDENTE,
                 'protocol' => $this->newProtocol(),
-            ]);
+            ]));
 
             app(AuditLogger::class)->certificateRequested($certificateRequest, $actor);
 
@@ -141,6 +147,18 @@ class CertificateService
     private function newProtocol(): string
     {
         return now()->format('Ymd').'-'.strtoupper(Str::random(10));
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function assertResponsibleInstructor(Selection $selection): void
+    {
+        if (! $selection->responsibleInstructorSnapshot()['instructor_id']) {
+            throw ValidationException::withMessages([
+                'certificate' => 'Não há docente responsável identificado para esta monitoria; o atestado não pode ser emitido.',
+            ]);
+        }
     }
 
     /**
