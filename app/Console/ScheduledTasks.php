@@ -13,7 +13,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
 use App\Models\ScheduledEmailDispatch;
 use App\Models\Selection;
-use App\Services\SchoolTermClosureService;
+use App\Services\SchoolTermService;
 use App\Services\MailOutboxService;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
@@ -156,7 +156,7 @@ class ScheduledTasks
         }
 
         try {
-            app(SchoolTermClosureService::class)->closeFinishedTerms();
+            app(SchoolTermService::class)->closeFinishedTerms();
             $this->touchHeartbeat();
         } finally {
             $lock->release();

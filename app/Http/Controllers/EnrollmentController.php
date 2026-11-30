@@ -10,12 +10,11 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\SchoolClass;
 use App\Models\SchoolTerm;
-use App\Models\Scholarship;
 use App\Models\Selection;
 use App\Services\EnrollmentEligibility;
+use App\Services\EnrollmentManagementService;
 use App\Services\DepartmentScope;
 use App\Services\SchoolTermLocator;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Auth;
@@ -136,17 +135,7 @@ class EnrollmentController extends Controller
 
         $validated['student_id'] = $estudante->id;
 
-        DB::transaction(function () use ($validated, $schoolterm, $scholarships) {
-            foreach(SchoolClass::whereBelongsTo($schoolterm)->where("coddis",SchoolClass::find($validated["school_class_id"])->coddis)->get() as $schoolclass){
-                $validated["school_class_id"] = $schoolclass->id;
-
-                $enrollment = Enrollment::create($validated);
-
-                foreach($scholarships as $scholarship_id){
-                    $enrollment->others_scholarships()->attach(Scholarship::find($scholarship_id));
-                }
-            }
-        });
+        app(EnrollmentManagementService::class)->createForDiscipline($validated, $schoolterm, $scholarships);
 
         Session::flash('alert-success', 'Inscrição salva com sucesso.');
         
@@ -225,11 +214,12 @@ class EnrollmentController extends Controller
         // Secretaria/Admin só corrigem o caráter voluntário após a seleção;
         // os demais campos continuam pertencendo ao aluno.
         if($isManager && !$user->hasRole('Aluno')){
-            $enrollment->update([
-                'voluntario' => $request->has('voluntario')
-                    ? ($request->boolean('voluntario') ? 1 : 0)
-                    : (int) $enrollment->voluntario,
-            ]);
+            app(EnrollmentManagementService::class)->setVoluntary(
+                $enrollment,
+                $request->has('voluntario')
+                    ? $request->boolean('voluntario')
+                    : (bool) $enrollment->voluntario
+            );
 
             return back();
         }
@@ -258,24 +248,12 @@ class EnrollmentController extends Controller
             $schoolterm
         );
 
-        $enrollments = Enrollment::whereHas("schoolclass", function($query)use($enrollment,$schoolterm){
-            $query->whereBelongsTo($schoolterm)->where("coddis",$enrollment->schoolclass->coddis);})
-        ->whereHas("student", function($query)use($enrollment){
-            $query->where("id", $enrollment->student->id);})->get();
-
-        DB::transaction(function () use ($enrollments, $validated, $scholarships) {
-            foreach($enrollments as $e){
-                $e->others_scholarships()->detach();
-
-                foreach($scholarships as $scholarship_id){
-                    $e->others_scholarships()->attach(Scholarship::find($scholarship_id));
-                }
-
-                $validated["school_class_id"] = $e->schoolclass->id;
-
-                $e->update($validated);
-            }
-        });
+        app(EnrollmentManagementService::class)->updateForDiscipline(
+            $enrollment,
+            $validated,
+            $scholarships,
+            $schoolterm
+        );
 
         Session::flash('alert-success', 'Inscrição atualizada com sucesso.');
         return redirect('/enrollments');
@@ -317,13 +295,7 @@ class EnrollmentController extends Controller
             return back();
         }
 
-        DB::transaction(function () use ($enrollment) {
-            Enrollment::whereHas("schoolclass", function($query)use($enrollment){
-                    $query->whereBelongsTo($enrollment->schoolclass->schoolterm)
-                        ->where("coddis",$enrollment->schoolclass->coddis);
-                })->whereHas("student", function($query)use($enrollment){
-                    $query->where("id", $enrollment->student->id);})->delete();
-        });
+        app(EnrollmentManagementService::class)->deleteForDiscipline($enrollment);
 
         Session::flash('alert-success', 'Inscrição removida com sucesso.');
         return redirect('/enrollments');

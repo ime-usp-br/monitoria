@@ -26,6 +26,20 @@ class SchoolClassPolicy
         return DepartmentScope::userBelongsToDepartment($user, $schoolClass->department_id);
     }
 
+    public function viewElectedTutors(User $user, SchoolClass $schoolClass): bool
+    {
+        if (! $user->hasPermissionTo('registrar frequencia')) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['Administrador', 'Secretaria'])) {
+            return true;
+        }
+
+        // Docentes veem os monitores eleitos apenas das próprias turmas.
+        return $schoolClass->isInstructor($user->codpes);
+    }
+
     public function viewEnrollments(User $user, SchoolClass $schoolClass): bool
     {
         if ($schoolClass->isInstructor($user->codpes)) {

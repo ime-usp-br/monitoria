@@ -2,18 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\SchoolTermStatus;
 use App\Http\Requests\StoreSchoolTermRequest;
 use App\Http\Requests\UpdateSchoolTermRequest;
 use Illuminate\Support\Facades\Storage;
 use App\Models\SchoolTerm;
-use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
 use App\Services\SchoolTermService;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Session;
 
 class SchoolTermController extends Controller
@@ -64,15 +61,13 @@ class SchoolTermController extends Controller
 
         $validated = $request->validated();
 
-        if(SchoolTerm::where(['year' => $validated['year'], 'period' => $validated['period']])->exists()){
-            Session::flash("alert-warning", 'Já existe um período letivo cadastrado para este ano e semestre. Use Editar para alterá-lo.');
-            return back();
-        }
+        // A validação de unicidade/estado pertence ao SchoolTermService
+        // (dono único de `school_terms`); o controlador apenas apresenta o aviso.
+        try {
+            app(SchoolTermService::class)->validateCreate($validated);
+        } catch (ValidationException $exception) {
+            Session::flash('alert-warning', collect($exception->errors())->flatten()->first());
 
-        $status = SchoolTermStatus::fromLegacy($validated['status']);
-
-        if($status !== SchoolTermStatus::Encerrado && SchoolTerm::where('status', $status->value)->exists()){
-            Session::flash("alert-warning", "O sistema permite apenas um período letivo com estado {$status->value} por vez.");
             return back();
         }
 
@@ -117,17 +112,13 @@ class SchoolTermController extends Controller
 
         $validated = $request->validated();
 
-        if(SchoolTerm::where(['year' => $validated['year'], 'period' => $validated['period']])
-            ->where('id', '!=', $schoolterm->id)->exists()){
-            Session::flash("alert-warning", 'Já existe outro período letivo cadastrado para este ano e semestre.');
-            return back();
-        }
+        // Unicidade e estado único são apresentados como aviso; transições
+        // inválidas continuam como erro de validação do serviço.
+        try {
+            app(SchoolTermService::class)->validateUpdate($schoolterm, $validated);
+        } catch (ValidationException $exception) {
+            Session::flash('alert-warning', collect($exception->errors())->flatten()->first());
 
-        $status = SchoolTermStatus::fromLegacy($validated['status']);
-
-        if($status !== SchoolTermStatus::Encerrado && SchoolTerm::where('status', $status->value)
-            ->where('id', '!=', $schoolterm->id)->exists()){
-            Session::flash("alert-warning", "O sistema permite apenas um período letivo com estado {$status->value} por vez.");
             return back();
         }
 
@@ -162,10 +153,7 @@ class SchoolTermController extends Controller
             return back();
         }
 
-        DB::transaction(function () use ($schoolterm) {
-            app(AuditLogger::class)->emptyRecordDeleted($schoolterm);
-            $schoolterm->delete();
-        });
+        app(SchoolTermService::class)->delete($schoolterm);
 
         Session::flash('alert-success', 'Período letivo vazio excluído.');
         return redirect('/schoolterms');

@@ -24,7 +24,7 @@ use App\Services\EnrollmentEligibility;
 use App\Services\RequisitionResolver;
 use App\Services\SchoolTermLocator;
 use App\Services\SelectionConfirmationService;
-use Illuminate\Support\Facades\DB;
+use App\Services\SelectionManagementService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -173,103 +173,22 @@ class SelectionController extends Controller
         $justificativaCota = trim((string) ($validated['justificativa_cota'] ?? ''));
 
         try {
-            // 3. Escrever somente dentro de transação. A turma, a inscrição e o
-            // aluno são bloqueados antes das checagens exists(), da cota e da
-            // eleição, serializando submissões concorrentes.
-            DB::transaction(function () use ($inscricao, $course, $requisition, $reference, $hasMultipleRequisitions, $justificativaCota, $term, $excecaoAplicada, $motivoExcecao) {
-                $studentId = (int) $inscricao->student_id;
-                $classId = (int) $inscricao->school_class_id;
-                $termId = (int) $inscricao->schoolclass->school_term_id;
-
-                // Âncora por turma: serializa eleições concorrentes da mesma
-                // turma antes de qualquer leitura consistente da cota. Sob
-                // REPEATABLE READ o read view é criado no primeiro SELECT
-                // consistente, já depois deste lock, garantindo que a contagem
-                // enxergue as seleções commitadas pela transação anterior
-                // (RGN-011 / CTN-014).
-                SchoolClass::whereKey($classId)->lockForUpdate()->firstOrFail();
-
-                Enrollment::whereKey($inscricao->getKey())->lockForUpdate()->firstOrFail();
-                Student::whereKey($studentId)->lockForUpdate()->firstOrFail();
-
-                if(Selection::query()
-                              ->where('student_id', $studentId)
-                              ->where('school_term_id', $termId)
-                              ->whereIn('sitatl', SelectionStatus::activeValues())
-                              ->where('school_class_id', '!=', $classId)->exists()){
-                    throw ValidationException::withMessages([
-                        'selection' => 'Aluno já foi eleito monitor de outra turma.',
-                    ]);
-                }
-
-                // Re-seleção destrutiva é proibida: se já existe monitoria vigente nesta
-                // turma, bloqueia sem apagar seleção/frequências/avaliações (DEC-03).
-                if(Selection::query()
-                              ->where('student_id', $studentId)
-                              ->where('school_class_id', $classId)
-                              ->whereIn('sitatl', SelectionStatus::activeValues())
-                              ->exists()){
-                    throw ValidationException::withMessages([
-                        'selection' => 'Aluno já possui monitoria vigente nesta turma. Use Desligar ou aguarde a confirmação.',
-                    ]);
-                }
-
-                [$occupied, $exceededQuota] = $this->assertQuota(
-                    $classId,
-                    $termId,
-                    (int) $reference->requested_number,
-                    $justificativaCota
-                );
-
-                $attributes = [
-                    'student_id' => $studentId,
-                    'school_class_id' => $classId,
-                    'school_term_id' => $termId,
-                    'enrollment_id' => $inscricao->getKey(),
-                    'requisition_id' => $requisition->id,
-                    'selecionado_sem_inscricao' => 0,
-                    'motivo_sem_inscricao' => null,
-                    'codpescad' => Auth::user()->codpes,
-                    'sitatl' => SelectionStatus::AguardandoConfirmacao->value,
-                    'confirm_sent_at' => null,
-                    'confirmed_at' => null,
-                    'declined_at' => null,
-                ];
-
-                // Chave lógica (student_id, school_class_id, school_term_id):
-                // reaproveita a linha existente sem duplicar. Registros históricos
-                // finais (Desligado/Concluído) permanecem intactos para a
-                // reposição prevista na RGN-004.
-                $selecao = Selection::findByElectionKey($studentId, $classId, $termId, true);
-
-                if ($selecao && ! in_array($selecao->status_enum, [SelectionStatus::Desligado, SelectionStatus::Concluido], true)) {
-                    $selecao->fill($attributes);
-                    $selecao->save();
-                } else {
-                    $selecao = Selection::create($attributes);
-                }
-
-                if($course){
-                    Course::updateOrCreate(["student_id"=>$studentId,"schoolterm_id"=>$termId],$course);
-                }
-
-                if ($excecaoAplicada && $term) {
-                    app(AuditLogger::class)->selectionExceptionUsed($selecao, $term, $motivoExcecao, Auth::user());
-                }
-
-                if ($hasMultipleRequisitions || $exceededQuota || (int) $requisition->getKey() !== (int) $reference->getKey()) {
-                    app(AuditLogger::class)->selectionReferenceRequisition(
-                        $selecao,
-                        $reference,
-                        $occupied,
-                        $exceededQuota,
-                        $justificativaCota !== '' ? $justificativaCota : null,
-                        Auth::user()
-                    );
-                }
-
-                app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
-            });
+            // 3. A escrita de `selections` é centralizada no
+            // SelectionManagementService (dono único da tabela). A turma, a
+            // inscrição e o aluno são bloqueados dentro do serviço, antes das
+            // checagens exists(), da cota e da eleição (RGN-011 / CTN-014).
+            app(SelectionManagementService::class)->electFromEnrollment(
+                $inscricao,
+                $course,
+                $requisition,
+                $reference,
+                $hasMultipleRequisitions,
+                $justificativaCota,
+                $term,
+                $excecaoAplicada,
+                $motivoExcecao,
+                Auth::user()
+            );
         } catch (ValidationException $e) {
             Session::flash('alert-warning', collect($e->errors())->flatten()->first());
             return back();
@@ -283,45 +202,6 @@ class SelectionController extends Controller
         }
 
         return back();
-    }
-
-    /**
-     * Conta as seleções que ocupam vaga na turma/período: aguardando
-     * confirmação, ativas e concluídas. Recusadas e desligadas liberam a cota
-     * (RGN-017 / RGN-004).
-     */
-    private function occupiedSelectionsCount(int $schoolClassId, int $schoolTermId): int
-    {
-        return Selection::query()
-            ->where('school_class_id', $schoolClassId)
-            ->where('school_term_id', $schoolTermId)
-            ->whereIn('sitatl', [
-                SelectionStatus::AguardandoConfirmacao->value,
-                SelectionStatus::Ativo->value,
-                SelectionStatus::Concluido->value,
-            ])
-            ->count();
-    }
-
-    /**
-     * Valida a meta informativa: exceder o número solicitado é permitido,
-     * porém exige justificativa registrada (RGN-011 / CTN-014).
-     *
-     * @return array{0: int, 1: bool} [ocupadas antes da eleição, excedeu a cota]
-     */
-    private function assertQuota(int $schoolClassId, int $schoolTermId, int $requestedNumber, string $justification): array
-    {
-        $occupied = $this->occupiedSelectionsCount($schoolClassId, $schoolTermId);
-        $exceeded = $requestedNumber > 0 && ($occupied + 1) > $requestedNumber;
-
-        if ($exceeded && $justification === '') {
-            throw ValidationException::withMessages([
-                'justificativa_cota' => "Cota informativa excedida: a turma já possui {$occupied} monitor(es) "
-                    ."para {$requestedNumber} solicitado(s). Informe a justificativa para eleger acima da cota.",
-            ]);
-        }
-
-        return [$occupied, $exceeded];
     }
 
     private function isDuplicateKey(QueryException $e): bool
@@ -418,14 +298,7 @@ class SelectionController extends Controller
             return back();
         }
 
-        DB::transaction(function () use ($selection) {
-            Frequency::where('selection_id', $selection->id)
-                ->whereBelongsTo($selection->student)
-                ->whereBelongsTo($selection->schoolclass)
-                ->delete();
-            app(AuditLogger::class)->selectionPreterided($selection);
-            $selection->delete();
-        });
+        app(SelectionManagementService::class)->preterir($selection);
 
         Session::flash('alert-success', 'Monitoria preterida e registrada na auditoria.');
         return back();
@@ -476,7 +349,8 @@ class SelectionController extends Controller
         $turma->setRelation('requisition', $referenceRequisition);
 
         $requestedNumber = (int) ($referenceRequisition->requested_number ?? 0);
-        $occupiedCount = $this->occupiedSelectionsCount((int) $turma->id, (int) $turma->school_term_id);
+        $occupiedCount = app(SelectionManagementService::class)
+            ->occupiedSelectionsCount((int) $turma->id, (int) $turma->school_term_id);
         $cotaExcedida = $requestedNumber > 0 && $occupiedCount >= $requestedNumber;
 
         $schoolterm = app(SchoolTermLocator::class)->forStage('inscricao');
@@ -588,76 +462,18 @@ class SelectionController extends Controller
         $studentData = Student::getFromReplicadoByCodpes($validated['codpes']);
 
         try {
-            DB::transaction(function () use ($validated, $schoolclass, $requisition, $reference, $hasMultipleRequisitions, $justificativaCota, $studentData) {
-                $classId = (int) $schoolclass->getKey();
-                $termId = (int) $schoolclass->school_term_id;
-
-                // Âncora por turma (ver store): serializa a contagem e a
-                // inserção de eleições concorrentes na mesma turma antes de
-                // qualquer leitura consistente da cota (RGN-011 / CTN-014).
-                SchoolClass::whereKey($classId)->lockForUpdate()->firstOrFail();
-
-                $estudante = Student::updateOrCreate(["codpes"=>$validated["codpes"]],$studentData);
-                Student::whereKey($estudante->getKey())->lockForUpdate()->firstOrFail();
-
-                [$occupied, $exceededQuota] = $this->assertQuota(
-                    $classId,
-                    $termId,
-                    (int) $reference->requested_number,
-                    $justificativaCota
-                );
-
-                $inscricao = Enrollment::create([
-                    'student_id'=>$estudante->id,
-                    'school_class_id' => $validated['school_class_id'],
-                    'disponibilidade_diurno' => 0,
-                    'disponibilidade_noturno' => 0,
-                    'voluntario' => 0,
-                    'observacoes' => 'Eleição feita sem inscrição por ' . Auth::user()->name,
-                    'preferencia_horario' => 'Indiferente',
-                ]);
-
-                $selection = $validated;
-                $selection['student_id'] = $estudante->id;
-                unset($selection['codpes'], $selection['dispensar_historico'], $selection['motivo_dispensa'], $selection['justificativa_cota']);
-                $selection['enrollment_id'] = $inscricao->id;
-                $selection['school_term_id'] = $schoolclass->school_term_id;
-                $selection['sitatl'] = SelectionStatus::AguardandoConfirmacao->value;
-                $selection['selecionado_sem_inscricao'] = 1;
-                $selection['motivo_sem_inscricao'] = Selection::MOTIVO_SEM_INSCRICAO;
-                $selection['codpescad'] = Auth::user()->codpes;
-                $selection['requisition_id'] = $requisition->id;
-
-                // Chave lógica da eleição: se já existe monitoria vigente para
-                // aluno/turma/período, reutiliza a linha (sem duplicar). Estados
-                // finais permanecem históricos e admitem novo registro.
-                $selecao = Selection::findByElectionKey(
-                    (int) $estudante->id,
-                    (int) $validated['school_class_id'],
-                    (int) $schoolclass->school_term_id,
-                    true
-                );
-
-                if ($selecao !== null && $selecao->isVigente()) {
-                    $selecao->fill($selection);
-                    $selecao->save();
-                } else {
-                    $selecao = Selection::create($selection);
-                }
-
-                if ($hasMultipleRequisitions || $exceededQuota || (int) $requisition->getKey() !== (int) $reference->getKey()) {
-                    app(AuditLogger::class)->selectionReferenceRequisition(
-                        $selecao,
-                        $reference,
-                        $occupied,
-                        $exceededQuota,
-                        $justificativaCota !== '' ? $justificativaCota : null,
-                        Auth::user()
-                    );
-                }
-
-                app(AuditLogger::class)->selectionCreated($selecao, Auth::user());
-            });
+            // A escrita de `selections`/`enrollments` fica nos respectivos
+            // serviços donos de cada tabela (DTC-012 / DOS-023).
+            app(SelectionManagementService::class)->electWithoutEnrollment(
+                $schoolclass,
+                $validated,
+                $requisition,
+                $reference,
+                $hasMultipleRequisitions,
+                $justificativaCota,
+                $studentData,
+                Auth::user()
+            );
         } catch (QueryException $e) {
             if (! $this->isDuplicateKey($e)) {
                 throw $e;

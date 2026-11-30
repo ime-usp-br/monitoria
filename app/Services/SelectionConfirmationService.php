@@ -29,13 +29,10 @@ class SelectionConfirmationService
         $this->assertTermOpen($selection);
 
         return DB::transaction(function () use ($selection, $actor) {
-            $selection->sitatl = SelectionStatus::Ativo->value;
-            $selection->confirmed_at = now();
-            $selection->save();
+            // A escrita de `selections` pertence ao SelectionManagementService.
+            $selection = app(SelectionManagementService::class)->markConfirmed($selection, $actor);
 
             Frequency::createFromSelection($selection);
-
-            app(AuditLogger::class)->selectionConfirmed($selection, $actor);
 
             return $selection;
         });
@@ -48,13 +45,7 @@ class SelectionConfirmationService
         $this->assertTermOpen($selection);
 
         return DB::transaction(function () use ($selection, $actor) {
-            $selection->sitatl = SelectionStatus::Recusado->value;
-            $selection->declined_at = now();
-            $selection->save();
-
-            app(AuditLogger::class)->selectionRefused($selection, $actor);
-
-            return $selection;
+            return app(SelectionManagementService::class)->markDeclined($selection, $actor);
         });
     }
 
@@ -81,10 +72,7 @@ class SelectionConfirmationService
                 continue;
             }
 
-            DB::transaction(function () use ($selection) {
-                $selection->confirm_sent_at = now();
-                $selection->save();
-            });
+            app(SelectionManagementService::class)->markConfirmSent($selection);
 
             app(MailOutboxService::class)->queue(
                 new NotifyStudentAboutSelectionConfirmation(

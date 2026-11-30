@@ -75,6 +75,9 @@ class SchoolClassScenarioTest extends ScenarioTestCase
             ->assertRedirect('/schoolclasses');
 
         $this->assertSessionHasWarningContaining('já existe uma turma cadastrada');
+        $this->assertSessionHasWarningContaining('Editar');
+        // ARN-022: não pode haver "sucesso" quando nenhuma alteração foi feita.
+        $this->assertFalse(session()->has('alert-success'));
         $this->assertDatabaseHas('instructor_school_class', ['instructor_id' => $instructor->id, 'school_class_id' => $turma->id]);
     }
 

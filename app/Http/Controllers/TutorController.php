@@ -6,14 +6,13 @@ use App\Http\Requests\IndexTutorRequest;
 use App\Http\Requests\RevokeTutoringRequest;
 use App\Enums\SelectionStatus;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use App\Models\Student;
 use App\Models\SchoolTerm;
 use App\Services\SchoolTermLocator;
-use App\Services\AuditLogger;
+use App\Services\EnrollmentManagementService;
+use App\Services\SelectionManagementService;
 use App\Models\Selection;
 use App\Models\Instructor;
-use App\Models\Frequency;
 use Auth;
 use Session;
 
@@ -120,25 +119,14 @@ class TutorController extends Controller
 
         $validated = $request->validated();
 
-        DB::transaction(function () use ($selection, $validated) {
-            // Apaga apenas meses estritamente futuros e ainda não registrados
-            // do vínculo desligado; preserva o mês corrente, os meses passados,
-            // as avaliações e as frequências de outros vínculos.
-            Frequency::where('selection_id', $selection->id)
-                ->where('student_id', $selection->student_id)
-                ->where('school_class_id', $selection->school_class_id)
-                ->where('registered', false)
-                ->where('month', '>', (int) now()->month)
-                ->delete();
-
-            $selection->sitatl = SelectionStatus::Desligado->value;
-            $selection->motdes = $validated["motdes"];
-            $selection->dtafimvin = now()->format('d/m/Y');
-
-            $selection->update();
-
-            app(AuditLogger::class)->selectionDismissed($selection, Auth::user());
-        });
+        // FIS-001/FIS-002: a mutação de `selections` (e a poda das frequências
+        // futuras) pertence ao dono único da tabela; o controlador apenas
+        // autoriza e delega.
+        app(SelectionManagementService::class)->dismiss(
+            $selection,
+            $validated["motdes"],
+            Auth::user()
+        );
 
         Session::flash('alert-info', 'Monitor desligado com sucesso.');
 
@@ -156,11 +144,8 @@ class TutorController extends Controller
         }
 
         if($selection->sitatl == SelectionStatus::Ativo->value){
-            DB::transaction(function () use ($selection) {
-                $selection->enrollment->voluntario = 1;
-                $selection->enrollment->save();
-            });
-    
+            app(EnrollmentManagementService::class)->setVoluntary($selection->enrollment, true);
+
             Session::flash("alert-success", "A monitoria de ".$selection->student->nome_exibicao." passou a ser voluntária.");
             return back();
         }else{
@@ -179,11 +164,8 @@ class TutorController extends Controller
             return redirect("login");
         }
         if($selection->sitatl == SelectionStatus::Ativo->value){
-            DB::transaction(function () use ($selection) {
-                $selection->enrollment->voluntario = 0;
-                $selection->enrollment->save();
-            });
-    
+            app(EnrollmentManagementService::class)->setVoluntary($selection->enrollment, false);
+
             Session::flash("alert-success", "A monitoria de ".$selection->student->nome_exibicao." deixou de ser voluntária.");
             return back();
         }else{

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Enums\SchoolTermStatus;
 use App\Models\SchoolTerm;
+use App\Support\CalendarWindow;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,15 +17,7 @@ class SchoolTermService
      */
     public function create(array $attributes): SchoolTerm
     {
-        $status = $this->statusFrom($attributes);
-
-        if ($this->duplicateExists($attributes)) {
-            throw ValidationException::withMessages([
-                'year' => 'Já existe um período letivo cadastrado para este ano e semestre. Use Editar para alterá-lo.',
-            ]);
-        }
-
-        $this->assertSingleState($status);
+        $status = $this->validateCreate($attributes);
 
         $attributes['status'] = $status->value;
 
@@ -36,22 +30,36 @@ class SchoolTermService
     }
 
     /**
+     * Pré-validação de criação usada pelo controlador para apresentar a
+     * mensagem de unicidade/estado como aviso, sem reimplementar a regra.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function validateCreate(array $attributes): SchoolTermStatus
+    {
+        $status = $this->statusFrom($attributes);
+
+        if ($this->duplicateExists($attributes)) {
+            throw ValidationException::withMessages([
+                'year' => 'Já existe um período letivo cadastrado para este ano e semestre. Use Editar para alterá-lo.',
+            ]);
+        }
+
+        $this->assertSingleState($status);
+
+        return $status;
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     public function update(SchoolTerm $schoolTerm, array $attributes): SchoolTerm
     {
         $current = $schoolTerm->status_enum ?? $this->statusFrom(['status' => $schoolTerm->status]);
-        $target = $this->statusFrom(['status' => $attributes['status'] ?? $current->value]);
+        $target = $this->validateUpdate($schoolTerm, $attributes);
         $justification = trim((string) ($attributes['justificativa'] ?? ''));
 
         $this->assertTransitionAllowed($current, $target, $justification);
-        $this->assertSingleState($target, $schoolTerm->id);
-
-        if ($this->duplicateExists($attributes, $schoolTerm->id)) {
-            throw ValidationException::withMessages([
-                'year' => 'Já existe outro período letivo cadastrado para este ano e semestre.',
-            ]);
-        }
 
         $attributes['status'] = $target->value;
 
@@ -64,15 +72,15 @@ class SchoolTermService
             // de modo que as cascatas sejam decididas pelo estado real.
             $lockedCurrent = $locked->status_enum ?? $this->statusFrom(['status' => $locked->status]);
 
-            $this->assertTransitionAllowed($lockedCurrent, $target, $justification);
             $this->assertSingleState($target, $locked->getKey());
+            $this->assertTransitionAllowed($lockedCurrent, $target, $justification);
 
-            $closure = app(SchoolTermClosureService::class);
+            $selections = app(SelectionManagementService::class);
 
             // Reabertura: reconcilia seleções `Ativo` incompatíveis com o
             // estado `Encerrado` antes de gravar o novo estado (INV-002).
             if ($lockedCurrent === SchoolTermStatus::Encerrado && $target !== SchoolTermStatus::Encerrado) {
-                $closure->reconcileForReopen($locked);
+                $selections->concludeActiveSelections($locked);
             }
 
             $before = $locked->getAttributes();
@@ -82,11 +90,121 @@ class SchoolTermService
             // Encerramento manual pela tela executa a mesma cascata
             // transacional do scheduler (RGN-002 / CTN-003).
             if ($target === SchoolTermStatus::Encerrado && $lockedCurrent !== SchoolTermStatus::Encerrado) {
-                $closure->concludeActiveSelections($locked);
+                $selections->concludeActiveSelections($locked);
             }
 
             return $locked;
         });
+    }
+
+    /**
+     * Fecha períodos vencidos, inclusive os que venceram enquanto o serviço
+     * esteve indisponível (catch-up). É idempotente: um período já
+     * `Encerrado` não é reprocessado.
+     *
+     * O último dia do período é inclusivo: só fecha quando o instante atual
+     * ultrapassa 23:59:59 do dia de `finished_at` (RGN-001 / CTN-001).
+     *
+     * FIS-003: dono único de escrita de `school_terms`. O scheduler e o
+     * `SchoolTermClosureService` delegam a este método, e a cascata de
+     * seleções é delegada a `SelectionManagementService`.
+     *
+     * @return array<int, int> IDs dos períodos fechados nesta execução.
+     */
+    public function closeFinishedTerms(?Carbon $now = null): array
+    {
+        $now ??= CalendarWindow::now();
+        $closedIds = [];
+
+        $terms = SchoolTerm::where('status', SchoolTermStatus::EmAndamento->value)
+            ->whereNotNull('finished_at')
+            ->where('finished_at', '<', $now)
+            ->orderBy('finished_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($terms as $term) {
+            $closed = DB::transaction(function () use ($term) {
+                $locked = SchoolTerm::whereKey($term->getKey())->lockForUpdate()->first();
+
+                if ($locked === null || $locked->status_enum !== SchoolTermStatus::EmAndamento) {
+                    return false;
+                }
+
+                $this->closeLockedTerm($locked);
+
+                return true;
+            });
+
+            if ($closed) {
+                $closedIds[] = (int) $term->getKey();
+            }
+        }
+
+        return $closedIds;
+    }
+
+    /**
+     * Executa a cascata de encerramento sobre um período previamente
+     * bloqueado: grava `Encerrado`, audita e conclui as seleções `Ativo`.
+     * Deve ser chamado dentro de uma transação do chamador para que status e
+     * seleções sejam atômicos (RGN-002 / CTN-002 / CTN-003).
+     *
+     * @return int quantidade de seleções concluídas
+     */
+    public function closeLockedTerm(SchoolTerm $term): int
+    {
+        $before = $term->getAttributes();
+        $term->status = SchoolTermStatus::Encerrado->value;
+        $term->save();
+
+        app(AuditLogger::class)->schoolTermUpdated($term, $before);
+
+        return $this->concludeActiveSelections($term);
+    }
+
+    /**
+     * Delega a conclusão das seleções `Ativo` ao dono único de `selections`.
+     *
+     * @return int quantidade de seleções concluídas
+     */
+    public function concludeActiveSelections(SchoolTerm $term): int
+    {
+        return app(SelectionManagementService::class)->concludeActiveSelections($term);
+    }
+
+    /**
+     * Reconciliação de reabertura: qualquer seleção que tenha permanecido
+     * `Ativo` em período `Encerrado` (estado incompatível segundo INV-002) é
+     * concluída antes de o período voltar a `Em Andamento`.
+     *
+     * @return int quantidade de seleções concluídas
+     */
+    public function reconcileForReopen(SchoolTerm $term): int
+    {
+        return $this->concludeActiveSelections($term);
+    }
+
+    /**
+     * Pré-validação de atualização (unicidade e estado único) usada pelo
+     * controlador; transições inválidas continuam como erro de validação.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function validateUpdate(SchoolTerm $schoolTerm, array $attributes): SchoolTermStatus
+    {
+        $current = $schoolTerm->status_enum ?? $this->statusFrom(['status' => $schoolTerm->status]);
+        $target = $this->statusFrom(['status' => $attributes['status'] ?? $current->value]);
+
+        $this->assertSingleState($target, $schoolTerm->id);
+
+        if ($this->duplicateExists($attributes, $schoolTerm->id)) {
+            throw ValidationException::withMessages([
+                'year' => 'Já existe outro período letivo cadastrado para este ano e semestre.',
+            ]);
+        }
+
+        return $target;
     }
 
     /**
@@ -95,6 +213,18 @@ class SchoolTermService
     public function transition(SchoolTerm $schoolTerm, SchoolTermStatus $target, array $context = []): SchoolTerm
     {
         return $this->update($schoolTerm, array_merge($context, ['status' => $target->value]));
+    }
+
+    /**
+     * Dono único de escrita de `school_terms`: a exclusão de período vazio
+     * também passa pelo serviço, com auditoria na mesma transação.
+     */
+    public function delete(SchoolTerm $schoolTerm): void
+    {
+        DB::transaction(function () use ($schoolTerm) {
+            app(AuditLogger::class)->emptyRecordDeleted($schoolTerm);
+            $schoolTerm->delete();
+        });
     }
 
     /**

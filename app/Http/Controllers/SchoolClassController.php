@@ -7,23 +7,17 @@ use App\Http\Requests\UpdateSchoolClassRequest;
 use App\Http\Requests\CreateSchoolClassRequest;
 use App\Http\Requests\SearchSchoolClassRequest;
 use App\Jobs\ProcessGetSchoolClassesFromReplicado;
-use Illuminate\Support\Facades\URL;
 use App\Models\SchoolClass;
 use App\Models\Instructor;
-use App\Models\ClassSchedule;
 use App\Models\SchoolTerm;
 use App\Models\Department;
-use App\Models\Selection;
-use App\Models\Student;
-use App\Models\Frequency;
 use App\Services\AuditLogger;
 use App\Services\DeletionGuard;
 use App\Services\DepartmentScope;
+use App\Services\SchoolClassManagementService;
 use App\Services\SchoolTermLocator;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\DB;
 use App\Http\Requests\IndexSchoolClassRequest;
-use Illuminate\Http\Request;
 use App\Services\Replicado\ReplicadoService;
 use Session;
 use Auth;
@@ -151,47 +145,26 @@ class SchoolClassController extends Controller
             $instructors[] = Instructor::getFromReplicadoByCodpes($instructor['codpes']);
         }
 
-        DB::transaction(function () use ($validated, $schoolTerm, $instructors) {
-            $schoolclass = SchoolClass::whereBelongsTo($schoolTerm)
-                ->where(array_intersect_key($validated, array_flip(array('codtur', 'coddis'))))->first();
+        $result = app(SchoolClassManagementService::class)->store($schoolTerm, $validated, $instructors);
 
-            if(!$schoolclass){
-                $schoolclass = new SchoolClass;
+        // Turma já completa não é regravada silenciosamente: avisa e orienta a
+        // edição, sem exibir falso "cadastrada com sucesso" (ARN-022).
+        if($result['status'] === SchoolClassManagementService::BLOCKED){
+            Session::flash(
+                'alert-warning',
+                'Já existe uma turma cadastrada com esse código de turma e código de disciplina. Use Editar para alterá-la.'
+            );
 
-                $schoolclass->fill($validated);
+            return redirect('/schoolclasses');
+        }
 
-                $schoolclass->schoolterm()->associate($schoolTerm);
-                $schoolclass->save();
+        Session::flash(
+            'alert-success',
+            $result['status'] === SchoolClassManagementService::CREATED
+                ? 'Turma cadastrada com sucesso.'
+                : 'Turma atualizada com sucesso.'
+        );
 
-                foreach($instructors as $instructor){
-                    $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
-                }
-
-                if(array_key_exists('horarios', $validated)){
-                    foreach($validated['horarios'] as $classSchedule){
-                        $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
-                    }
-                }
-                $schoolclass->save();
-            }elseif(!$schoolclass->instructors()->exists()){
-                foreach($instructors as $instructor){
-                    $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
-                }
-
-                $schoolclass->classschedules()->detach();
-                if(array_key_exists('horarios', $validated)){
-                    foreach($validated['horarios'] as $classSchedule){
-                        $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
-                    }
-                }
-
-                $schoolclass->update($validated);
-            }else{
-                Session::flash("alert-warning", "Já existe uma turma cadastrada com esse código de turma e código de disciplina");
-            }
-        });
-
-        Session::flash('alert-success', 'Turma cadastrada com sucesso.');
         return redirect('/schoolclasses');
     }
 
@@ -262,23 +235,12 @@ class SchoolClassController extends Controller
             }
         }
 
-        DB::transaction(function () use ($schoolclass, $validated, $canManageInstructors, $instructors) {
-            if($canManageInstructors){
-                $schoolclass->instructors()->detach();
-                foreach($instructors as $instructor){
-                    $schoolclass->instructors()->attach(Instructor::firstOrCreate($instructor));
-                }
-            }
-
-            $schoolclass->classschedules()->detach();
-            if(array_key_exists('horarios', $validated)){
-                foreach($validated['horarios'] as $classSchedule){
-                    $schoolclass->classschedules()->attach(ClassSchedule::firstOrCreate($classSchedule));
-                }
-            }
-
-            $schoolclass->update($validated);
-        });
+        app(SchoolClassManagementService::class)->update(
+            $schoolclass,
+            $validated,
+            $instructors,
+            $canManageInstructors
+        );
 
         Session::flash('alert-success', 'Turma atualizada com sucesso.');
         return redirect('/schoolclasses');
@@ -303,12 +265,7 @@ class SchoolClassController extends Controller
             return back();
         }
 
-        DB::transaction(function () use ($schoolclass) {
-            $schoolclass->instructors()->detach();
-            $schoolclass->classschedules()->detach();
-            app(AuditLogger::class)->emptyRecordDeleted($schoolclass);
-            $schoolclass->delete();
-        });
+        app(SchoolClassManagementService::class)->delete($schoolclass);
 
         Session::flash('alert-success', 'Turma vazia excluída.');
         return redirect('/schoolclasses');
@@ -390,24 +347,15 @@ class SchoolClassController extends Controller
     }
 
     public function electedTutors($schoolclass)
-    {   
-        if(!Gate::allows('registrar frequencia')){
-            abort(403);
-        }
-
+    {
         $turma = SchoolClass::findOrFail($schoolclass);
-        $user = Auth::user();
 
-        $authorized = $user->hasAnyRole(['Secretaria', 'Administrador'])
-            || $turma->isInstructor($user->codpes);
-
-        if(!$authorized){
-            abort(403);
-        }
+        // Autorização centralizada na SchoolClassPolicy, não na Blade nem em
+        // checagens de papel espalhadas pelo controlador (DTC-012).
+        $this->authorize('viewElectedTutors', $turma);
 
         return view('schoolclasses.electedTutors', [
             'turma' => $turma,
         ]);
-        
     }
 }
