@@ -132,7 +132,7 @@ class TechnicalAlertService
                 continue;
             }
 
-            $clean[$key] = is_scalar($value) || $value === null ? $value : null;
+            $clean[$key] = is_scalar($value) ? $value : null;
         }
 
         return $clean;

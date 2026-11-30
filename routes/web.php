@@ -92,7 +92,7 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::resource('enrollments', EnrollmentController::class);
 
     Route::post('/schoolrecords/download', [SchoolRecordController::class, 'download'])->name('schoolrecords.download');
-    Route::resource('schoolRecords', SchoolRecordController::class);
+    Route::resource('schoolRecords', SchoolRecordController::class)->only(['create', 'store', 'update']);
 
     Route::post('/selections/selectunenrolled', [SelectionController::class, 'selectUnenrolled'])->name('selections.selectunenrolled');
     Route::get('/selections/{selection}/confirm', [SelectionController::class, 'confirmShow'])->name('selections.confirm');
@@ -141,6 +141,6 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     Route::patch('/mailtemplates/deactivate/{mailtemplate}', [MailTemplateController::class, 'deactivate'])->name('mailtemplates.deactivate');
     Route::resource('mailtemplates', MailTemplateController::class);
 
-    Route::resource('selfevaluations', SelfEvaluationController::class)->except(['create', 'store']);
-    Route::resource('instructorevaluations', InstructorEvaluationController::class)->except(['create', 'store']);
+    Route::resource('selfevaluations', SelfEvaluationController::class)->except(['create', 'store', 'destroy']);
+    Route::resource('instructorevaluations', InstructorEvaluationController::class)->except(['create', 'store', 'destroy']);
 });

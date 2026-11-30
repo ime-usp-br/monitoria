@@ -8,10 +8,18 @@ use App\Models\Selection;
 use App\Models\SelfEvaluation;
 use App\Services\AuditLogger;
 use App\Support\PublicLink;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 
 class SelfEvaluationScenarioTest extends ScenarioTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->freezeClock();
+    }
+
     protected function envWithSelection(bool $evaluationWindowActive = true): array
     {
         $env = $this->seedEnvironment();
@@ -321,12 +329,18 @@ class SelfEvaluationScenarioTest extends ScenarioTestCase
         $this->assertSame((int) $se->id, (int) $log->entity_id);
     }
 
-    public function test_cen_selfeval_015_destroy_eh_stub_vazio()
+    public function test_cen_selfeval_015_destroy_nao_e_exposto()
     {
         $fixture = $this->envWithSelection();
         $se = SelfEvaluation::create(['selection_id' => $fixture['selection']->id, 'student_amount' => 1, 'homework_amount' => 1, 'workload' => 1]);
 
-        $this->actingAs($fixture['env']['admin'])->delete('/selfevaluations/'.$se->id);
+        $this->assertFalse(Route::has('selfevaluations.destroy'));
+
+        // A rota de exclusão não existe mais: o verbo DELETE é rejeitado com
+        // 405 (só update existe na URI) e não há 200 silencioso sem efeito.
+        $this->actingAs($fixture['env']['admin'])
+            ->delete('/selfevaluations/'.$se->id)
+            ->assertStatus(405);
 
         $this->assertDatabaseHas('self_evaluations', ['id' => $se->id]);
     }

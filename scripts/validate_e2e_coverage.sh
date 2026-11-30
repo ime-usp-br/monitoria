@@ -87,15 +87,18 @@ while IFS=$'\t' read -r cen nodeid; do
     continue
   fi
 
-  if [[ "$file" == tests/Feature/* ]]; then
+  # Nome exato do teste, com fronteira de identificador. O casamento por
+  # prefixo (`function test_x`) aceitava `test_x_outro` como se fosse o
+  # teste mapeado no inventário.
+  if [[ "$file" == tests/Feature/* || "$file" == tests/Unit/* ]]; then
     path="$root/$file"
-    needle="function $test"
+    pattern="function[[:space:]]+${test}[[:space:]]*\\("
   else
     path="$root/e2e/$file"
-    needle="def $test"
+    pattern="def[[:space:]]+${test}[[:space:]]*\\("
   fi
 
-  if ! grep -Fq "$needle" "$path"; then
+  if ! grep -Eq "$pattern" "$path"; then
     echo "ERRO: $cen aponta para teste inexistente: $file::$test" >&2
     errors=$((errors + 1))
   fi

@@ -280,14 +280,4 @@ class FrequencyController extends Controller
         return CalendarWindow::now()->endOfMonth()->getTimestamp();
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Models\Frequency  $frequency
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(Frequency $frequency)
-    {
-        //
-    }
 }

@@ -51,13 +51,7 @@ class AccessibilityStaticTest extends TestCase
     {
         foreach (self::PRIMARY_VIEWS as $view) {
             $content = $this->renderIncludes($view);
-            $ids = [];
-
-            preg_match_all('/\bid="([^"{}]+)"/', $content, $matches);
-
-            foreach ($matches[1] as $id) {
-                $ids[$id] = ($ids[$id] ?? 0) + 1;
-            }
+            $ids = $this->idInventory($content);
 
             $duplicates = array_keys(array_filter($ids, static fn (int $count): bool => $count > 1));
 
@@ -65,17 +59,22 @@ class AccessibilityStaticTest extends TestCase
         }
     }
 
+    public function test_inventario_de_ids_reconhece_identificadores_unicode(): void
+    {
+        $content = '<div id="seção"></div><input id="ação"><input id="ação">';
+
+        $this->assertSame(1, $this->idInventory($content)['seção']);
+        $this->assertSame(2, $this->idInventory($content)['ação']);
+    }
+
     public function test_views_principais_associam_labels_a_ids(): void
     {
         foreach (self::PRIMARY_VIEWS as $view) {
             $content = $this->renderIncludes($view);
 
-            preg_match_all('/\bid="([^"{}]+)"/', $content, $idMatches);
-            preg_match_all('/\bfor="([^"{}]+)"/', $content, $forMatches);
-
-            $ids = array_flip($idMatches[1]);
+            $ids = $this->idInventory($content);
             $missing = array_values(array_filter(
-                array_unique($forMatches[1]),
+                $this->referencedIds($content),
                 static fn (string $target): bool => ! isset($ids[$target])
             ));
 
@@ -339,6 +338,36 @@ class AccessibilityStaticTest extends TestCase
                 "{$view} não usa o partial canônico de modal acessível."
             );
         }
+    }
+
+    /**
+     * Inventário de ids com semântica Unicode. O `\b` ASCII deixava de
+     * reconhecer ids iniciados por caracteres acentuados, tornando o
+     * inventário cego para parte dos identificadores (QLD-011).
+     *
+     * @return array<string, int>
+     */
+    private function idInventory(string $content): array
+    {
+        $ids = [];
+
+        preg_match_all('/(*UCP)\bid\s*=\s*"([^"{}]+)"/u', $content, $matches);
+
+        foreach ($matches[1] as $id) {
+            $ids[$id] = ($ids[$id] ?? 0) + 1;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function referencedIds(string $content): array
+    {
+        preg_match_all('/(*UCP)\bfor\s*=\s*"([^"{}]+)"/u', $content, $matches);
+
+        return array_values(array_unique($matches[1]));
     }
 
     /**

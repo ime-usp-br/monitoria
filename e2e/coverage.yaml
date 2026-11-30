@@ -525,7 +525,7 @@ scenarios:
     type: non-ui
     priority: p2
     test: tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php
-    nodeid: "tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php::test_cen_schoolrecord_006_demais_metodos_sao_stubs"
+    nodeid: "tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php::test_cen_schoolrecord_006_metodos_crud_sem_uso_foram_removidos"
     status: implemented
     justification: "Regra de modelo/helper sem interação de navegador distinta; verificado por teste de cenário PHPUnit no nível de modelo."
   - cen: CEN-SCHOOLRECORD-007
@@ -533,7 +533,7 @@ scenarios:
     type: non-ui
     priority: p2
     test: tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php
-    nodeid: "tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php::test_cen_schoolrecord_007_unicidade_de_historico_por_aluno_e_periodo"
+    nodeid: "tests/Feature/Scenario/StudentSchoolRecordScenarioTest.php::test_ctn_029_dois_envios_mantem_uma_unica_versao_vigente_e_preservam_as_anteriores"
     status: implemented
     justification: "Regra de modelo/helper sem interação de navegador distinta; verificado por teste de cenário PHPUnit no nível de modelo."
   - cen: CEN-ENROLLMENT-001
@@ -1086,7 +1086,7 @@ scenarios:
     type: non-ui
     priority: p0
     test: tests/Feature/Scenario/SelfEvaluationScenarioTest.php
-    nodeid: "tests/Feature/Scenario/SelfEvaluationScenarioTest.php::test_cen_selfeval_015_destroy_eh_stub_vazio"
+    nodeid: "tests/Feature/Scenario/SelfEvaluationScenarioTest.php::test_cen_selfeval_015_destroy_nao_e_exposto"
     status: implemented
     justification: "Regra de modelo/helper sem interação de navegador distinta; verificado por teste de cenário PHPUnit no nível de modelo."
   - cen: CEN-INSEVAL-001

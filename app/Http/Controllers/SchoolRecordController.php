@@ -20,16 +20,6 @@ use Auth;
 class SchoolRecordController extends Controller
 {
     /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
-    {
-        //
-    }
-
-    /**
      * Show the form for creating a new resource.
      *
      * @return \Illuminate\Http\Response
@@ -83,28 +73,6 @@ class SchoolRecordController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     *
-     * @param  \App\Models\SchoolRecord  $schoolRecord
-     * @return \Illuminate\Http\Response
-     */
-    public function show(SchoolRecord $schoolRecord)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Models\SchoolRecord  $schoolRecord
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(SchoolRecord $schoolRecord)
-    {
-        //
-    }
-
-    /**
      * Update the specified resource in storage.
      *
      * @param  \App\Http\Requests\UpdateSchoolRecordRequest  $request
@@ -150,17 +118,6 @@ class SchoolRecordController extends Controller
         Session::flash('alert-success', 'Histórico atualizado com sucesso');
         
         return redirect(route('enrollments.index'));
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Models\SchoolRecord  $schoolRecord
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(SchoolRecord $schoolRecord)
-    {
-        //
     }
 
     /**

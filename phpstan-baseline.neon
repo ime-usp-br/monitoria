@@ -367,12 +367,6 @@ parameters:
 			path: app/Http/Controllers/FrequencyController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:destroy\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: app/Http/Controllers/FrequencyController.php
-
-		-
 			message: '#^Method App\\Http\\Controllers\\FrequencyController\:\:edit\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
@@ -549,12 +543,6 @@ parameters:
 		-
 			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/InstructorEvaluationController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\InstructorEvaluationController\:\:destroy\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
-			identifier: return.missing
 			count: 1
 			path: app/Http/Controllers/InstructorEvaluationController.php
 
@@ -991,30 +979,6 @@ parameters:
 			path: app/Http/Controllers/SchoolRecordController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:destroy\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: app/Http/Controllers/SchoolRecordController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:edit\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: app/Http/Controllers/SchoolRecordController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:index\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: app/Http/Controllers/SchoolRecordController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:show\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: app/Http/Controllers/SchoolRecordController.php
-
-		-
 			message: '#^Method App\\Http\\Controllers\\SchoolRecordController\:\:store\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
 			identifier: return.type
 			count: 2
@@ -1245,12 +1209,6 @@ parameters:
 		-
 			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:create\(\) should return Illuminate\\Http\\Response but returns Illuminate\\View\\View\.$#'
 			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/SelfEvaluationController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\SelfEvaluationController\:\:destroy\(\) should return Illuminate\\Http\\Response but return statement is missing\.$#'
-			identifier: return.missing
 			count: 1
 			path: app/Http/Controllers/SelfEvaluationController.php
 

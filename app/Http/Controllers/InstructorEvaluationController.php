@@ -405,14 +405,4 @@ class InstructorEvaluationController extends Controller
         return (bool) ($term?->isInEvaluationPeriod() ?? false);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Models\InstructorEvaluation  $instructorEvaluation
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(InstructorEvaluation $instructorEvaluation)
-    {
-        //
-    }
 }

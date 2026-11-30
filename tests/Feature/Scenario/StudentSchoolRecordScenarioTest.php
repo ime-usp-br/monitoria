@@ -6,11 +6,19 @@ use App\Models\SchoolRecord;
 use App\Models\SchoolTerm;
 use App\Models\Student;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestHelpers\ReplicadoStubs;
 
 class StudentSchoolRecordScenarioTest extends ScenarioTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->freezeClock();
+    }
+
     // ------------------------------------------------------------------
     // Student
     // ------------------------------------------------------------------
@@ -141,7 +149,7 @@ class StudentSchoolRecordScenarioTest extends ScenarioTestCase
     public function test_cen_schoolrecord_004_update_versiona_e_preserva_versao_anterior()
     {
         $term = $this->createOpenTerm();
-        $student = $this->createStudent(['codpes' => $aluno = mt_rand(10000000, 99999999)]);
+        $student = $this->createStudent(['codpes' => '7654321']);
         $original = $this->createSchoolRecord($student, $term, '20261/antigo.pdf');
         $alunoUser = $this->aluno(['codpes' => $student->codpes], $student);
 
@@ -198,17 +206,24 @@ class StudentSchoolRecordScenarioTest extends ScenarioTestCase
         $this->assertStringContainsString('20261.pdf', (string) $resp->headers->get('content-disposition'));
     }
 
-    public function test_cen_schoolrecord_006_demais_metodos_sao_stubs()
+    public function test_cen_schoolrecord_006_metodos_crud_sem_uso_foram_removidos()
     {
         $term = $this->createOpenTerm();
         $student = $this->createStudent();
         $aluno = $this->aluno(['codpes' => $student->codpes], $student);
         $record = $this->createSchoolRecord($student, $term);
 
-        $this->actingAs($aluno)->get('/schoolRecords')->assertStatus(200);
-        $this->actingAs($aluno)->get('/schoolRecords/'.$record->id)->assertStatus(200);
-        $this->actingAs($aluno)->get('/schoolRecords/'.$record->id.'/edit')->assertStatus(200);
-        $this->actingAs($aluno)->delete('/schoolRecords/'.$record->id)->assertStatus(200);
+        foreach (['schoolRecords.index', 'schoolRecords.show', 'schoolRecords.edit', 'schoolRecords.destroy'] as $route) {
+            $this->assertFalse(Route::has($route), "Rota {$route} deveria ter sido removida.");
+        }
+
+        // CRUD sem uso não pode mais responder 200 sem efeito: os verbos que
+        // não existem na rota de update são rejeitados com 405 e o histórico é
+        // preservado por versionamento.
+        $this->actingAs($aluno)->get('/schoolRecords')->assertStatus(405);
+        $this->actingAs($aluno)->get('/schoolRecords/'.$record->id)->assertStatus(405);
+        $this->actingAs($aluno)->get('/schoolRecords/'.$record->id.'/edit')->assertNotFound();
+        $this->actingAs($aluno)->delete('/schoolRecords/'.$record->id)->assertStatus(405);
         $this->assertDatabaseHas('school_records', ['id' => $record->id]);
     }
 

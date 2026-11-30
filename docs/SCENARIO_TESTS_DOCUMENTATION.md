@@ -591,15 +591,15 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** o download é solicitado
 - **Então** a regra `StorageFileExists` falha com a mensagem "O arquivo não foi encontrado no servidor. Entrar em contato com o administrador da pagina."
 
-### CEN-SCHOOLRECORD-006 — Demais métodos CRUD são stubs
+### CEN-SCHOOLRECORD-006 — Métodos CRUD sem uso foram removidos
 - **Dado** o controller `SchoolRecordController`
 - **Quando** são acessados `index/show/edit/destroy`
-- **Então** nenhuma operação é realizada (stubs vazios)
+- **Então** as rotas são rejeitadas (404/405), não há 200 sem efeito e o histórico é preservado
 
-### CEN-SCHOOLRECORD-007 — Unicidade de histórico por aluno e período
-- **Dado** um aluno com `SchoolRecord` já existente para o período
+### CEN-SCHOOLRECORD-007 — Versionamento do histórico por aluno e período
+- **Dado** um aluno com versão vigente de `SchoolRecord` para o período
 - **Quando** um novo upload é feito na mesma combinação (aluno, período de inscrições)
-- **Então** a unicidade `(student_id, schoolterm_id)` é respeitada (update no lugar, sem duplicação)
+- **Então** uma nova versão vigente é criada, exatamente uma fica `is_current` e as anteriores são preservadas sem reescrita
 
 ---
 
@@ -1168,10 +1168,10 @@ Para todos os cenários, assumir disponíveis:
 - **Quando** ele tenta editar/atualizar
 - **Então** o acesso é negado
 
-### CEN-SELFEVAL-015 — Destroy é stub vazio
+### CEN-SELFEVAL-015 — Destroy não é exposto
 - **Dado** `selfevaluations.destroy`
-- **Quando** é invocado
-- **Então** nenhuma alteração é feita (stub vazio)
+- **Quando** um usuário tenta invocar a rota
+- **Então** a rota é rejeitada (404/405) e a autoavaliação permanece preservada
 
 ---
 

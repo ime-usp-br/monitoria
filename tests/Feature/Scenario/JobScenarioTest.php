@@ -32,11 +32,20 @@ class JobScenarioTest extends ScenarioTestCase
 
     public function test_cen_job_002_configuracao_do_job_de_turmas()
     {
-        $job = new ProcessGetSchoolClassesFromReplicado($this->createOpenTerm());
+        $term = $this->createOpenTerm();
+        $job = new ProcessGetSchoolClassesFromReplicado($term);
 
         $this->assertSame(3600, $job->timeout);
+        $this->assertSame(3600, $job->uniqueFor);
         $this->assertInstanceOf(\Illuminate\Contracts\Queue\ShouldBeUnique::class, $job);
-        $this->assertSame('schoolclasses:'.$job->uniqueId(), 'schoolclasses:'.$job->uniqueId());
+
+        // O identificador de unicidade precisa derivar do período real; uma
+        // constante (ou um prefixo sem o ID) bloquearia períodos distintos.
+        $this->assertSame('schoolclasses:'.$term->getKey(), $job->uniqueId());
+
+        $otherJob = new ProcessGetSchoolClassesFromReplicado($this->createClosedTerm());
+        $this->assertNotSame($job->uniqueId(), $otherJob->uniqueId());
+
         $this->assertContains(\romanzipp\QueueMonitor\Traits\IsMonitored::class, class_uses(ProcessGetSchoolClassesFromReplicado::class));
     }
 
