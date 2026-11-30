@@ -1,5 +1,20 @@
 <?php
 
+use romanzipp\QueueMonitor\Models\Monitor;
+
+/*
+ * Monitoramento de fila (DOS-034 / DTC-015 / ETP-049).
+ *
+ * Dono explícito da tabela `queue_monitor`:
+ * - escrita: jobs monitorados (`ProcessGetSchoolClassesFromReplicado` via
+ *   `romanzipp\QueueMonitor\Traits\IsMonitored` e demais jobs enfileirados);
+ * - leitura: `App\Http\Controllers\MonitorController`;
+ * - retenção: `App\Console\Commands\PruneOperationalDataCommand`, que usa
+ *   `retention_days` abaixo e nunca remove jobs em execução.
+ *
+ * A tabela é mantida (não é zumbi): tem consumidor e expurgo; ver
+ * docs/TECHNICAL_DOCUMENTATION.md.
+ */
 return [
     // Set the table to be used for monitoring data.
     'table' => 'queue_monitor',
@@ -11,7 +26,7 @@ return [
      *   romanzipp\QueueMonitor\Models\Contracts\MonitorContract
      * interface or extend the base model.
      */
-    'model' => \romanzipp\QueueMonitor\Models\Monitor::class,
+    'model' => Monitor::class,
 
     // Retenção operacional (DOS-022 / DTC-011). O comando
     // `monitoria:prune-operational-data` remove monitores concluídos acima

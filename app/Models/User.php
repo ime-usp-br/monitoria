@@ -2,20 +2,18 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\AuditLogger;
+use App\Services\Replicado\ReplicadoService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
-
-use \Spatie\Permission\Traits\HasRoles;
-use \Uspdev\SenhaunicaSocialite\Traits\HasSenhaunica;
-use App\Services\AuditLogger;
-use App\Services\Replicado\ReplicadoService;
+use Illuminate\Support\Facades\Log;
+use Spatie\Permission\Traits\HasRoles;
+use Uspdev\SenhaunicaSocialite\Traits\HasSenhaunica;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles, HasSenhaunica;
+    use HasFactory, HasRoles, HasSenhaunica, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -53,9 +51,10 @@ class User extends Authenticatable
 
     protected static $automaticRoleSyncDisabled = false;
 
-    public static function booted(){
+    public static function booted()
+    {
 
-        static::saved(function ($user){
+        static::saved(function ($user) {
             if (static::$syncingVinculo || static::$automaticRoleSyncDisabled) {
                 return;
             }
@@ -92,7 +91,7 @@ class User extends Authenticatable
      */
     public function isEnvironmentAdministrator(): bool
     {
-        if (!$this->codpes) {
+        if (! $this->codpes) {
             return false;
         }
 
@@ -116,7 +115,7 @@ class User extends Authenticatable
      */
     public function syncAdministratorRole(): void
     {
-        if (!$this->codpes) {
+        if (! $this->codpes) {
             return;
         }
 
@@ -147,7 +146,7 @@ class User extends Authenticatable
 
     public function syncVinculoRoles(): void
     {
-        if (!$this->codpes) {
+        if (! $this->codpes) {
             return;
         }
 
@@ -155,7 +154,7 @@ class User extends Authenticatable
 
         if ($result->isUnavailable()) {
             // Queda do Replicado é ambígua: preserva os papéis existentes.
-            \Illuminate\Support\Facades\Log::warning('Replicado indisponível; papéis de vínculo preservados.', [
+            Log::warning('Replicado indisponível; papéis de vínculo preservados.', [
                 'error' => $result->error,
             ]);
 
@@ -169,9 +168,9 @@ class User extends Authenticatable
             $shouldHave = in_array($role, $target, true);
             $hasRole = $this->hasRole($role);
 
-            if ($shouldHave && !$hasRole) {
+            if ($shouldHave && ! $hasRole) {
                 $this->assignRole($role);
-            } elseif (!$shouldHave && $hasRole) {
+            } elseif (! $shouldHave && $hasRole) {
                 $this->removeRole($role);
             }
         }

@@ -2,7 +2,7 @@
 
 **Projeto:** Sistema de Monitoria do IME (Instituto de Matemática e Estatística, USP)
 **URL:** https://monitoria.ime.usp.br
-**Stack:** Laravel 13 (PHP ^8.5), MariaDB 10.5 (legado, mantido por decisão), Laravel Sanctum, Spatie Permission, `uspdev/senhaunica-socialite`, `uspdev/replicado`, `ismaielw/laratex`, `romanzipp/laravel-queue-monitor`, Vite.
+**Stack:** Laravel 13 (PHP ^8.5), MariaDB 10.5 (legado, mantido por decisão), Spatie Permission, `uspdev/senhaunica-socialite`, `uspdev/replicado`, `ismaielw/laratex`, `romanzipp/laravel-queue-monitor`, Vite.
 
 Este documento é uma referência técnica exaustiva, derivada diretamente da análise do código-fonte. Ele detalha todas as funcionalidades e mapeia todos os fluxos de trabalho, servindo como base primária para a geração de testes baseados em cenários.
 
@@ -175,7 +175,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `school_term_id` FK→school_terms (`restrict`); `department_id` FK→departments (`restrict`); `codtur`; `tiptur` nullable; `nomdis` nullable; `coddis`; `dtainitur` nullable; `dtafimtur` nullable. **Única: `(codtur, coddis, school_term_id)`** desde o `P0-C08`, permitindo a mesma turma em semestres distintos.
 
 ### 4.5 `instructors`
-`id` PK; `department_id` FK→departments (`restrict`); `codpes` (**único**, `P1-C03`); `nompes`; `nome_social` (nullable); `codema`. A antiga única `(codpes, nompes)` permanece como legado.
+`id` PK; `department_id` FK→departments (`restrict`); `codpes` (**único**, `P1-C03`); `nompes`; `nome_social` (nullable); `codema`. A antiga única `(codpes, nompes)`, redundante com `codpes`, foi **removida** pela migration `2026_11_29_000030_drop_redundant_indexes_and_tables` (`ETP-049`).
 
 ### 4.6 `class_schedules`
 `id` PK; `diasmnocp`; `horent`; `horsai`. **Única: `(diasmnocp, horent, horsai)`.**
@@ -194,7 +194,7 @@ Abaixo, cada tabela com colunas e restrições. Todas as tabelas possuem `create
 `id` PK; `description` (única). Atividades padrão semeadas: `Atendimento a alunos`, `Correção de listas de exercícios`, `Fiscalização de provas`.
 
 ### 4.10 `students`
-`id` PK; `codpes` (**único**, `P1-C03`); `nompes`; `nome_social` (nullable); `codema`. A antiga única `(codpes, nompes)` permanece como legado.
+`id` PK; `codpes` (**único**, `P1-C03`); `nompes`; `nome_social` (nullable); `codema`. A antiga única `(codpes, nompes)`, redundante com `codpes`, foi **removida** pela migration `2026_11_29_000030_drop_redundant_indexes_and_tables` (`ETP-049`).
 
 ### 4.11 `enrollments`
 `id` PK; `school_class_id` FK→school_classes (`restrict`); `student_id` FK→students (`restrict`); `voluntario` (bool, default 0); `disponibilidade_diurno` (bool, default 0); `disponibilidade_noturno` (bool, default 0); `preferencia_horario`; `observacoes` (texto nullable, era string, alterada). **Única: `(school_class_id, student_id)`.**
@@ -243,7 +243,9 @@ Avaliações e registros de curso têm vínculo formal de integridade
 (`DEC-05`).
 
 ### 4.22 Tabelas de apoio (framework)
-`failed_jobs`, `jobs`, `personal_access_tokens`, `queue_monitor` (romanzipp) e as tabelas de permissão do Spatie (`permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`). A tabela `password_resets` foi removida (`DEC-25`).
+`failed_jobs`, `jobs`, `queue_monitor` (romanzipp) e as tabelas de permissão do Spatie (`permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`). A tabela `password_resets` foi removida (`DEC-25`). A tabela `personal_access_tokens` e o pacote `laravel/sanctum` foram **removidos** (`ETP-049`): não existe rota de API nem consumidor de tokens pessoais.
+
+> **Dono explícito de `queue_monitor` (`ETP-049`):** é escrita pelos jobs monitorados (`ProcessGetSchoolClassesFromReplicado` e demais jobs enfileirados), lida por `MonitorController@getImportSchoolClassesJob` (rota `GET /monitor/getimportschoolclassesjob`) e podada por `App\Console\Commands\PruneOperationalDataCommand` conforme `config/queue-monitor.php` (`retention_days`, default 14, `QUEUE_MONITOR_RETENTION_DAYS`). Jobs em execução nunca são removidos; a tabela é mantida de forma deliberada, não é resíduo.
 
 > **Exceção de cascata (`DEC-05`):** `model_has_scholarships.scholarship_id` mantém
 > `ON DELETE CASCADE` apenas em relação ao catálogo de bolsas; não é histórico
@@ -260,6 +262,8 @@ Tabela `audit_logs`: `id`; `actor_id` (FK→users, `restrict`, nullable); `actor
 - A escrita ocorre na mesma transação da ação auditada; rollback remove o log junto com a operação.
 - O Gate `visualizar auditoria` permite Admin/Secretaria; a tela de consulta entra no `P1-C09`.
 - **`certificate_requests` (`P0-C14`):** registro imutável da solicitação de Atestado de Monitoria (`selection_id`, solicitante, `school_term_id`, `requested_at`, `protocol` único, `status`, `outbox_id`/`email_message_id` reservados para a caixa de saída). A criação e o `certificate.requested` ocorrem na mesma transação.
+
+> **Contrato de payload (`ETP-049`, `DTC-015`):** `audit_logs.before`/`after` guardam um objeto JSON `{campo: valor}` com apenas os campos relevantes da entidade antes/depois da ação; `NULL` quando o evento não altera estado ou não há diff, e nunca senha/token/PII dispensável. `mail_outbox.payload` é um envelope JSON versionado por `payload_version`: `>= 1` usa `{"version":1,"mailable":"<classe>","payload":"<base64 do mailable serializado>"}`; `0` identifica linha legada com o mailable serializado diretamente. A restauração só aceita as classes de `MailOutboxPayload::ALLOWED_CLASSES` (`allowed_classes` fechado). O comentário das colunas é aplicado pela migration `2026_11_29_000031_add_payload_contract_comments`.
 
 A retenção tem 2 camadas: (1) histórico acadêmico oficial preservado em longo prazo; (2) anexos e dados operacionais temporários com substituição/limpeza programada e parametrizável, incluindo PDFs de histórico escolar antigos, logs técnicos (30 a 90 dias) e registros antigos de fila.
 
@@ -410,7 +414,8 @@ Textos soltos de situação são substituídos por **Enums/constantes centraliza
 
 > **Implementado (`P1-C07`, `DEC-16`/`DEC-17`/`TEC-06`/`TEC-10`):** escopo departamental para Membro de Comissão em inscritos/históricos (visão global preservada para Presidente/Vice/Secretaria/Admin), remoção de telefone e de `getSexo`/`sexpes`, aviso nos 5 campos livres, `/privacidade`, `userinfo` removido do CSP, `Permissions-Policy`/`Cache-Control: no-store` e `TRUSTED_PROXIES` padrão loopback.
 - **Limpeza (`DEC-09`, `DEC-23`, `DEC-24`, `DEC-25`):** rotas/stubs mortos (`Activity`, `Recommendation`, `Department`, CRUD vazios, 12 Form Requests bloqueados, 4 Policies desligadas, testes de stubs), `/api/user` e o canal de broadcast morto foram removidos no `P2-C01`. A importação legada web **já foi removida** (`DEC-09`). A rota inexistente `/students/test` **não existe** e não deve ser documentada (`TEC-14`). A tabela sem uso `password_resets`, as variáveis `AWS_*`, `PUSHER_*` e `MEMCACHED_*` e os drivers `s3`/`mailgun`/`postmark`/`ses` foram removidos no `P2-C03`. Nomes legados funcionais (`schoolterm_id`, `/schoolRecords`) são mantidos. O suporte E2E (`E2eSeed`, `FakeReplicadoDb`, `FreezeE2eClock` e `E2eServiceProvider`) vive em `tests/Support/E2e/` e só é registrado em `testing` + `E2E_MODE=true` (`P2-C02`). A suíte E2E roda apenas em **Chromium**.
-- **Tema visual (`DEC-24`):** o `laravel-usp-theme` é consumido do espelho institucional `ime-usp-br/laravel-usp-theme`, com commit `ee57f53` travado no `composer.json`/`composer.lock` (`P2-C02`).
+- **Tema visual (`DEC-24`):** o `laravel-usp-theme` é consumido do espelho institucional `ime-usp-br/laravel-usp-theme`, com commit `ee57f53cbf3fc95ad0ed68b5ab6d31cc64cd604e` travado no `composer.json`/`composer.lock` (`P2-C02`). O repositório não publica tags; a revisão fixa é o mecanismo de versionamento e deve ser revisada periodicamente (`ETP-049`/`DTC-015`).
+- **Dependências Python (`ETP-049`/`DTC-015`):** `app/Scripts/Python/requirements.txt` é um lock completo com versões exatas e `--hash=sha256:` para cada distribuição; o install no `Dockerfile` opera em modo `--require-hashes` implícito. A verificação de vulnerabilidades é `pip-audit -r app/Scripts/Python/requirements.txt`. O pacote `laravel/sanctum` foi removido do `composer.json`/`composer.lock` por ausência de rotas de API.
 - **Banco (`DEC-18`):** MariaDB 10.5 mantido até o DevOps disponibilizar novo servidor; nomes de colunas/rotas legados não são renomeados (`DEC-25`).
 
 > **Implementado (`P2-C03`, `DEC-22`/`DEC-25`):** revisão final de acessibilidade/idioma concluída e resíduos de configuração (`password_resets`, `AWS_*`, `PUSHER_*`, `MEMCACHED_*`, drivers `s3`/`mailgun`/`postmark`/`ses` e broadcast) removidos.
@@ -923,7 +928,7 @@ Todas montam corpo/assunto renderizando o **template armazenado na linha do banc
 **Regras normativas (`DEC-13`):**
 
 - **Todos** os mailables implementam `ShouldQueue` e usam `afterCommit()`, com **isolamento por destinatário** (`P1-C04`).
-- **Caixa de saída (`mail_outbox`, `P1-C04`):** `MailOutboxService` registra mailable serializado, destinatário, status (`queued`/`sent`/`failed`), tentativas e erro. `RecordMailOutboxSent` correlaciona pelo header `X-Outbox-Id`; `MarkMailOutboxFailed` marca falhas de job. `/mailoutbox` (Secretaria/Admin) lista e `PATCH .../retry`/`POST .../retry-failed` reenviam **somente** registros `failed`.
+- **Caixa de saída (`mail_outbox`, `P1-C04`):** `MailOutboxService` registra o envelope versionado do mailable em `payload`/`payload_version`, destinatário, status (`queued`/`sending`/`sent`/`failed`), tentativas, `idempotency_key` e `correlation_id`; o contrato do payload está na Seção 4.23 (`ETP-049`). `RecordMailOutboxSent` correlaciona pelo header `X-Outbox-Id`; `MarkMailOutboxFailed` marca falhas de job. `/mailoutbox` (Secretaria/Admin) lista e `PATCH .../retry`/`POST .../retry-failed` reenviam **somente** registros `failed`.
 - **Destinatários:** avisos de seleção/frequência/avaliação vão a **todos os docentes atuais** de `school_class.instructors` e somente para monitorias **Ativas**.
 - **Modelos:** no máximo 1 ativo por finalidade/frequência; `AllowedMailTemplatePlaceholders` valida assunto/corpo contra o catálogo por `mail_class`; dia 31 ajustado para o último dia do mês.
 - **Atestado (`NotifyCertificateRequest`):** enfileirado apenas por `CertificateService::request()`, que gera registro em `mail_outbox`, preenche `certificate_requests.outbox_id` e mantém o status `pendente`/`enviado`/`erro`; o destinatário é `CERTIFICATE_SECRETARIA_EMAIL` e o PDF é anexado.
@@ -1014,6 +1019,13 @@ Configuração: `config/replicado.php` lê `REPLICADO_HOST/PORT/DATABASE/...`,
 > pivôs, `queue_monitor(name/progress)`, `courses(schoolterm_id)` e
 > `users(name)`; `users.codpes`, avaliações e curso permanecem únicos sem
 > duplicação. Listagens paginadas com busca no servidor e N+1 removido.
+>
+> **Higiene de índice (`ETP-049`/`DTC-015`):** com `codpes` único em
+> `users`/`students`/`instructors`, as antigas únicas compostas
+> `students_codpes_nompes_unique` e `instructors_codpes_nompes_unique` são
+> redundantes e foram removidas pela migration
+> `2026_11_29_000030_drop_redundant_indexes_and_tables`. A tabela
+> `queue_monitor` permanece com dono explícito e retenção.
 
 ---
 

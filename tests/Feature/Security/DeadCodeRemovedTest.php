@@ -2,7 +2,29 @@
 
 namespace Tests\Feature\Security;
 
+use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\RecommendationController;
+use App\Http\Requests\DownloadPublicNoticeRequest;
+use App\Http\Requests\StoreActivityRequest;
+use App\Http\Requests\StoreDepartmentRequest;
+use App\Http\Requests\StoreFrequencyRequest;
+use App\Http\Requests\StoreInstructorRequest;
+use App\Http\Requests\StoreRecommendationRequest;
+use App\Http\Requests\StoreStudentRequest;
+use App\Http\Requests\UpdateActivityRequest;
+use App\Http\Requests\UpdateDepartmentRequest;
+use App\Http\Requests\UpdateInstructorRequest;
+use App\Http\Requests\UpdateRecommendationRequest;
+use App\Http\Requests\UpdateSelectionRequest;
+use App\Http\Requests\UpdateStudentRequest;
+use App\Policies\FrequencyPolicy;
+use App\Policies\RecommendationPolicy;
+use App\Policies\SelectionPolicy;
+use App\Policies\StudentPolicy;
+use App\Providers\BroadcastServiceProvider;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class DeadCodeRemovedTest extends TestCase
@@ -10,9 +32,9 @@ class DeadCodeRemovedTest extends TestCase
     public function test_controllers_de_stub_foram_removidos(): void
     {
         foreach ([
-            \App\Http\Controllers\ActivityController::class,
-            \App\Http\Controllers\DepartmentController::class,
-            \App\Http\Controllers\RecommendationController::class,
+            ActivityController::class,
+            DepartmentController::class,
+            RecommendationController::class,
         ] as $class) {
             $this->assertFalse(class_exists($class), "{$class} deveria ter sido removida.");
         }
@@ -21,19 +43,19 @@ class DeadCodeRemovedTest extends TestCase
     public function test_requests_bloqueados_foram_removidos(): void
     {
         foreach ([
-            \App\Http\Requests\StoreActivityRequest::class,
-            \App\Http\Requests\UpdateActivityRequest::class,
-            \App\Http\Requests\StoreDepartmentRequest::class,
-            \App\Http\Requests\UpdateDepartmentRequest::class,
-            \App\Http\Requests\StoreRecommendationRequest::class,
-            \App\Http\Requests\UpdateRecommendationRequest::class,
-            \App\Http\Requests\StoreStudentRequest::class,
-            \App\Http\Requests\UpdateStudentRequest::class,
-            \App\Http\Requests\StoreInstructorRequest::class,
-            \App\Http\Requests\UpdateInstructorRequest::class,
-            \App\Http\Requests\StoreFrequencyRequest::class,
-            \App\Http\Requests\UpdateSelectionRequest::class,
-            \App\Http\Requests\DownloadPublicNoticeRequest::class,
+            StoreActivityRequest::class,
+            UpdateActivityRequest::class,
+            StoreDepartmentRequest::class,
+            UpdateDepartmentRequest::class,
+            StoreRecommendationRequest::class,
+            UpdateRecommendationRequest::class,
+            StoreStudentRequest::class,
+            UpdateStudentRequest::class,
+            StoreInstructorRequest::class,
+            UpdateInstructorRequest::class,
+            StoreFrequencyRequest::class,
+            UpdateSelectionRequest::class,
+            DownloadPublicNoticeRequest::class,
         ] as $class) {
             $this->assertFalse(class_exists($class), "{$class} deveria ter sido removida.");
         }
@@ -42,10 +64,10 @@ class DeadCodeRemovedTest extends TestCase
     public function test_policies_nao_registradas_foram_removidas(): void
     {
         foreach ([
-            \App\Policies\FrequencyPolicy::class,
-            \App\Policies\RecommendationPolicy::class,
-            \App\Policies\StudentPolicy::class,
-            \App\Policies\SelectionPolicy::class,
+            FrequencyPolicy::class,
+            RecommendationPolicy::class,
+            StudentPolicy::class,
+            SelectionPolicy::class,
         ] as $class) {
             $this->assertFalse(class_exists($class), "{$class} deveria ter sido removida.");
         }
@@ -74,7 +96,7 @@ class DeadCodeRemovedTest extends TestCase
 
     public function test_broadcast_morto_nao_registra_canal_nem_provider(): void
     {
-        $this->assertFalse(class_exists(\App\Providers\BroadcastServiceProvider::class));
+        $this->assertFalse(class_exists(BroadcastServiceProvider::class));
         $this->assertFileDoesNotExist(base_path('routes/channels.php'));
         $this->assertFileDoesNotExist(base_path('routes/api.php'));
 
@@ -83,5 +105,17 @@ class DeadCodeRemovedTest extends TestCase
         );
 
         $this->assertFalse($hasBroadcastAuth, 'A rota broadcasting/auth não deveria estar registrada.');
+    }
+
+    public function test_sanctum_e_tokens_pessoais_foram_removidos(): void
+    {
+        // Não existe rota de API nem consumidor de token pessoal: o pacote e a
+        // configuração são resíduos e não podem voltar (ETP-049/DTC-015).
+        $this->assertFalse(class_exists(Sanctum::class));
+        $this->assertFileDoesNotExist(base_path('config/sanctum.php'));
+
+        $composer = json_decode((string) file_get_contents(base_path('composer.json')), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayNotHasKey('laravel/sanctum', $composer['require'] ?? []);
+        $this->assertArrayNotHasKey('laravel/sanctum', $composer['require-dev'] ?? []);
     }
 }

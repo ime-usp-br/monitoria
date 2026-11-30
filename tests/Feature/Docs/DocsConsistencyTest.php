@@ -88,6 +88,118 @@ class DocsConsistencyTest extends TestCase
         }
     }
 
+    public function test_contrato_de_payload_esta_documentado(): void
+    {
+        $doc = (string) file_get_contents(base_path('docs/TECHNICAL_DOCUMENTATION.md'));
+
+        foreach ([
+            '`audit_logs.before`/`after`',
+            '`mail_outbox.payload`',
+            '`payload_version`',
+            '{"version":1,"mailable"',
+            '`MailOutboxPayload::ALLOWED_CLASSES`',
+            '2026_11_29_000031_add_payload_contract_comments',
+        ] as $needle) {
+            $this->assertStringContainsString(
+                $needle,
+                $doc,
+                "O contrato de payload não está documentado ({$needle})."
+            );
+        }
+    }
+
+    public function test_higiene_de_schema_e_dependencias_residuais_esta_documentada(): void
+    {
+        $doc = (string) file_get_contents(base_path('docs/TECHNICAL_DOCUMENTATION.md'));
+
+        foreach ([
+            '2026_11_29_000030_drop_redundant_indexes_and_tables',
+            '`queue_monitor` permanece com dono explícito e retenção',
+            '`personal_access_tokens` e o pacote `laravel/sanctum` foram **removidos**',
+            '`pip-audit -r app/Scripts/Python/requirements.txt`',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $doc, "Higiene residual não documentada: {$needle}.");
+        }
+
+        $this->assertStringNotContainsString(
+            'A antiga única `(codpes, nompes)` permanece como legado',
+            $doc,
+            'A documentação não pode manter o índice redundante como legado.'
+        );
+
+        $stackLine = collect(preg_split('/\R/', $doc) ?: [])
+            ->first(fn (string $line): bool => str_starts_with($line, '**Stack:**'));
+
+        $this->assertNotNull($stackLine, 'A documentação deve declarar a linha de Stack.');
+        $this->assertStringNotContainsStringIgnoringCase(
+            'Sanctum',
+            $stackLine,
+            'A linha de Stack não pode declarar Laravel Sanctum, removido do composer.json.'
+        );
+    }
+
+    public function test_lock_python_tem_hashes_para_todas_as_distribuicoes(): void
+    {
+        $lines = preg_split('/\R/', (string) file_get_contents(base_path('app/Scripts/Python/requirements.txt'))) ?: [];
+        $packages = 0;
+
+        foreach ($lines as $index => $line) {
+            if (! preg_match('/^([A-Za-z0-9_.-]+)==([^\s\\\\]+)\s*\\\\$/', $line, $match)) {
+                continue;
+            }
+
+            $packages++;
+            $hashes = 0;
+            $cursor = $index + 1;
+
+            while (isset($lines[$cursor])
+                && preg_match('/^\s+--hash=sha256:([a-f0-9]{64})\s*\\\\?$/', $lines[$cursor], $hash)) {
+                $hashes++;
+                $cursor++;
+            }
+
+            $this->assertGreaterThan(
+                0,
+                $hashes,
+                "A distribuição {$match[1]}=={$match[2]} está sem --hash=sha256."
+            );
+        }
+
+        $this->assertGreaterThanOrEqual(19, $packages, 'O lock Python deve conter todas as distribuições pinadas.');
+    }
+
+    public function test_dependencias_estao_fixadas_por_revisao_e_sanctum_removido(): void
+    {
+        $composer = json_decode(
+            (string) file_get_contents(base_path('composer.json')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        $lock = json_decode(
+            (string) file_get_contents(base_path('composer.lock')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+        $this->assertArrayNotHasKey('laravel/sanctum', $composer['require'] ?? []);
+
+        $theme = (string) ($composer['require']['uspdev/laravel-usp-theme'] ?? '');
+        $this->assertMatchesRegularExpression(
+            '/#[a-f0-9]{40}$/',
+            $theme,
+            'O tema VCS deve estar fixado por revisão de 40 caracteres.'
+        );
+
+        $revision = substr($theme, -40);
+        $locked = collect($lock['packages'] ?? [])->firstWhere('name', 'uspdev/laravel-usp-theme');
+
+        $this->assertNotNull($locked, 'O tema VCS deve constar do composer.lock.');
+        $this->assertSame($revision, $locked['source']['reference'] ?? null);
+        $this->assertSame($revision, $locked['dist']['reference'] ?? null);
+    }
+
     /**
      * @return array<string, string>
      */

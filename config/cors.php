@@ -15,7 +15,9 @@ return [
     |
     */
 
-    'paths' => ['api/*', 'sanctum/csrf-cookie'],
+    // Sem rotas de API e sem Sanctum (DOS-034 / DTC-015): nenhum caminho
+    // cross-origin é servido. Se uma API surgir, declare-a explicitamente aqui.
+    'paths' => [],
 
     'allowed_methods' => ['*'],
 
