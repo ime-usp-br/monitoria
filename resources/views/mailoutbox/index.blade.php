@@ -27,6 +27,8 @@
                 <button class="btn btn-outline-warning btn-sm" type="submit">Reenviar apenas falhas</button>
             </form>
 
+            @php($canSeeTechnicalError = Gate::allows('visualizar monitor de fila'))
+
             <table class="table table-bordered table-striped table-hover" style="font-size:12px;">
                 <caption class="sr-only">Caixa de saída de e-mails</caption>
                 <thead>
@@ -54,7 +56,15 @@
                             @endif
                         </td>
                         <td>{{ $item->attempts }}</td>
-                        <td class="text-danger">{{ $item->error ? \Illuminate\Support\Str::limit($item->error, 120) : '' }}</td>
+                        <td class="text-danger">
+                            @if ($item->error)
+                                @if ($canSeeTechnicalError)
+                                    {{ \App\Services\MailOutboxService::sanitizeErrorText($item->error, 120) }}
+                                @else
+                                    <span title="Detalhe técnico restrito ao suporte">Falha no envio (detalhe técnico restrito).</span>
+                                @endif
+                            @endif
+                        </td>
                         <td>{{ $item->sent_at?->format('d/m/Y H:i') }}</td>
                         <td>
                             @if ($item->isFailed())

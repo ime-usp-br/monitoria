@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Security;
 
+use App\Mail\NotifySelectStudent;
+use App\Models\MailOutbox;
 use App\Models\SelfEvaluation;
 use Tests\Feature\Scenario\ScenarioTestCase;
 
@@ -44,5 +46,25 @@ class StoredXssTest extends ScenarioTestCase
             ->assertOk()
             ->assertDontSee($payload, false)
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
+    }
+
+    public function test_outbox_technical_error_is_escaped_and_sanitized(): void
+    {
+        $env = $this->seedEnvironment();
+
+        MailOutbox::create([
+            'mailable' => NotifySelectStudent::class,
+            'recipient' => 'xss@ime.usp.br',
+            'status' => MailOutbox::STATUS_FAILED,
+            'attempts' => 1,
+            'error' => '<script>alert(1)</script> https://smtp.example.test/send?token=segredo',
+        ]);
+
+        $this->actingAs($env['secretaria'])
+            ->get('/mailoutbox')
+            ->assertOk()
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('token=segredo', false);
     }
 }

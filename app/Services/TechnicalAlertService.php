@@ -28,6 +28,11 @@ class TechnicalAlertService
             return;
         }
 
+        // Mensagens técnicas podem conter URL com credenciais/tokens ou
+        // quebras de linha de log forging (DTC-016/SEG-014).
+        $title = $this->sanitizeText($title, 200);
+        $details = $this->sanitizeDetails($details);
+
         $context = [
             'title' => $title,
             'correlation_id' => CorrelationId::get(),
@@ -110,6 +115,40 @@ class TechnicalAlertService
             ['age_seconds' => $ageSeconds ?? 'ausente'],
             'scheduler-heartbeat'
         );
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $details
+     * @return array<string, scalar|null>
+     */
+    private function sanitizeDetails(array $details): array
+    {
+        $clean = [];
+
+        foreach ($details as $key => $value) {
+            if (is_string($value)) {
+                $clean[$key] = $this->sanitizeText($value);
+
+                continue;
+            }
+
+            $clean[$key] = is_scalar($value) || $value === null ? $value : null;
+        }
+
+        return $clean;
+    }
+
+    private function sanitizeText(string $value, int $limit = 1000): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", $value);
+        $text = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text);
+        $text = str_replace("\n", ' ', $text);
+
+        $text = (string) preg_replace('~([a-z][a-z0-9+.-]*://)([^/\s@]+@)~i', '$1', $text);
+        $text = (string) preg_replace('~([a-z][a-z0-9+.-]*://[^\s<>"?]+)\?[^\s<>"]*~i', '$1', $text);
+        $text = (string) preg_replace('~([a-z][a-z0-9+.-]*://[^\s<>"#]+)#[^\s<>"]*~i', '$1', $text);
+
+        return Str::limit(trim($text), $limit);
     }
 
     private function shouldSend(string $dedupeKey): bool

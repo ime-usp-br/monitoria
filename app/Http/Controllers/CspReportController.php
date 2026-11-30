@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class CspReportController extends Controller
 {
@@ -135,25 +136,47 @@ class CspReportController extends Controller
 
     private function sanitize(array $data): array
     {
-        $allowed = array_slice($data, 0, 20, true);
+        // Somente campos conhecidos do contrato CSP chegam ao log. Qualquer
+        // chave adicional é descartada para impedir log forging/PII injetada.
+        $allowed = array_intersect_key($data, array_flip(self::RECOGNIZED_FIELDS));
+        $allowed = array_slice($allowed, 0, 20, true);
 
         foreach ($allowed as $key => $value) {
             if (is_array($value)) {
                 $allowed[$key] = $this->sanitize($value);
+
                 continue;
             }
 
-            if (is_string($value) && in_array($key, ['document-uri', 'blocked-uri', 'source-file', 'referrer'], true)) {
-                $parts = parse_url($value);
+            if (! is_string($value)) {
+                $allowed[$key] = is_scalar($value) || $value === null ? $value : null;
 
-                if (is_array($parts)) {
-                    unset($parts['query'], $parts['fragment']);
-                    $allowed[$key] = $this->buildUrl($parts);
-                }
+                continue;
             }
+
+            $allowed[$key] = $this->sanitizeString((string) $key, $value);
         }
 
         return $allowed;
+    }
+
+    private function sanitizeString(string $key, string $value): string
+    {
+        // Remove controles e quebras de linha antes de qualquer log.
+        $value = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $value);
+        $value = str_replace(["\r\n", "\r", "\n"], ' ', $value);
+
+        if (in_array($key, ['document-uri', 'blocked-uri', 'source-file', 'referrer'], true)) {
+            $parts = parse_url(trim($value));
+
+            if (is_array($parts)) {
+                // Userinfo, query e fragmento podem carregar credenciais/tokens.
+                unset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment']);
+                $value = $this->buildUrl($parts);
+            }
+        }
+
+        return Str::limit(trim($value), 2000);
     }
 
     private function buildUrl(array $parts): string

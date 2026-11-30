@@ -17,7 +17,6 @@ use App\Mail\NotifyStudentAboutSelectionConfirmation;
 use App\Mail\NotifyInstructorAboutEvaluation;
 use App\Services\AuditLogger;
 use App\Support\PublicLink;
-use Illuminate\Support\Facades\Auth;
 use Session;
 
 class MailTemplateController extends Controller
@@ -231,9 +230,10 @@ class MailTemplateController extends Controller
             return back();
         }
 
-        // O teste vai para o próprio operador: nunca para um destinatário
-        // arbitrário informado no formulário.
-        $operatorEmail = Auth::user()?->email;
+        // O teste vai para o próprio operador. O Form Request já descarta
+        // qualquer destinatário enviado no formulário e canonicaliza este
+        // campo para o e-mail do usuário autenticado (DTC-016/SEG-011).
+        $operatorEmail = trim((string) $validated['email']);
 
         if(empty($operatorEmail)){
             Session::flash('alert-warning', 'Não foi possível identificar o e-mail do operador para o envio de teste.');

@@ -153,6 +153,29 @@ class CspReportTest extends TestCase
                 && ($context['report']['document-uri'] ?? null) === 'https://example.test/page');
     }
 
+    public function test_relatorio_csp_descarta_campos_desconhecidos_e_quebras_de_linha(): void
+    {
+        Log::spy();
+
+        $this->postJson('/csp-report', [
+            'csp-report' => [
+                'document-uri' => 'https://example.test/page',
+                'violated-directive' => "script-src 'self'\nX-Log-Injected: true",
+                'campo-injetado' => 'token=segredo',
+            ],
+        ])->assertNoContent();
+
+        Log::shouldHaveReceived('warning')
+            ->once()
+            ->withArgs(function ($message, $context) {
+                $report = $context['report'] ?? [];
+
+                return $message === 'csp_report'
+                    && ! array_key_exists('campo-injetado', $report)
+                    && ! str_contains((string) ($report['violated-directive'] ?? ''), "\n");
+            });
+    }
+
     public function test_cors_usa_somente_app_url(): void
     {
         $origins = config('cors.allowed_origins');

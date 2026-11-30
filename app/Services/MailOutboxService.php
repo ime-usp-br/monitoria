@@ -33,6 +33,42 @@ class MailOutboxService
      */
     public const STALE_SENDING_SECONDS = 600;
 
+    /**
+     * Limite de exibição do erro técnico na Caixa de Saída (DTC-016).
+     */
+    public const ERROR_DISPLAY_LIMIT = 300;
+
+    /**
+     * Sanitiza a mensagem técnica antes de persistir/exibir (DTC-016).
+     *
+     * Remove caracteres de controle e novas linhas (evita forjar linhas de
+     * log), descarta credenciais embutidas na URL e remove query string e
+     * fragmento, que frequentemente carregam tokens. O texto restante é
+     * truncado para não expor pilhas completas ao operador.
+     */
+    public static function sanitizeErrorText(?string $error, int $limit = self::ERROR_DISPLAY_LIMIT): ?string
+    {
+        if ($error === null) {
+            return null;
+        }
+
+        $text = str_replace(["\r\n", "\r"], "\n", $error);
+        $text = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text);
+        $text = str_replace("\n", ' ', $text);
+
+        $text = (string) preg_replace('~([a-z][a-z0-9+.-]*://)([^/\s@]+@)~i', '$1', $text);
+        $text = (string) preg_replace('~([a-z][a-z0-9+.-]*://[^\s<>"?]+)\?[^\s<>"]*~i', '$1', $text);
+        $text = (string) preg_replace('~([a-z][a-z0-9+.-]*://[^\s<>"#]+)#[^\s<>"]*~i', '$1', $text);
+
+        $text = trim($text);
+
+        if ($text === '') {
+            return null;
+        }
+
+        return $limit > 0 ? Str::limit($text, $limit) : $text;
+    }
+
     public function queue(
         Mailable $mailable,
         string $recipient,
@@ -225,7 +261,7 @@ class MailOutboxService
             ->whereIn('status', [MailOutbox::STATUS_QUEUED, MailOutbox::STATUS_SENDING])
             ->update([
                 'status' => MailOutbox::STATUS_FAILED,
-                'error' => $error,
+                'error' => self::sanitizeErrorText($error, 2000),
             ]);
 
         if ($updated > 0 && $outbox !== null) {

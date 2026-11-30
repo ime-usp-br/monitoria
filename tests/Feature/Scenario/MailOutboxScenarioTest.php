@@ -337,4 +337,88 @@ class MailOutboxScenarioTest extends ScenarioTestCase
         $this->assertSame(MailOutbox::STATUS_SENDING, $failed->fresh()->status);
         $this->assertSame(MailOutbox::STATUS_SENT, $sent->fresh()->status);
     }
+
+    public function test_payload_da_outbox_nao_executa_classe_arbitraria(): void
+    {
+        OutboxArbitraryClassProbe::$wokeUp = false;
+
+        $outbox = MailOutbox::create([
+            'mailable' => NotifySelectStudent::class,
+            'recipient' => 'probe@ime.usp.br',
+            'payload' => base64_encode(serialize(new OutboxArbitraryClassProbe())),
+            'payload_version' => 0,
+            'status' => MailOutbox::STATUS_FAILED,
+            'attempts' => 1,
+        ]);
+
+        $rejected = false;
+
+        try {
+            app(MailOutboxService::class)->restoreMailable($outbox);
+        } catch (\InvalidArgumentException) {
+            $rejected = true;
+        }
+
+        $this->assertTrue($rejected, 'Payload com classe fora da allowlist deve ser rejeitado.');
+        $this->assertFalse(OutboxArbitraryClassProbe::$wokeUp, 'A classe arbitrária não pode ser instanciada.');
+    }
+
+    public function test_teste_de_modelo_canonicaliza_destinatario_para_o_operador(): void
+    {
+        $env = $this->seedEnvironment();
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $template = $this->template('NotifySelectStudent');
+        $operator = $this->admin(['email' => 'operador@example.com']);
+
+        Mail::fake();
+
+        $this->actingAs($operator)->from('/mailtemplates')
+            ->post('/mailtemplates/test', [
+                'mailtemplate_id' => $template->id,
+                'email' => 'atacante@example.com',
+            ])
+            ->assertRedirect('/mailtemplates');
+
+        $outbox = MailOutbox::latest('id')->firstOrFail();
+
+        $this->assertSame('operador@example.com', $outbox->recipient);
+        $this->assertNotSame('atacante@example.com', $outbox->recipient);
+    }
+
+    public function test_caixa_de_saida_restringe_detalhe_tecnico_a_perfil_tecnico(): void
+    {
+        $env = $this->seedEnvironment();
+        $operator = $this->createUser('', ['codpes' => '9900001']);
+        $operator->givePermissionTo(['Editar E-mails', 'Disparar emails']);
+
+        MailOutbox::create([
+            'mailable' => NotifySelectStudent::class,
+            'recipient' => 'falha@ime.usp.br',
+            'status' => MailOutbox::STATUS_FAILED,
+            'attempts' => 1,
+            'error' => 'SMTP auth failed https://usuario:senha@smtp.example.test/send?token=segredo',
+        ]);
+
+        $this->actingAs($operator)->get('/mailoutbox')
+            ->assertOk()
+            ->assertSee('Detalhe técnico restrito')
+            ->assertDontSee('SMTP auth failed', false)
+            ->assertDontSee('token=segredo', false);
+
+        $this->actingAs($env['secretaria'])->get('/mailoutbox')
+            ->assertOk()
+            ->assertSee('SMTP auth failed', false)
+            ->assertDontSee('token=segredo', false)
+            ->assertDontSee('usuario:senha@', false);
+    }
+}
+
+class OutboxArbitraryClassProbe
+{
+    public static bool $wokeUp = false;
+
+    public function __wakeup(): void
+    {
+        self::$wokeUp = true;
+    }
 }

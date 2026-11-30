@@ -4,6 +4,13 @@ use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
 
+// Produção nunca opera em `debug` (DTC-016/SEG-014): o piso é `warning`,
+// mesmo que LOG_LEVEL seja definido incorretamente no ambiente. Em dev/test
+// o valor explícito de LOG_LEVEL prevalece.
+$appEnv = strtolower((string) env('APP_ENV', 'production'));
+$isProduction = in_array($appEnv, ['production', 'prod'], true);
+$logLevel = $isProduction ? 'warning' : env('LOG_LEVEL', 'debug');
+
 return [
 
     /*
@@ -57,7 +64,7 @@ return [
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
-            'level' => env('LOG_LEVEL', 'debug'),
+            'level' => $logLevel,
             'formatter' => \App\Logging\JsonFormatter::class,
         ],
 
@@ -74,7 +81,7 @@ return [
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
-            'level' => env('LOG_LEVEL', 'debug'),
+            'level' => $logLevel,
             'days' => max(1, (int) env('LOG_DAILY_DAYS', 60)),
             'formatter' => \App\Logging\JsonFormatter::class,
         ],
@@ -94,12 +101,12 @@ return [
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
             'username' => 'Laravel Log',
             'emoji' => ':boom:',
-            'level' => env('LOG_LEVEL', 'critical'),
+            'level' => $isProduction ? 'critical' : env('LOG_LEVEL', 'critical'),
         ],
 
         'papertrail' => [
             'driver' => 'monolog',
-            'level' => env('LOG_LEVEL', 'debug'),
+            'level' => $logLevel,
             'handler' => SyslogUdpHandler::class,
             'handler_with' => [
                 'host' => env('PAPERTRAIL_URL'),
@@ -109,7 +116,7 @@ return [
 
         'stderr' => [
             'driver' => 'monolog',
-            'level' => env('LOG_LEVEL', 'debug'),
+            'level' => $logLevel,
             'handler' => StreamHandler::class,
             'formatter' => env('LOG_STDERR_FORMATTER') ?: \App\Logging\JsonFormatter::class,
             'with' => [
@@ -119,12 +126,12 @@ return [
 
         'syslog' => [
             'driver' => 'syslog',
-            'level' => env('LOG_LEVEL', 'debug'),
+            'level' => $logLevel,
         ],
 
         'errorlog' => [
             'driver' => 'errorlog',
-            'level' => env('LOG_LEVEL', 'debug'),
+            'level' => $logLevel,
         ],
 
         'null' => [

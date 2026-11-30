@@ -198,4 +198,90 @@ class LoggingPrivacyTest extends TestCase
 
         $this->assertSame(1, MailOutbox::where('mailable', NotifyTechnicalAlert::class)->count());
     }
+
+    public function test_producao_nunca_usa_log_level_debug(): void
+    {
+        $keys = ['APP_ENV', 'LOG_LEVEL'];
+        $original = [];
+
+        foreach ($keys as $key) {
+            $original[$key] = [
+                'getenv' => getenv($key),
+                'env' => $_ENV[$key] ?? null,
+                'server' => $_SERVER[$key] ?? null,
+            ];
+        }
+
+        $_ENV['APP_ENV'] = $_SERVER['APP_ENV'] = 'production';
+        $_ENV['LOG_LEVEL'] = $_SERVER['LOG_LEVEL'] = 'debug';
+        putenv('APP_ENV=production');
+        putenv('LOG_LEVEL=debug');
+
+        try {
+            $config = require base_path('config/logging.php');
+        } finally {
+            foreach ($keys as $key) {
+                $state = $original[$key];
+
+                if ($state['getenv'] === false) {
+                    putenv($key);
+                } else {
+                    putenv($key.'='.$state['getenv']);
+                }
+
+                if ($state['env'] === null) {
+                    unset($_ENV[$key]);
+                } else {
+                    $_ENV[$key] = $state['env'];
+                }
+
+                if ($state['server'] === null) {
+                    unset($_SERVER[$key]);
+                } else {
+                    $_SERVER[$key] = $state['server'];
+                }
+            }
+        }
+
+        foreach (['single', 'daily', 'stderr', 'papertrail', 'syslog', 'errorlog'] as $channel) {
+            $this->assertSame(
+                'warning',
+                $config['channels'][$channel]['level'],
+                "O canal {$channel} não pode operar em debug em produção."
+            );
+        }
+
+        $this->assertNotSame('debug', $config['channels']['slack']['level']);
+    }
+
+    public function test_alerta_tecnico_sanitiza_credenciais_e_quebras_de_linha(): void
+    {
+        config(['monitoria.alerts.email' => 'tech@example.com']);
+
+        app(TechnicalAlertService::class)->notify(
+            'Falha de teste',
+            [
+                'message' => "Falhou em https://usuario:senha@smtp.example.test/erro?token=segredo\nSegunda linha",
+            ],
+            'sanitize-alert-test'
+        );
+
+        $outbox = MailOutbox::where('mailable', NotifyTechnicalAlert::class)
+            ->where('recipient', 'tech@example.com')
+            ->latest('id')
+            ->firstOrFail();
+
+        $mail = MailOutboxPayload::fromStored(
+            $outbox->payload,
+            $outbox->payload_version,
+            $outbox->mailable
+        )->restoreMailable();
+
+        $message = (string) $mail->details['message'];
+
+        $this->assertStringNotContainsString('token=segredo', $message);
+        $this->assertStringNotContainsString('usuario:senha@', $message);
+        $this->assertStringNotContainsString("\n", $message);
+        $this->assertStringContainsString('https://smtp.example.test/erro', $message);
+    }
 }
