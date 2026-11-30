@@ -187,13 +187,42 @@ case "$ROLE" in
         ;;
     worker)
         wait_for_web_ready
-        echo "[entrypoint] iniciando worker de fila"
-        # Timeout do worker alinhado ao job mais longo (importação de turmas,
-        # 3600s). `retry_after` do database (QUEUE_RETRY_AFTER, padrão 3900s)
-        # é estritamente maior para o job nunca ser reenfileirado em execução.
-        # Jobs longos declaram $tries=1 e $timeout próprios; os demais usam o
-        # backoff progressivo das classes.
-        exec php artisan queue:work --tries=3 --timeout=3600 --max-time=7200 --sleep=3
+        # Filas segregadas (DTC-005): pelo menos dois workers de e-mail, um de
+        # importação e um de relatórios. A importação longa (3600s) nunca
+        # consome os workers de e-mail. `retry_after` do database
+        # (QUEUE_RETRY_AFTER, padrão 3900s) é estritamente maior que o timeout
+        # para o job nunca ser reenfileirado em execução.
+        MAIL_QUEUE="${QUEUE_MAIL:-mail}"
+        IMPORT_QUEUE="${QUEUE_IMPORT:-import}"
+        REPORTS_QUEUE="${QUEUE_REPORTS:-reports},${QUEUE_DEFAULT:-default}"
+        MAIL_PROCESSES="${WORKER_MAIL_PROCESSES:-2}"
+        IMPORT_PROCESSES="${WORKER_IMPORT_PROCESSES:-1}"
+        REPORTS_PROCESSES="${WORKER_REPORTS_PROCESSES:-1}"
+
+        echo "[entrypoint] iniciando workers: mail=${MAIL_QUEUE}x${MAIL_PROCESSES} import=${IMPORT_QUEUE}x${IMPORT_PROCESSES} reports=${REPORTS_QUEUE}x${REPORTS_PROCESSES}"
+
+        worker_pids=""
+
+        start_workers() {
+            queues="$1"
+            count="$2"
+            index=0
+            while [ "$index" -lt "$count" ]; do
+                php artisan queue:work --queue="$queues" --tries=3 --timeout=3600 --max-time=7200 --sleep=3 &
+                worker_pids="$worker_pids $!"
+                index=$((index + 1))
+            done
+        }
+
+        start_workers "$MAIL_QUEUE" "$MAIL_PROCESSES"
+        start_workers "$IMPORT_QUEUE" "$IMPORT_PROCESSES"
+        start_workers "$REPORTS_QUEUE" "$REPORTS_PROCESSES"
+
+        # Repassa o SIGTERM do Docker para todos os workers e aguarda o
+        # encerramento gracioso dentro do stop_grace_period.
+        trap 'kill -TERM $worker_pids 2>/dev/null || true; wait; exit 0' TERM INT
+
+        wait
         ;;
     scheduler)
         wait_for_web_ready

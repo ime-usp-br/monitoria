@@ -17,6 +17,43 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Filas segregadas por domínio (DTC-005 / INV-006)
+    |--------------------------------------------------------------------------
+    |
+    | Cada domínio tem fila própria e worker dedicado: `mail` (outbox e envio
+    | real), `import` (importação de turmas do Replicado) e `reports` (PDFs de
+    | relatório e atestado). Assim uma importação longa não consome os workers
+    | de e-mail. `default` permanece como dreno de compatibilidade.
+    |
+    */
+
+    'queues' => [
+        'mail' => env('QUEUE_MAIL', 'mail'),
+        'import' => env('QUEUE_IMPORT', 'import'),
+        'reports' => env('QUEUE_REPORTS', 'reports'),
+        'default' => env('QUEUE_DEFAULT', 'default'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Limites de lote (DTC-006)
+    |--------------------------------------------------------------------------
+    |
+    | `chunk_size` define o bloco de leitura (streaming) e
+    | `max_per_dispatch` o teto explícito de destinatários efetivamente
+    | enfileirados por disparo em massa (após deduplicação), não de registros
+    | de entrada. Um mesmo registro pode expandir para vários destinatários
+    | (docentes + seleções), e todos consomem o mesmo teto (DTC-006/FIS-003).
+    |
+    */
+
+    'batch' => [
+        'chunk_size' => max(1, (int) env('QUEUE_BATCH_CHUNK', 100)),
+        'max_per_dispatch' => max(1, (int) env('QUEUE_MAX_BATCH', 500)),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Queue Connections
     |--------------------------------------------------------------------------
     |

@@ -32,9 +32,9 @@ class GenerateCertificatePdf implements ShouldQueue
 
     public function __construct(private int $generationId)
     {
-        // Consumido pela fila `default` do worker de produção. ETP-027 poderá
-        // re-segregar a fila `reports` quando o entrypoint dedicado existir.
-        $this->onQueue((string) config('queue.connections.'.config('queue.default').'.queue', 'default'));
+        // Fila segregada de documentos (DTC-005): a geração pesada de PDF não
+        // disputa workers com e-mail nem com importação.
+        $this->onQueue((string) config('queue.queues.reports', 'reports'));
     }
 
     public function handle(): void

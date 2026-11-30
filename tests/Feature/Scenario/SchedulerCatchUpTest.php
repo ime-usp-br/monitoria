@@ -5,11 +5,15 @@ namespace Tests\Feature\Scenario;
 use App\Console\ScheduledTasks;
 use App\Enums\SchoolTermStatus;
 use App\Enums\SelectionStatus;
+use App\Mail\NotifySelectStudent;
 use App\Models\AuditLog;
+use App\Models\MailOutbox;
+use App\Models\MailTemplate;
 use App\Services\AuditLogger;
 use App\Services\SchoolTermClosureService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
 
 class SchedulerCatchUpTest extends ScenarioTestCase
 {
@@ -108,5 +112,106 @@ class SchedulerCatchUpTest extends ScenarioTestCase
         app(ScheduledTasks::class)->closeFinishedTerms();
 
         $this->assertFileExists(storage_path('framework/scheduler.last-run'));
+    }
+
+    /**
+     * CTN-039/CTN-038 — o disparo agendado processa em lotes com teto e a
+     * reexecução do mesmo disparo não duplica envios.
+     */
+    public function test_ctn_039_disparo_agendado_respeita_teto_de_lote_e_nao_duplica()
+    {
+        Mail::fake();
+
+        $env = $this->seedEnvironment();
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+
+        $secondClass = $this->createSchoolClass([
+            'school_term_id' => $env['term']->id,
+            'coddis' => 'MAC0606',
+            'instructors' => [$env['instructor']->id],
+        ]);
+        $secondEnrollment = $this->createEnrollment([
+            'student_id' => $this->createStudent()->id,
+            'school_class_id' => $secondClass->id,
+        ]);
+        $this->createSelection(['enrollment_id' => $secondEnrollment->id]);
+
+        $template = MailTemplate::create([
+            'name' => 'Agendado CTN-039',
+            'description' => 'desc',
+            'mail_class' => 'NotifySelectStudent',
+            'sending_frequency' => 'Única',
+            'sending_date' => now()->format('d/m/Y'),
+            'sending_hour' => now()->format('H:i'),
+            'active' => true,
+            'subject' => 'Assunto',
+            'body' => '<p>Corpo</p>',
+        ]);
+
+        config(['queue.batch.max_per_dispatch' => 1]);
+
+        $tasks = app(ScheduledTasks::class);
+        $tasks->sendEmail($template);
+
+        $this->assertSame(1, MailOutbox::where('mailable', NotifySelectStudent::class)->count());
+
+        // Com teto maior, a segunda execução completa o lote sem reenviar o
+        // destinatário já enfileirado (idempotência por seleção + janela).
+        config(['queue.batch.max_per_dispatch' => 10]);
+        $tasks->sendEmail($template);
+
+        $this->assertSame(2, MailOutbox::where('mailable', NotifySelectStudent::class)->count());
+    }
+
+    /**
+     * FIS-002 — um disparo agendado truncado no teto é retomado nas execuções
+     * seguintes dentro da mesma janela de idempotência, sem perder
+     * destinatários nem duplicar envios.
+     */
+    public function test_fis_002_disparo_agendado_truncado_e_retomado_na_mesma_janela()
+    {
+        Mail::fake();
+
+        $env = $this->seedEnvironment();
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+
+        $secondClass = $this->createSchoolClass([
+            'school_term_id' => $env['term']->id,
+            'coddis' => 'MAC0707',
+            'instructors' => [$env['instructor']->id],
+        ]);
+        $secondEnrollment = $this->createEnrollment([
+            'student_id' => $this->createStudent()->id,
+            'school_class_id' => $secondClass->id,
+        ]);
+        $this->createSelection(['enrollment_id' => $secondEnrollment->id]);
+
+        MailTemplate::create([
+            'name' => 'Agendado FIS-002',
+            'description' => 'desc',
+            'mail_class' => 'NotifySelectStudent',
+            'sending_frequency' => 'Única',
+            'sending_date' => now()->format('d/m/Y'),
+            'sending_hour' => now()->format('H:i'),
+            'active' => true,
+            'subject' => 'Assunto',
+            'body' => '<p>Corpo</p>',
+        ]);
+
+        config(['queue.batch.max_per_dispatch' => 1]);
+
+        $tasks = app(ScheduledTasks::class);
+
+        // Primeira execução trunca no teto (1 destinatário e pendência marcada).
+        $tasks->runScheduledEmails();
+        $this->assertSame(1, MailOutbox::where('mailable', NotifySelectStudent::class)->count());
+
+        // Mesma janela: o scheduler continua e entrega o destino restante.
+        $tasks->runScheduledEmails();
+        $this->assertSame(2, MailOutbox::where('mailable', NotifySelectStudent::class)->count());
+
+        // Sem restantes, a pendência é limpa e nada é duplicado.
+        $tasks->runScheduledEmails();
+        $this->assertSame(2, MailOutbox::where('mailable', NotifySelectStudent::class)->count());
     }
 }

@@ -108,7 +108,8 @@ class MailOutboxService
     }
 
     /**
-     * Reenvia somente os registros em falha.
+     * Reenvia somente os registros em falha, em lotes com teto explícito
+     * (DTC-006/CTN-039): nunca carrega toda a caixa de saída em memória.
      *
      * @return int quantidade reenfileirada
      */
@@ -120,10 +121,21 @@ class MailOutboxService
         }
 
         $count = 0;
-        foreach ($query->get() as $outbox) {
-            $this->retry($outbox);
-            $count++;
-        }
+        $cap = max(1, (int) config('queue.batch.max_per_dispatch', 500));
+        $chunkSize = max(1, (int) config('queue.batch.chunk_size', 100));
+
+        $query->orderBy('id')->chunkById($chunkSize, function ($rows) use (&$count, $cap) {
+            foreach ($rows as $outbox) {
+                if ($count >= $cap) {
+                    return false;
+                }
+
+                $this->retry($outbox);
+                $count++;
+            }
+
+            return true;
+        });
 
         return $count;
     }
@@ -290,6 +302,8 @@ class MailOutboxService
 
     private function dispatchAfterCommit(MailOutbox $outbox): void
     {
-        SendMailOutboxMessage::dispatch($outbox->getKey())->afterCommit();
+        SendMailOutboxMessage::dispatch($outbox->getKey())
+            ->onQueue((string) config('queue.queues.mail', 'mail'))
+            ->afterCommit();
     }
 }

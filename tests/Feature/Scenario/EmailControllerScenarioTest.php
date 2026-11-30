@@ -4,9 +4,11 @@ namespace Tests\Feature\Scenario;
 
 use App\Models\Frequency;
 use App\Models\InstructorEvaluation;
+use App\Models\MailOutbox;
 use App\Models\MailTemplate;
 use App\Models\SchoolTerm;
 use App\Models\SelfEvaluation;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Mail;
 
 class EmailControllerScenarioTest extends ScenarioTestCase
@@ -292,5 +294,128 @@ class EmailControllerScenarioTest extends ScenarioTestCase
         $this->actingAs($env['secretaria'])->post('/emails/triggerAttendanceRecords', ['frequencies_id' => ['x']])->assertSessionHasErrors('frequencies_id.0');
         $this->actingAs($env['secretaria'])->post('/emails/triggerSelfEvaluations', [])->assertSessionHasErrors('selections_id');
         $this->actingAs($env['secretaria'])->post('/emails/triggerInstructorEvaluations', ['selections_id' => ['abc']])->assertSessionHasErrors('selections_id.0');
+    }
+
+    /**
+     * CTN-039 — o disparo em massa respeita o teto explícito de lote.
+     */
+    public function test_ctn_039_disparo_em_massa_recusa_acima_do_teto_de_lote()
+    {
+        config(['queue.batch.max_per_dispatch' => 1]);
+
+        $env = $this->seedEnvironment();
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $this->makeTemplate('NotifySelectStudent');
+        $this->makeTemplate('NotifyInstructorAboutSelectAssistant');
+
+        $otherClass = $this->createSchoolClass([
+            'school_term_id' => $env['term']->id,
+            'coddis' => 'MAC0505',
+            'instructors' => [$env['instructor']->id],
+        ]);
+
+        Mail::fake();
+
+        $this->actingAs($env['secretaria'])->from('/emails/selections')
+            ->post('/emails/triggerSelections', ['school_classes_id' => [$env['class']->id, $otherClass->id]])
+            ->assertRedirect('/emails/selections');
+
+        $this->assertSessionHasWarningContaining('no máximo 1');
+        $this->assertSame(0, MailOutbox::count());
+    }
+
+    /**
+     * CTN-038 — repetir o mesmo disparo em massa não duplica envios: a chave
+     * de idempotência de lote reaproveita as linhas já gravadas.
+     */
+    public function test_ctn_038_reexecucao_do_mesmo_lote_nao_duplica_envios()
+    {
+        $env = $this->seedEnvironment();
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $this->makeTemplate('NotifySelectStudent');
+        $this->makeTemplate('NotifyInstructorAboutSelectAssistant');
+
+        Mail::fake();
+
+        $disparar = function () use ($env) {
+            return $this->actingAs($env['secretaria'])->from('/emails/selections')
+                ->post('/emails/triggerSelections', ['school_classes_id' => [$env['class']->id]])
+                ->assertRedirect('/emails/selections');
+        };
+
+        $disparar();
+        $primeiroTotal = MailOutbox::count();
+        $this->assertGreaterThan(0, $primeiroTotal);
+
+        $disparar();
+
+        $this->assertSame($primeiroTotal, MailOutbox::count());
+    }
+
+    /**
+     * FIS-001 — a janela temporal da chave idempotente do disparo manual
+     * mantém a reexecução imediata idempotente, mas libera um reenvio
+     * legítimo posterior; quando só há reaproveitamento, o flash é de aviso
+     * e não de sucesso.
+     */
+    public function test_fis_001_reenvio_manual_apos_janela_volta_a_enfileirar_e_avisa_reaproveitamento()
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 10, 12, 0, 0, config('app.timezone')));
+
+        try {
+            $env = $this->seedEnvironment();
+            $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+            $this->makeTemplate('NotifySelectStudent');
+            $this->makeTemplate('NotifyInstructorAboutSelectAssistant');
+
+            Mail::fake();
+
+            $disparar = function () use ($env) {
+                return $this->actingAs($env['secretaria'])->from('/emails/selections')
+                    ->post('/emails/triggerSelections', ['school_classes_id' => [$env['class']->id]])
+                    ->assertRedirect('/emails/selections');
+            };
+
+            $disparar();
+            $primeiroTotal = MailOutbox::count();
+            $this->assertGreaterThan(0, $primeiroTotal);
+
+            // Reexecução imediata (mesma janela): nada novo e aviso de reaproveitamento.
+            $disparar();
+            $this->assertSame($primeiroTotal, MailOutbox::count());
+            $this->assertSessionHasWarningContaining('já estavam na fila');
+
+            // Disparo legítimo posterior, além da janela, volta a enfileirar.
+            Carbon::setTestNow(Carbon::create(2026, 12, 11, 12, 0, 0, config('app.timezone')));
+            $disparar();
+
+            $this->assertSame($primeiroTotal * 2, MailOutbox::count());
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    /**
+     * FIS-003 — o teto conta destinatários enfileirados, não só os registros
+     * de entrada: uma única turma pode expandir para vários destinatários.
+     */
+    public function test_fis_003_teto_conta_destinatarios_e_nao_apenas_registros_de_entrada()
+    {
+        config(['queue.batch.max_per_dispatch' => 1]);
+
+        $env = $this->seedEnvironment();
+        $this->createSelection(['enrollment_id' => $env['enrollment']->id]);
+        $this->makeTemplate('NotifySelectStudent');
+        $this->makeTemplate('NotifyInstructorAboutSelectAssistant');
+
+        Mail::fake();
+
+        // Um único registro de entrada (1 turma) expande para instrutor + aluno.
+        $this->actingAs($env['secretaria'])->from('/emails/selections')
+            ->post('/emails/triggerSelections', ['school_classes_id' => [$env['class']->id]])
+            ->assertRedirect('/emails/selections');
+
+        $this->assertSame(1, MailOutbox::count());
+        $this->assertStringContainsString('teto', (string) $this->app['session']->get('alert-info'));
     }
 }

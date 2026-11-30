@@ -13,6 +13,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Throwable;
 
 /**
@@ -36,6 +37,9 @@ class SendMailOutboxMessage implements ShouldQueue
 
     public function __construct(public int $outboxId)
     {
+        // Worker dedicado de e-mail (DTC-005): a própria outbox e o envio real
+        // do mailable ficam na fila `mail`, isolados de `import`/`reports`.
+        $this->onQueue((string) config('queue.queues.mail', 'mail'));
     }
 
     public function handle(MailOutboxService $service): void
@@ -68,6 +72,12 @@ class SendMailOutboxMessage implements ShouldQueue
             if (in_array(HasOutboxHeader::class, class_uses_recursive($mailable), true)) {
                 $mailable->forOutbox((int) $outbox->id);
             }
+
+            // O envio real também é consumido pelo worker dedicado de e-mail.
+            Queue::route(
+                \Illuminate\Mail\Mailable::class,
+                (string) config('queue.queues.mail', 'mail')
+            );
 
             Mail::to($outbox->recipient)->queue($mailable);
         } catch (Throwable $exception) {

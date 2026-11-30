@@ -220,32 +220,68 @@ class EmailController extends Controller
             return back();
         }
 
-        foreach($validated['school_classes_id'] as $id){
-            $turma = SchoolClass::find($id);
-
-            foreach($turma->instructors as $docente){
-                if(empty($docente->codema)){
-                    continue;
-                }
-
-                app(MailOutboxService::class)->queue(
-                    new NotifyInstructorAboutSelectAssistant($turma, $mailtemplate_instructor),
-                    $docente->codema
-                );
-            }
-
-            foreach($turma->selections as $selecao){
-                if(empty($selecao->student->codema)){
-                    continue;
-                }
-
-                app(MailOutboxService::class)->queue(
-                    new NotifySelectStudent($selecao->student, $turma, $mailtemplate_tutor),
-                    $selecao->student->codema
-                );
-            }
+        if (! $this->withinBatchCap($validated['school_classes_id'])) {
+            return back();
         }
-        Session::flash('alert-info', 'Os emails foram adicionados a fila e serão enviados assim que possível');
+
+        $outbox = app(MailOutboxService::class);
+        $ids = array_values(array_unique($validated['school_classes_id']));
+        $stats = $this->newDispatchStats();
+        $cap = $this->batchCap();
+
+        $enqueue = function ($mailable, string $recipient, string $mailClass, string $scope) use ($outbox, &$stats, $cap): bool {
+            if ($stats['created'] >= $cap) {
+                $stats['capped'] = true;
+                return false;
+            }
+
+            $row = $outbox->queue($mailable, $recipient, null, $this->idempotencyKey($mailClass, $recipient, $scope));
+            $row->wasRecentlyCreated ? $stats['created']++ : $stats['reused']++;
+
+            return true;
+        };
+
+        SchoolClass::whereIn('id', $ids)->chunkById($this->batchChunkSize(), function ($turmas) use ($enqueue, $mailtemplate_instructor, $mailtemplate_tutor) {
+            foreach($turmas as $turma){
+                foreach($turma->instructors as $docente){
+                    if(empty($docente->codema)){
+                        continue;
+                    }
+
+                    $queued = $enqueue(
+                        new NotifyInstructorAboutSelectAssistant($turma, $mailtemplate_instructor),
+                        $docente->codema,
+                        NotifyInstructorAboutSelectAssistant::class,
+                        'class:'.$turma->getKey().':instructor:'.$docente->codpes.':template:'.$mailtemplate_instructor->getKey()
+                    );
+
+                    if (! $queued) {
+                        return false;
+                    }
+                }
+
+                foreach($turma->selections as $selecao){
+                    if(empty($selecao->student->codema)){
+                        continue;
+                    }
+
+                    $queued = $enqueue(
+                        new NotifySelectStudent($selecao->student, $turma, $mailtemplate_tutor),
+                        $selecao->student->codema,
+                        NotifySelectStudent::class,
+                        'selection:'.$selecao->getKey().':template:'.$mailtemplate_tutor->getKey()
+                    );
+
+                    if (! $queued) {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        });
+
+        $this->flashDispatchResult($stats);
         return back();
     }
 
@@ -264,32 +300,62 @@ class EmailController extends Controller
             return back();
         }
 
-        foreach($validated["frequencies_id"] as $id){
-            $frequency = Frequency::find($id);
+        if (! $this->withinBatchCap($validated["frequencies_id"])) {
+            return back();
+        }
 
-            $ativa = $frequency?->schoolclass?->selections()
-                ->where('student_id', $frequency->student_id)
-                ->where('sitatl', 'Ativo')
-                ->exists();
+        $outbox = app(MailOutboxService::class);
+        $ids = array_values(array_unique($validated["frequencies_id"]));
+        $stats = $this->newDispatchStats();
+        $cap = $this->batchCap();
 
-            if(!$frequency || !$ativa){
-                continue;
+        $enqueue = function ($mailable, string $recipient, string $mailClass, string $scope) use ($outbox, &$stats, $cap): bool {
+            if ($stats['created'] >= $cap) {
+                $stats['capped'] = true;
+                return false;
             }
 
-            $link = PublicLink::frequencyShow($frequency->schoolclass, $frequency->student->id);
+            $row = $outbox->queue($mailable, $recipient, null, $this->idempotencyKey($mailClass, $recipient, $scope));
+            $row->wasRecentlyCreated ? $stats['created']++ : $stats['reused']++;
 
-            foreach($frequency->schoolclass->instructors as $docente){
-                if(empty($docente->codema)){
+            return true;
+        };
+
+        Frequency::whereIn('id', $ids)->chunkById($this->batchChunkSize(), function ($frequencies) use ($enqueue, $mailtemplate) {
+            foreach($frequencies as $frequency){
+                $ativa = $frequency->schoolclass?->selections()
+                    ->where('student_id', $frequency->student_id)
+                    ->where('sitatl', 'Ativo')
+                    ->exists();
+
+                if(!$ativa){
                     continue;
                 }
 
-                app(MailOutboxService::class)->queue(
-                    new NotifyInstructorAboutAttendanceRecord($frequency, $link, $mailtemplate, $docente),
-                    $docente->codema
-                );
+                $link = PublicLink::frequencyShow($frequency->schoolclass, $frequency->student->id);
+
+                foreach($frequency->schoolclass->instructors as $docente){
+                    if(empty($docente->codema)){
+                        continue;
+                    }
+
+                    $queued = $enqueue(
+                        new NotifyInstructorAboutAttendanceRecord($frequency, $link, $mailtemplate, $docente),
+                        $docente->codema,
+                        NotifyInstructorAboutAttendanceRecord::class,
+                        'frequency:'.$frequency->getKey().':instructor:'.$docente->codpes.':template:'.$mailtemplate->getKey()
+                    );
+
+                    if (! $queued) {
+                        return false;
+                    }
+                }
             }
-        }
-        Session::flash('alert-info', 'Os emails foram adicionados a fila e serão enviados assim que possível');
+
+            return true;
+        });
+
+        $this->flashDispatchResult($stats);
         return back();
     }
 
@@ -308,24 +374,53 @@ class EmailController extends Controller
             return back();
         }
 
-        foreach($validated["selections_id"] as $id){
-            $selection = Selection::find($id);
-
-            if(!$selection || empty($selection->student->codema)){
-                continue;
-            }
-
-            app(MailOutboxService::class)->queue(
-                new NotifyStudentAboutSelfEvaluation(
-                    $selection,
-                    PublicLink::selfEvaluationCreate($selection),
-                    $mailtemplate
-                ),
-                $selection->student->codema
-            );
+        if (! $this->withinBatchCap($validated["selections_id"])) {
+            return back();
         }
 
-        Session::flash('alert-info', 'Os emails foram adicionados a fila e serão enviados assim que possível');
+        $outbox = app(MailOutboxService::class);
+        $ids = array_values(array_unique($validated["selections_id"]));
+        $stats = $this->newDispatchStats();
+        $cap = $this->batchCap();
+
+        $enqueue = function ($mailable, string $recipient, string $mailClass, string $scope) use ($outbox, &$stats, $cap): bool {
+            if ($stats['created'] >= $cap) {
+                $stats['capped'] = true;
+                return false;
+            }
+
+            $row = $outbox->queue($mailable, $recipient, null, $this->idempotencyKey($mailClass, $recipient, $scope));
+            $row->wasRecentlyCreated ? $stats['created']++ : $stats['reused']++;
+
+            return true;
+        };
+
+        Selection::whereIn('id', $ids)->chunkById($this->batchChunkSize(), function ($selections) use ($enqueue, $mailtemplate) {
+            foreach($selections as $selection){
+                if(empty($selection->student->codema)){
+                    continue;
+                }
+
+                $queued = $enqueue(
+                    new NotifyStudentAboutSelfEvaluation(
+                        $selection,
+                        PublicLink::selfEvaluationCreate($selection),
+                        $mailtemplate
+                    ),
+                    $selection->student->codema,
+                    NotifyStudentAboutSelfEvaluation::class,
+                    'selection:'.$selection->getKey().':template:'.$mailtemplate->getKey()
+                );
+
+                if (! $queued) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        $this->flashDispatchResult($stats);
         return back();
     }
 
@@ -344,27 +439,128 @@ class EmailController extends Controller
             return back();
         }
 
-        foreach($validated["selections_id"] as $id){
-            $selection = Selection::find($id);
+        if (! $this->withinBatchCap($validated["selections_id"])) {
+            return back();
+        }
 
-            if(!$selection || $selection->sitatl !== 'Ativo'){
-                continue;
+        $outbox = app(MailOutboxService::class);
+        $ids = array_values(array_unique($validated["selections_id"]));
+        $stats = $this->newDispatchStats();
+        $cap = $this->batchCap();
+
+        $enqueue = function ($mailable, string $recipient, string $mailClass, string $scope) use ($outbox, &$stats, $cap): bool {
+            if ($stats['created'] >= $cap) {
+                $stats['capped'] = true;
+                return false;
             }
 
-            $link = PublicLink::instructorEvaluationCreate($selection);
+            $row = $outbox->queue($mailable, $recipient, null, $this->idempotencyKey($mailClass, $recipient, $scope));
+            $row->wasRecentlyCreated ? $stats['created']++ : $stats['reused']++;
 
-            foreach($selection->schoolclass->instructors as $docente){
-                if(empty($docente->codema)){
+            return true;
+        };
+
+        Selection::whereIn('id', $ids)->chunkById($this->batchChunkSize(), function ($selections) use ($enqueue, $mailtemplate) {
+            foreach($selections as $selection){
+                if($selection->sitatl !== 'Ativo'){
                     continue;
                 }
 
-                app(MailOutboxService::class)->queue(
-                    new NotifyInstructorAboutEvaluation($selection, $link, $mailtemplate, $docente),
-                    $docente->codema
-                );
+                $link = PublicLink::instructorEvaluationCreate($selection);
+
+                foreach($selection->schoolclass->instructors as $docente){
+                    if(empty($docente->codema)){
+                        continue;
+                    }
+
+                    $queued = $enqueue(
+                        new NotifyInstructorAboutEvaluation($selection, $link, $mailtemplate, $docente),
+                        $docente->codema,
+                        NotifyInstructorAboutEvaluation::class,
+                        'selection:'.$selection->getKey().':instructor:'.$docente->codpes.':template:'.$mailtemplate->getKey()
+                    );
+
+                    if (! $queued) {
+                        return false;
+                    }
+                }
             }
-        }
-        Session::flash('alert-info', 'Os emails foram adicionados a fila e serão enviados assim que possível');
+
+            return true;
+        });
+
+        $this->flashDispatchResult($stats);
         return back();
+    }
+
+    private function batchChunkSize(): int
+    {
+        return max(1, (int) config('queue.batch.chunk_size', 100));
+    }
+
+    private function batchCap(): int
+    {
+        return max(1, (int) config('queue.batch.max_per_dispatch', 500));
+    }
+
+    /**
+     * @return array{created: int, reused: int, capped: bool}
+     */
+    private function newDispatchStats(): array
+    {
+        return ['created' => 0, 'reused' => 0, 'capped' => false];
+    }
+
+    /**
+     * Guarda de entrada: recusa o disparo quando a quantidade de registros
+     * enviados pelo usuário já excede o teto. O teto de destinatários
+     * enfileirados é aplicado separadamente em cada `$enqueue`, então uma
+     * única turma com vários docentes/alunos também respeita o limite
+     * (DTC-006 / FIS-003).
+     */
+    private function withinBatchCap(array $ids): bool
+    {
+        $cap = $this->batchCap();
+
+        if (count(array_unique($ids)) > $cap) {
+            Session::flash('alert-warning', 'Selecione no máximo '.$cap.' registros por disparo.');
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array{created: int, reused: int, capped: bool} $stats
+     */
+    private function flashDispatchResult(array $stats): void
+    {
+        if ($stats['created'] > 0) {
+            $message = $stats['created'].' e-mail(s) adicionado(s) à fila de envio.';
+
+            if ($stats['reused'] > 0) {
+                $message .= ' '.$stats['reused'].' já estavam na fila e foram reaproveitados.';
+            }
+
+            if ($stats['capped']) {
+                $message .= ' O teto de destinatários deste disparo foi atingido; reexecute para continuar os restantes.';
+            }
+
+            Session::flash('alert-info', $message);
+            return;
+        }
+
+        Session::flash('alert-warning', 'Nenhum envio novo: todos os destinatários deste disparo já estavam na fila.');
+    }
+
+    private function idempotencyKey(string $mailClass, string $recipient, string $scope): string
+    {
+        // A janela diária preserva a idempotência da reexecução imediata do
+        // mesmo lote (CTN-038), mas libera um novo disparo manual legítimo em
+        // outro dia. Sem janela, a retenção de 365 dias da outbox bloquearia
+        // reenvios legítimos com flash de sucesso enganoso (FIS-001).
+        $window = now()->format('Y-m-d');
+
+        return 'trigger:'.hash('sha256', implode('|', [$mailClass, $recipient, $scope, $window]));
     }
 }

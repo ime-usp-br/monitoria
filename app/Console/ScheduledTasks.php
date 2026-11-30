@@ -17,6 +17,7 @@ use App\Services\MailOutboxService;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use App\Support\PublicLink;
 
@@ -76,13 +77,22 @@ class ScheduledTasks
         $emails = MailTemplate::where('active', true)->where('sending_frequency', '!=', 'Manual')->get();
 
         foreach ($emails as $email) {
+            // Retomada determinística (FIS-002): um disparo truncado no teto de
+            // destinatários fica marcado como pendente dentro da sua janela de
+            // idempotência e é continuado nas execuções seguintes, mesmo que a
+            // condição de data/hora já não esteja mais satisfeita.
+            if ($this->isPending($email)) {
+                $this->dispatchScheduled($email);
+                continue;
+            }
+
             if ($email->sending_frequency == 'Única') {
                 if ($this->isDueOnDate($email->sending_date, $email->sending_hour)) {
-                    $this->sendEmail($email);
+                    $this->dispatchScheduled($email);
                 }
             } elseif ($email->sending_frequency == 'Mensal') {
                 if ((int) now()->day === min((int) $email->sending_date, now()->daysInMonth) && now()->format('H:i') === $email->sending_hour) {
-                    $this->sendEmail($email);
+                    $this->dispatchScheduled($email);
                 }
             } elseif ($email->sending_frequency == 'Inicio do período de avaliação') {
                 $days = (int) $email->sending_date;
@@ -91,7 +101,7 @@ class ScheduledTasks
                 foreach ($schoolterms as $st) {
                     $day = Carbon::createFromFormat('d/m/Y', $st->start_date_evaluations)->addDays($days)->format('d/m/Y');
                     if ($this->isDueOnDate($day, $email->sending_hour)) {
-                        $this->sendEmail($email);
+                        $this->dispatchScheduled($email);
                     }
                 }
             } elseif ($email->sending_frequency == 'Final do período de avaliação') {
@@ -101,10 +111,24 @@ class ScheduledTasks
                 foreach ($schoolterms as $st) {
                     $day = Carbon::createFromFormat('d/m/Y', $st->end_date_evaluations)->subDays($days)->format('d/m/Y');
                     if ($this->isDueOnDate($day, $email->sending_hour)) {
-                        $this->sendEmail($email);
+                        $this->dispatchScheduled($email);
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Executa o disparo e mantém o marcador de retomada coerente: enquanto o
+     * lote truncar, a janela fica pendente; quando o teto deixa de truncar,
+     * a pendência é limpa.
+     */
+    private function dispatchScheduled(MailTemplate $email): void
+    {
+        if ($this->sendEmail($email)) {
+            $this->markPending($email);
+        } else {
+            $this->clearPending($email);
         }
     }
 
@@ -140,9 +164,19 @@ class ScheduledTasks
         @file_put_contents($path, now()->toIso8601String());
     }
 
-    public function sendEmail(MailTemplate $mailtemplate): void
+    /**
+     * Executa um disparo agendado e informa se ele foi truncado pelo teto de
+     * destinatários (DTC-006 / CTN-039). O teto conta destinatários realmente
+     * enfileirados (`wasRecentlyCreated`), então a reexecução dentro da mesma
+     * janela de idempotência retoma os restantes em vez de repetir os já
+     * enfileirados (FIS-002 / FIS-003).
+     */
+    public function sendEmail(MailTemplate $mailtemplate): bool
     {
         $outbox = app(MailOutboxService::class);
+        $cap = $this->batchCap();
+        $created = 0;
+        $stats = ['visited' => 0, 'total' => 0, 'truncated' => false];
 
         if ($mailtemplate->mail_class == 'NotifyInstructorAboutAttendanceRecord') {
             $frequencies = Frequency::whereHas('schoolclass.schoolterm', function ($query) {
@@ -150,88 +184,282 @@ class ScheduledTasks
             })->whereHas('schoolclass.selections', function ($query) {
                 $query->where('sitatl', 'Ativo')
                     ->whereColumn('selections.school_class_id', 'frequencies.school_class_id');
-            })->where('month', now()->month)->where('registered', false)->get();
+            })->where('month', now()->month)->where('registered', false);
 
-            foreach ($frequencies as $frequency) {
+            $stats = $this->eachBatched($frequencies, function (Frequency $frequency) use ($outbox, $mailtemplate, &$created, $cap) {
                 $ativa = $frequency->schoolclass->selections()
                     ->where('student_id', $frequency->student_id)
                     ->where('sitatl', 'Ativo')
                     ->exists();
 
                 if (! $ativa) {
-                    continue;
+                    return;
                 }
 
                 $link = PublicLink::frequencyShow($frequency->schoolclass, $frequency->student->id);
 
                 foreach ($frequency->schoolclass->instructors as $instructor) {
-                    if ($instructor->codema) {
-                        $outbox->queue(
-                            new NotifyInstructorAboutAttendanceRecord($frequency, $link, $mailtemplate, $instructor),
-                            $instructor->codema
-                        );
+                    if (! $instructor->codema) {
+                        continue;
+                    }
+
+                    if ($created >= $cap) {
+                        return false;
+                    }
+
+                    $row = $outbox->queue(
+                        new NotifyInstructorAboutAttendanceRecord($frequency, $link, $mailtemplate, $instructor),
+                        $instructor->codema,
+                        null,
+                        $this->idempotencyKey(
+                            NotifyInstructorAboutAttendanceRecord::class,
+                            $instructor->codema,
+                            'frequency:'.$frequency->getKey().':instructor:'.$instructor->codpes.':'.$mailtemplate->getKey(),
+                            $mailtemplate
+                        )
+                    );
+
+                    if ($row->wasRecentlyCreated) {
+                        $created++;
                     }
                 }
-            }
+            });
         } elseif ($mailtemplate->mail_class == 'NotifyInstructorAboutSelectAssistant') {
-            $schoolclasses = SchoolClass::whereInOpenSchoolTerm()->whereHas('selections')->get();
+            $schoolclasses = SchoolClass::whereInOpenSchoolTerm()->whereHas('selections');
 
-            foreach ($schoolclasses as $schoolclass) {
+            $stats = $this->eachBatched($schoolclasses, function (SchoolClass $schoolclass) use ($outbox, $mailtemplate, &$created, $cap) {
                 foreach ($schoolclass->instructors as $instructor) {
-                    if ($instructor->codema) {
-                        $outbox->queue(new NotifyInstructorAboutSelectAssistant($schoolclass, $mailtemplate), $instructor->codema);
+                    if (! $instructor->codema) {
+                        continue;
                     }
-                }
-            }
-        } elseif ($mailtemplate->mail_class == 'NotifySelectStudent') {
-            $schoolclasses = SchoolClass::whereInOpenSchoolTerm()->whereHas('selections')->get();
 
-            foreach ($schoolclasses as $schoolclass) {
-                foreach ($schoolclass->selections as $selection) {
-                    if ($selection->student?->codema) {
-                        $outbox->queue(
-                            new NotifySelectStudent($selection->student, $schoolclass, $mailtemplate),
-                            $selection->student->codema
-                        );
+                    if ($created >= $cap) {
+                        return false;
+                    }
+
+                    $row = $outbox->queue(
+                        new NotifyInstructorAboutSelectAssistant($schoolclass, $mailtemplate),
+                        $instructor->codema,
+                        null,
+                        $this->idempotencyKey(
+                            NotifyInstructorAboutSelectAssistant::class,
+                            $instructor->codema,
+                            'schoolclass:'.$schoolclass->getKey().':instructor:'.$instructor->codpes.':'.$mailtemplate->getKey(),
+                            $mailtemplate
+                        )
+                    );
+
+                    if ($row->wasRecentlyCreated) {
+                        $created++;
                     }
                 }
-            }
+            });
+        } elseif ($mailtemplate->mail_class == 'NotifySelectStudent') {
+            $schoolclasses = SchoolClass::whereInOpenSchoolTerm()->whereHas('selections');
+
+            $stats = $this->eachBatched($schoolclasses, function (SchoolClass $schoolclass) use ($outbox, $mailtemplate, &$created, $cap) {
+                foreach ($schoolclass->selections as $selection) {
+                    if (! $selection->student?->codema) {
+                        continue;
+                    }
+
+                    if ($created >= $cap) {
+                        return false;
+                    }
+
+                    $row = $outbox->queue(
+                        new NotifySelectStudent($selection->student, $schoolclass, $mailtemplate),
+                        $selection->student->codema,
+                        null,
+                        $this->idempotencyKey(
+                            NotifySelectStudent::class,
+                            $selection->student->codema,
+                            'selection:'.$selection->getKey().':'.$mailtemplate->getKey(),
+                            $mailtemplate
+                        )
+                    );
+
+                    if ($row->wasRecentlyCreated) {
+                        $created++;
+                    }
+                }
+            });
         } elseif ($mailtemplate->mail_class == 'NotifyStudentAboutSelfEvaluation') {
             $selections = Selection::whereHas('schoolclass.schoolterm', function ($query) {
                 $query->where('id', SchoolTerm::getSchoolTermInEvaluationPeriod()->id ?? '');
-            })->where('sitatl', 'Ativo')->doesntHave('selfevaluation')->get();
+            })->where('sitatl', 'Ativo')->doesntHave('selfevaluation');
 
-            foreach ($selections as $selection) {
-                if ($selection->student?->codema) {
-                    $outbox->queue(
-                        new NotifyStudentAboutSelfEvaluation(
-                            $selection,
-                            PublicLink::selfEvaluationCreate($selection),
-                            $mailtemplate
-                        ),
-                        $selection->student->codema
-                    );
+            $stats = $this->eachBatched($selections, function (Selection $selection) use ($outbox, $mailtemplate, &$created, $cap) {
+                if (! $selection->student?->codema) {
+                    return;
                 }
-            }
+
+                if ($created >= $cap) {
+                    return false;
+                }
+
+                $row = $outbox->queue(
+                    new NotifyStudentAboutSelfEvaluation(
+                        $selection,
+                        PublicLink::selfEvaluationCreate($selection),
+                        $mailtemplate
+                    ),
+                    $selection->student->codema,
+                    null,
+                    $this->idempotencyKey(
+                        NotifyStudentAboutSelfEvaluation::class,
+                        $selection->student->codema,
+                        'selection:'.$selection->getKey().':'.$mailtemplate->getKey(),
+                        $mailtemplate
+                    )
+                );
+
+                if ($row->wasRecentlyCreated) {
+                    $created++;
+                }
+            });
         } elseif ($mailtemplate->mail_class == 'NotifyInstructorAboutEvaluation') {
             $selections = Selection::whereHas('schoolclass.schoolterm', function ($query) {
                 $query->where('id', SchoolTerm::getSchoolTermInEvaluationPeriod()->id ?? '');
-            })->where('sitatl', 'Ativo')->doesntHave('instructorevaluation')->get();
+            })->where('sitatl', 'Ativo')->doesntHave('instructorevaluation');
 
-            foreach ($selections as $selection) {
+            $stats = $this->eachBatched($selections, function (Selection $selection) use ($outbox, $mailtemplate, &$created, $cap) {
                 $link = PublicLink::instructorEvaluationCreate($selection);
 
                 foreach ($selection->schoolclass->instructors as $instructor) {
-                    if ($instructor->codema) {
-                        $outbox->queue(
-                            new NotifyInstructorAboutEvaluation($selection, $link, $mailtemplate, $instructor),
-                            $instructor->codema
-                        );
+                    if (! $instructor->codema) {
+                        continue;
+                    }
+
+                    if ($created >= $cap) {
+                        return false;
+                    }
+
+                    $row = $outbox->queue(
+                        new NotifyInstructorAboutEvaluation($selection, $link, $mailtemplate, $instructor),
+                        $instructor->codema,
+                        null,
+                        $this->idempotencyKey(
+                            NotifyInstructorAboutEvaluation::class,
+                            $instructor->codema,
+                            'selection:'.$selection->getKey().':instructor:'.$instructor->codpes.':'.$mailtemplate->getKey(),
+                            $mailtemplate
+                        )
+                    );
+
+                    if ($row->wasRecentlyCreated) {
+                        $created++;
                     }
                 }
-            }
+            });
         }
+
+        if ($stats['truncated']) {
+            // Sem rastro, os destinatários excedentes ficariam perdidos para
+            // frequências 'Única'/'Mensal', cuja condição de data/hora só vale
+            // por um minuto (FIS-002).
+            Log::warning('Disparo agendado truncado no teto de destinatários; o restante será retomado na mesma janela de idempotência.', [
+                'mail_template_id' => $mailtemplate->getKey(),
+                'mail_class' => $mailtemplate->mail_class,
+                'sending_frequency' => $mailtemplate->sending_frequency,
+                'visited' => $stats['visited'],
+                'total' => $stats['total'],
+                'created' => $created,
+                'cap' => $cap,
+            ]);
+        }
+
+        return $stats['truncated'];
     }
+
+    /**
+     * Processa uma consulta em blocos com teto explícito de destinatários
+     * (DTC-006/CTN-039).
+     *
+     * O callback recebe um registro por vez e retorna `false` para interromper
+     * o chunking (teto atingido); assim uma execução nunca carrega a coleção
+     * inteira nem ultrapassa `queue.batch.max_per_dispatch` destinatários.
+     *
+     * @return array{visited: int, total: int, truncated: bool}
+     */
+    private function eachBatched($query, callable $callback): array
+    {
+        $chunkSize = max(1, (int) config('queue.batch.chunk_size', 100));
+        $visited = 0;
+        $stopped = false;
+        $total = (clone $query)->count();
+
+        $query->chunkById($chunkSize, function ($rows) use (&$visited, &$stopped, $callback) {
+            foreach ($rows as $row) {
+                $visited++;
+
+                if ($callback($row) === false) {
+                    $stopped = true;
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        return [
+            'visited' => $visited,
+            'total' => $total,
+            'truncated' => $stopped,
+        ];
+    }
+
+    private function batchCap(): int
+    {
+        return max(1, (int) config('queue.batch.max_per_dispatch', 500));
+    }
+
+    private function pendingKey(MailTemplate $template): string
+    {
+        return 'monitoria:scheduled-pending:'.$template->getKey().':'.$this->idempotencyWindow($template);
+    }
+
+    private function markPending(MailTemplate $template): void
+    {
+        Cache::put($this->pendingKey($template), true, $this->pendingTtl($template));
+    }
+
+    private function clearPending(MailTemplate $template): void
+    {
+        Cache::forget($this->pendingKey($template));
+    }
+
+    private function isPending(MailTemplate $template): bool
+    {
+        return (bool) Cache::get($this->pendingKey($template), false);
+    }
+
+    private function pendingTtl(MailTemplate $template): \DateTimeInterface
+    {
+        return match ($template->sending_frequency) {
+            'Mensal' => now()->endOfMonth(),
+            'Única' => now()->addYear(),
+            default => now()->endOfDay(),
+        };
+    }
+
+    private function idempotencyWindow(MailTemplate $template): string
+    {
+        return match ($template->sending_frequency) {
+            'Mensal' => now()->format('Y-m'),
+            'Única' => 'once',
+            default => now()->format('Y-m-d'),
+        };
+    }
+
+    private function idempotencyKey(string $mailClass, string $recipient, string $scope, MailTemplate $template): string
+    {
+        // A janela evita que uma frequência legítima (mensal/diária) seja
+        // bloqueada para sempre pela idempotência, mas mantém a reexecução do
+        // mesmo disparo sem duplicar envios (CTN-038).
+        return 'scheduled:'.hash('sha256', implode('|', [$mailClass, $recipient, $scope, $this->idempotencyWindow($template)]));
+    }
+
 
     private function isDueOnDate(?string $date, ?string $hour): bool
     {
