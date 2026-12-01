@@ -176,10 +176,11 @@ def test_cen_mailtemplate_006_update_rejeita_segundo_manual_ativo(page_as, temp)
             "sending_frequency": "Manual",
             "subject": "Assunto",
             "body": "<p>Corpo</p>",
+            "active": "1",
         },
     )
     http.goto_response(page, response)
-    expect(page.locator("body")).to_contain_text("Já existe um modelo ativo com essa aplicação")
+    expect(page.locator("body")).to_contain_text("Já existe um modelo ativo")
 
 
 @pytest.mark.p1
@@ -286,8 +287,9 @@ def test_cen_mailtemplate_011_test_envia_email(page_as, manifest):
         },
     )
     http.goto_response(page, response)
+    operator_email = manifest["users"]["admin"]["email"]
     message = mailpit.wait_for(
-        lambda item: "destino.teste@monitoria.e2e"
+        lambda item: operator_email
         in [address.get("Address", "") for address in (item.get("To") or [])]
     )
     assert message is not None

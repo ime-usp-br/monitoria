@@ -169,7 +169,7 @@ def test_ui_legacy_modal_remocao_define_action_do_form(page_as, manifest, temp):
         wait_until="domcontentloaded",
     )
 
-    trigger = f'a[data-target="#deleteSchoolClassModal{class_id}"]'
+    trigger = f'button[data-target="#deleteSchoolClassModal{class_id}"]'
     modal = f"#deleteSchoolClassModal{class_id}"
     _open_modal(page, trigger, modal)
 
@@ -184,10 +184,12 @@ def test_ui_legacy_modal_remocao_define_action_do_form(page_as, manifest, temp):
 def test_ui_legacy_modal_revogacao_define_action_do_form(page_as):
     page = page_as("admin")
     page.goto(f"{BASE_URL}/tutors", wait_until="domcontentloaded")
+    page.wait_for_selector("html[data-modal-focus='ready']")
 
     _open_modal(page, ".btn-revokeModal:not([disabled])", "#revokeModal")
 
     form = page.locator("#revokeModal #revokeForm")
+    expect(form).to_have_attribute("action", re.compile(r"/tutors/revoke/\d+$"))
     action = form.get_attribute("action")
     assert action is not None and re.search(r"/tutors/revoke/\d+$", action), f"action={action!r}"
     method = form.locator("input[name='_method']").get_attribute("value")

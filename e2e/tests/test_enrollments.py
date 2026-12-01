@@ -99,8 +99,10 @@ def test_cen_enrollment_007_guarda_respeitada_no_limite(page_as, manifest):
 
 
 @pytest.mark.p0
-def test_cen_enrollment_008_store_inscreve_todas_da_mesma_coddis(page_as, manifest, temp):
+def test_cen_enrollment_008_store_mantem_uma_inscricao_logica_por_coddis(page_as, manifest, temp):
     target = manifest["classes"]["mac_b"]
+    student_id = manifest["students"]["160004"]
+    term_id = manifest["terms"]["open"]["id"]
     page = page_as("aluno_concluido")
     page.goto(BASE_URL)
     response = _enroll_student(page, target["id"])
@@ -109,12 +111,22 @@ def test_cen_enrollment_008_store_inscreve_todas_da_mesma_coddis(page_as, manife
     rows = db.fetch_all(
         "select e.id, c.coddis from enrollments e join school_classes c on c.id=e.school_class_id "
         "where e.student_id=%s and c.school_term_id=%s and c.coddis=%s",
-        (manifest["students"]["160004"], manifest["terms"]["open"]["id"], "MAC0101"),
+        (student_id, term_id, "MAC0101"),
     )
     for row in rows:
         temp.append(("delete from enrollments where id=%s", (row["id"],)))
-    assert len(rows) == 3
+    assert len(rows) == 1
     assert {row["coddis"] for row in rows} == {"MAC0101"}
+    assert db.scalar(
+        "select count(*) from enrollment_disciplines "
+        "where student_id=%s and school_term_id=%s and discipline_id=%s and vigente=1",
+        (student_id, term_id, "MAC0101"),
+    ) == 1
+    assert db.scalar(
+        "select enrollment_id from enrollment_disciplines "
+        "where student_id=%s and school_term_id=%s and discipline_id=%s and vigente=1",
+        (student_id, term_id, "MAC0101"),
+    ) == rows[0]["id"]
 
 
 @pytest.mark.p0
@@ -149,19 +161,19 @@ def test_cen_enrollment_010_validacao_do_formulario(page_as, manifest):
         page,
         "abc",
         preferencia_horario="",
-        observacoes="x" * 65501,
+        observacoes="x" * 16384,
         **{"scholarships[]": "999"},
     )
     http.goto_response(page, response)
     body = page.locator("body").inner_text()
     assert "O campo turma deve ser um número" in body
     assert "O campo preferência de horário é obrigatório" in body
-    assert "O campo observações não pode ter mais de 65500 caracteres" in body
+    assert "O campo observações não pode ter mais de 16383 caracteres" in body
     assert "O valor selecionado em bolsas é inválido" in body
 
 
 @pytest.mark.p0
-def test_cen_enrollment_011_update_propaga_mesma_coddis(page_as, manifest, temp):
+def test_cen_enrollment_011_update_atinge_a_inscricao_vigente_da_coddis(page_as, manifest, temp):
     student = manifest["students"]["160003"]
     mac_a = manifest["classes"]["mac_a"]["id"]
     mac_b = manifest["classes"]["mac_b"]["id"]
@@ -179,21 +191,23 @@ def test_cen_enrollment_011_update_propaga_mesma_coddis(page_as, manifest, temp)
     http.goto_response(page, response)
 
     rows = db.fetch_all(
-        "select preferencia_horario, disponibilidade_noturno from enrollments "
+        "select school_class_id, preferencia_horario, disponibilidade_noturno from enrollments "
         "where student_id=%s and school_class_id in (%s, %s)",
         (student, mac_a, mac_b),
     )
+    by_class = {row["school_class_id"]: row for row in rows}
     assert len(rows) == 2
-    assert all(row["preferencia_horario"] == "Noturno" for row in rows)
-    assert all(row["disponibilidade_noturno"] == 1 for row in rows)
+    assert by_class[mac_a]["preferencia_horario"] == "Diurno"
+    assert by_class[mac_a]["disponibilidade_noturno"] == 0
+    assert by_class[mac_b]["preferencia_horario"] == "Noturno"
+    assert by_class[mac_b]["disponibilidade_noturno"] == 1
 
 
 @pytest.mark.p1
 def test_cen_enrollment_012_update_normaliza_booleanos(page_as, manifest, temp):
     student = manifest["students"]["160003"]
     mac_b = manifest["classes"]["mac_b"]["id"]
-    state.add_enrollment(temp, student_id=student, class_id=mac_b)
-    enrollment_id = _enrollment_id(manifest, "160003", "mac_a")
+    enrollment_id = state.add_enrollment(temp, student_id=student, class_id=mac_b)
 
     page = page_as("aluno_sem_historico")
     page.goto(BASE_URL)

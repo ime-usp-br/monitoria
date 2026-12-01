@@ -95,6 +95,9 @@ def test_cen_a11y_004_limites_e_mensagem_real_de_validacao(page_as):
     expect(page.locator("#year")).to_be_visible()
     expect(page.locator("input#started_at")).to_have_attribute("placeholder", "dd/mm/aaaa")
 
+    # Desabilita a validação nativa apenas neste envio para exercitar a
+    # mensagem real devolvida pelo Form Request no servidor.
+    page.locator("#public_notice_file").evaluate("input => { input.form.noValidate = true; }")
     page.get_by_role("button", name="Cadastrar").click()
     page.wait_for_load_state("domcontentloaded")
 

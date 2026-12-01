@@ -130,6 +130,29 @@ def add_enrollment(temp, *, student_id: int, class_id: int, voluntario: int = 0)
         ),
     )
     temp.append(("delete from enrollments where id=%s", (enrollment_id,)))
+
+    class_row = db.fetch_one(
+        "select coddis, school_term_id from school_classes where id=%s", (class_id,)
+    )
+    db.execute(
+        "update enrollment_disciplines set vigente=null "
+        "where student_id=%s and school_term_id=%s and discipline_id=%s and vigente=1",
+        (student_id, class_row["school_term_id"], class_row["coddis"]),
+    )
+    db.insert(
+        "insert into enrollment_disciplines "
+        "(enrollment_id, discipline_id, student_id, school_term_id, vigente, created_at, updated_at) "
+        "values (%s, %s, %s, %s, 1, %s, %s)",
+        (
+            enrollment_id,
+            class_row["coddis"],
+            student_id,
+            class_row["school_term_id"],
+            _now(),
+            _now(),
+        ),
+    )
+
     return enrollment_id
 
 

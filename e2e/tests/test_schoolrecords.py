@@ -83,10 +83,21 @@ def test_cen_schoolrecord_004_update_substitui_arquivo(page_as, manifest, temp):
     )
     http.goto_response(page, response)
 
-    updated = db.fetch_one("select file_path from school_records where id=%s", (row["id"],))
-    assert updated["file_path"] != row["file_path"]
+    records = db.fetch_all(
+        "select id, file_path, version, is_current from school_records "
+        "where student_id=%s and schoolterm_id=%s order by version",
+        (manifest["students"]["160001"], manifest["terms"]["open"]["id"]),
+    )
+    assert len(records) == 2
+    assert records[0]["id"] == row["id"]
+    assert records[0]["file_path"] == row["file_path"]
+    assert records[0]["is_current"] == 0
+    current = records[1]
+    assert current["version"] == 2
+    assert current["is_current"] == 1
+    assert current["file_path"] != row["file_path"]
     assert db.scalar(
-        "select count(*) from school_records where student_id=%s and schoolterm_id=%s",
+        "select count(*) from school_records where student_id=%s and schoolterm_id=%s and is_current=1",
         (manifest["students"]["160001"], manifest["terms"]["open"]["id"]),
     ) == 1
 

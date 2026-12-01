@@ -236,30 +236,28 @@ def test_cen_selfeval_013_show_dono_ou_permissao(page_as, manifest):
 
 @pytest.mark.p1
 def test_cen_selfeval_014_edit_update_restrito_ao_dono(page_as, manifest, temp):
-    evaluation_id = manifest["self_evaluations"]["concluido"]
-    original = db.fetch_one("select student_amount, homework_amount, workload from self_evaluations where id=%s", (evaluation_id,))
-    temp.append(
-        (
-            "update self_evaluations set student_amount=%s, homework_amount=%s, workload=%s where id=%s",
-            (original["student_amount"], original["homework_amount"], original["workload"], evaluation_id),
-        )
+    evaluation_id = state.add_self_evaluation(
+        temp,
+        selection_id=manifest["selections"]["ativo"]["id"],
+        comments="Autoavaliação temporária E2E",
     )
 
     outsider = page_as("aluno_com_historico")
     outsider.goto(f"{BASE_URL}/selfevaluations/{evaluation_id}/edit")
     expect(outsider.locator("body")).to_contain_text("Essa monitoria não pertence a você")
 
-    owner = page_as("aluno_concluido")
+    owner = page_as("aluno_monitor")
     assert owner.goto(f"{BASE_URL}/selfevaluations/{evaluation_id}/edit").status == 200
     owner.goto(f"{BASE_URL}/students/selfevaluations")
     response = http.submit(
         owner,
         "PUT",
         f"/selfevaluations/{evaluation_id}",
-        {"student_amount": "5", "homework_amount": "2", "workload": "6"},
+        {"student_amount": "5", "homework_amount": "2", "workload": "2"},
     )
     http.goto_response(owner, response)
     assert db.scalar("select student_amount from self_evaluations where id=%s", (evaluation_id,)) == 5
+    assert db.scalar("select workload from self_evaluations where id=%s", (evaluation_id,)) == 2
 
 
 # --- Avaliação do docente -----------------------------------------------
@@ -409,9 +407,11 @@ def test_cen_inseval_009_show_dono_ou_permissao(page_as, manifest):
 
 @pytest.mark.p1
 def test_cen_inseval_010_edit_update_restrito_ao_instrutor(page_as, manifest, temp):
-    evaluation_id = manifest["instructor_evaluations"]["concluido"]
-    original = db.fetch_one("select overall from instructor_evaluations where id=%s", (evaluation_id,))
-    temp.append(("update instructor_evaluations set overall=%s where id=%s", (original["overall"], evaluation_id)))
+    evaluation_id = state.add_instructor_evaluation(
+        temp,
+        selection_id=manifest["selections"]["ativo"]["id"],
+        comments="Avaliação temporária E2E",
+    )
 
     outsider = page_as("docente_sem_turma")
     outsider.goto(f"{BASE_URL}/instructorevaluations/{evaluation_id}/edit")

@@ -87,9 +87,13 @@ class ReplicadoService
             try {
                 $nome = Pessoa::obterNome($codpes);
 
-                return $nome === null || $nome === ''
-                    ? ReplicadoResult::notFound()
-                    : ReplicadoResult::ok(PessoaData::fromRow(['codpes' => $codpes, 'nompes' => $nome]));
+                // O pacote devolve [] (e não null) quando o codpes não existe;
+                // PessoaData só aceita string, então normalizamos para notFound.
+                if (! is_string($nome) || trim($nome) === '') {
+                    return ReplicadoResult::notFound();
+                }
+
+                return ReplicadoResult::ok(PessoaData::fromRow(['codpes' => $codpes, 'nompes' => $nome]));
             } catch (Throwable $exception) {
                 Log::warning('Replicado indisponível ao obter nome.', ['error' => $exception->getMessage()]);
 

@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\ClassSchedule;
 use App\Models\Department;
 use App\Models\Enrollment;
+use App\Models\EnrollmentDiscipline;
 use App\Models\Frequency;
 use App\Models\Instructor;
 use App\Models\InstructorEvaluation;
@@ -379,6 +380,10 @@ class E2eSeed extends Command
                     'observacoes' => 'Inscrição E2E',
                 ]
             );
+
+            // Mantém no seed a mesma invariante da aplicação: uma única linha
+            // vigente por aluno/disciplina/período.
+            EnrollmentDiscipline::recordCurrent($enrollment);
 
             $this->manifest['enrollments'][$definition['student'].'-'.$definition['class']] = $enrollment->id;
         }

@@ -592,7 +592,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_enrollments.py
-    nodeid: "tests/test_enrollments.py::test_cen_enrollment_008_store_inscreve_todas_da_mesma_coddis[chromium]"
+    nodeid: "tests/test_enrollments.py::test_cen_enrollment_008_store_mantem_uma_inscricao_logica_por_coddis[chromium]"
     status: implemented
   - cen: CEN-ENROLLMENT-009
     module: ENROLLMENT
@@ -613,7 +613,7 @@ scenarios:
     type: ui
     priority: p0
     test: tests/test_enrollments.py
-    nodeid: "tests/test_enrollments.py::test_cen_enrollment_011_update_propaga_mesma_coddis[chromium]"
+    nodeid: "tests/test_enrollments.py::test_cen_enrollment_011_update_atinge_a_inscricao_vigente_da_coddis[chromium]"
     status: implemented
   - cen: CEN-ENROLLMENT-012
     module: ENROLLMENT

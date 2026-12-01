@@ -62,7 +62,9 @@ def test_membro_de_outro_departamento_nao_elege(page_as, manifest, temp):
         manifest, temp, student="160001", coddis="MAC0988", codtur="20990032"
     )
     page = page_as("membro_comissao_mae")
-    page.goto(f"{BASE_URL}/selections/{class_id}/enrollments")
+    # A página da turma de outro departamento pode redirecionar; usa a listagem
+    # permitida para obter o token CSRF e exercitar a regra de escrita.
+    page.goto(f"{BASE_URL}/selections")
     response = http.submit(page, "POST", "/selections", {"enrollment_id": str(enrollment_id)})
     assert response.status == 403
     assert db.fetch_one(
