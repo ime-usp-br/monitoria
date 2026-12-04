@@ -1,3 +1,14 @@
+> **⚠️ DOCUMENTO LEGADO / DESCONTINUADO**
+>
+> Este documento foi arquivado apenas para referência histórica e **não deve ser utilizado como fonte de verdade** (contém divergências conhecidas em relação ao código-fonte atual, como o fluxo antigo de download direto de atestados pelo aluno, afirmações sobre autorização via `Policies` e cenários de teste não executados).
+>
+> Consulte a documentação oficial e atualizada do projeto:
+> - [`README.md`](../../README.md) — Visão geral, setup com Docker/VM, pré-requisitos de testes e comandos Artisan.
+> - [`docs/regras-de-negocio-e-dados.md`](../regras-de-negocio-e-dados.md) — Ciclo semestral, máquina de estados (`Selection.sitatl`), matriz real de autorização, modelo de dados (ER) e dados pessoais (PII).
+> - [`docs/arquitetura-e-integracoes.md`](../arquitetura-e-integracoes.md) — Arquitetura do monólito Laravel, filas/jobs, agendador (`Kernel`), integrações (`Replicado`, `SenhaÚnica`, `Python/LaraTeX`) e suíte de testes (`ReplicadoStubs`).
+> - [`docs/operacao-e-deploy.md`](../operacao-e-deploy.md) — Inventário completo de variáveis `.env`, Docker Compose vs. Supervisor + Cron, playbooks operacionais e Troubleshooting.
+
+---
 # Sistema de Monitoria — Documentação de Testes de Cenário (Completa)
 
 **Projeto:** Sistema de Monitoria do IME (Instituto de Matemática e Estatística, USP)
